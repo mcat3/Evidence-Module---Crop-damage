@@ -1,0 +1,1127 @@
+{
+  "schema_version": "agriproof.evidence.v1",
+  "generated_at": "2026-11-25T10:19:17+00:00",
+  "case": {
+    "case_id": "beed_town_negative_control",
+    "title": "Negative control — CLAUDE.md coordinate (Beed town centre, built-up)"
+  },
+  "request": {
+    "crop_type": "soybean",
+    "baseline_date": "2023-07-15",
+    "target_date": "2023-09-15",
+    "aoi": {
+      "type": "Feature",
+      "properties": {
+        "name": "Negative control — CLAUDE.md coordinate (Beed town centre, built-up)"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              75.76094586775834,
+              18.98809240735208
+            ],
+            [
+              75.760954078839,
+              18.989899786404088
+            ],
+            [
+              75.75905412199334,
+              18.98990758808322
+            ],
+            [
+              75.75904593140936,
+              18.988100208233412
+            ],
+            [
+              75.76094586775834,
+              18.98809240735208
+            ]
+          ]
+        ]
+      }
+    },
+    "aoi_area_ha": 4.0,
+    "aoi_centroid": {
+      "lat": 18.989,
+      "lon": 75.76
+    }
+  },
+  "landcover_check": {
+    "status": "MEASURED",
+    "source": "ESA WorldCover 10m 2021 v200 (Planetary Computer: esa-worldcover)",
+    "tiles": [
+      "ESA_WorldCover_10m_2021_v200_N18E075"
+    ],
+    "cropland_fraction": 0.0,
+    "class_pixel_counts": {
+      "built_up": 399,
+      "bare_sparse_vegetation": 1
+    },
+    "min_cropland_fraction_required": 0.5,
+    "is_cropland_aoi": false,
+    "crop_type_verification": "NOT_VERIFIED_DECLARED_BY_REQUESTER"
+  },
+  "features": [
+    {
+      "index": 1,
+      "name": "ndvi_target",
+      "group": "optical_sentinel2",
+      "status": "MEASURED",
+      "value": 0.1484,
+      "unit": "index"
+    },
+    {
+      "index": 2,
+      "name": "ndvi_delta",
+      "group": "optical_sentinel2",
+      "status": "NOT_MEASURED",
+      "value": null,
+      "unit": "index",
+      "reason": "BASELINE_NOT_MEASURED",
+      "detail": "baseline optical CLOUD_OCCLUDED: best AOI clear fraction 0.00 (S2B_43QEB_20230713_0_L2A) < required 0.60 across 7 scenes within ±16 d"
+    },
+    {
+      "index": 3,
+      "name": "evi_target",
+      "group": "optical_sentinel2",
+      "status": "MEASURED",
+      "value": 0.0978,
+      "unit": "index"
+    },
+    {
+      "index": 4,
+      "name": "evi_delta",
+      "group": "optical_sentinel2",
+      "status": "NOT_MEASURED",
+      "value": null,
+      "unit": "index",
+      "reason": "BASELINE_NOT_MEASURED",
+      "detail": "baseline optical CLOUD_OCCLUDED: best AOI clear fraction 0.00 (S2B_43QEB_20230713_0_L2A) < required 0.60 across 7 scenes within ±16 d"
+    },
+    {
+      "index": 5,
+      "name": "ndwi_target",
+      "group": "optical_sentinel2",
+      "status": "MEASURED",
+      "value": -0.2014,
+      "unit": "index"
+    },
+    {
+      "index": 6,
+      "name": "rendvi_target",
+      "group": "optical_sentinel2",
+      "status": "MEASURED",
+      "value": 0.071,
+      "unit": "index"
+    },
+    {
+      "index": 7,
+      "name": "bsi_target",
+      "group": "optical_sentinel2",
+      "status": "MEASURED",
+      "value": 0.0964,
+      "unit": "index"
+    },
+    {
+      "index": 8,
+      "name": "sar_vv_db",
+      "group": "sar_sentinel1",
+      "status": "MEASURED",
+      "value": 9.598,
+      "unit": "dB"
+    },
+    {
+      "index": 9,
+      "name": "sar_vh_db",
+      "group": "sar_sentinel1",
+      "status": "MEASURED",
+      "value": -11.047,
+      "unit": "dB"
+    },
+    {
+      "index": 10,
+      "name": "sar_vh_vv_ratio",
+      "group": "sar_sentinel1",
+      "status": "MEASURED",
+      "value": -20.645,
+      "unit": "dB"
+    },
+    {
+      "index": 11,
+      "name": "sar_vh_delta",
+      "group": "sar_sentinel1",
+      "status": "MEASURED",
+      "value": -0.683,
+      "unit": "dB"
+    },
+    {
+      "index": 12,
+      "name": "precip_cum_mm",
+      "group": "weather_soil_openmeteo",
+      "status": "MEASURED",
+      "value": 276.8,
+      "unit": "mm"
+    },
+    {
+      "index": 13,
+      "name": "precip_anomaly_pct",
+      "group": "weather_soil_openmeteo",
+      "status": "MEASURED",
+      "value": -32.68,
+      "unit": "%"
+    },
+    {
+      "index": 14,
+      "name": "gdd_cum",
+      "group": "weather_soil_openmeteo",
+      "status": "MEASURED",
+      "value": 1047.7,
+      "unit": "°C·day"
+    },
+    {
+      "index": 15,
+      "name": "heat_stress_days",
+      "group": "weather_soil_openmeteo",
+      "status": "MEASURED",
+      "value": 0,
+      "unit": "days"
+    },
+    {
+      "index": 16,
+      "name": "vpd_mean_kpa",
+      "group": "weather_soil_openmeteo",
+      "status": "MEASURED",
+      "value": 0.905,
+      "unit": "kPa"
+    },
+    {
+      "index": 17,
+      "name": "soil_moisture_root_m3",
+      "group": "weather_soil_openmeteo",
+      "status": "MEASURED",
+      "value": 0.423,
+      "unit": "m³/m³"
+    }
+  ],
+  "missingness": {
+    "features_total": 17,
+    "measured": 15,
+    "not_measured": 2,
+    "missingness_rate": 0.1176,
+    "by_group": {
+      "optical_sentinel2": {
+        "features": 7,
+        "not_measured": 2,
+        "missingness_rate": 0.2857
+      },
+      "sar_sentinel1": {
+        "features": 4,
+        "not_measured": 0,
+        "missingness_rate": 0.0
+      },
+      "weather_soil_openmeteo": {
+        "features": 6,
+        "not_measured": 0,
+        "missingness_rate": 0.0
+      }
+    }
+  },
+  "not_measured_audit": [
+    {
+      "feature": "ndvi_delta",
+      "group": "optical_sentinel2",
+      "reason": "BASELINE_NOT_MEASURED",
+      "detail": "baseline optical CLOUD_OCCLUDED: best AOI clear fraction 0.00 (S2B_43QEB_20230713_0_L2A) < required 0.60 across 7 scenes within ±16 d"
+    },
+    {
+      "feature": "evi_delta",
+      "group": "optical_sentinel2",
+      "reason": "BASELINE_NOT_MEASURED",
+      "detail": "baseline optical CLOUD_OCCLUDED: best AOI clear fraction 0.00 (S2B_43QEB_20230713_0_L2A) < required 0.60 across 7 scenes within ±16 d"
+    }
+  ],
+  "out_of_calibration_range": [
+    {
+      "feature": "ndvi_target",
+      "value": 0.14845,
+      "calibration_p01": 0.3715,
+      "calibration_p99": 0.8512
+    },
+    {
+      "feature": "evi_target",
+      "value": 0.09777,
+      "calibration_p01": 0.265,
+      "calibration_p99": 0.6844
+    },
+    {
+      "feature": "ndwi_target",
+      "value": -0.2014,
+      "calibration_p01": -0.7544,
+      "calibration_p99": -0.2986
+    },
+    {
+      "feature": "rendvi_target",
+      "value": 0.07103,
+      "calibration_p01": 0.2782,
+      "calibration_p99": 0.6517
+    },
+    {
+      "feature": "bsi_target",
+      "value": 0.09641,
+      "calibration_p01": -0.275,
+      "calibration_p99": 0.021
+    },
+    {
+      "feature": "sar_vv_db",
+      "value": 9.598,
+      "calibration_p01": -11.9074,
+      "calibration_p99": -6.7715
+    },
+    {
+      "feature": "sar_vh_db",
+      "value": -11.047,
+      "calibration_p01": -21.2546,
+      "calibration_p99": -13.4546
+    },
+    {
+      "feature": "sar_vh_vv_ratio",
+      "value": -20.645,
+      "calibration_p01": -13.5759,
+      "calibration_p99": -3.6309
+    }
+  ],
+  "parcel_prediction": {
+    "damage_pct": {
+      "status": "NOT_MEASURED",
+      "value": null,
+      "reason": "AOI_NOT_CROPLAND",
+      "detail": "ESA WorldCover cropland fraction 0% < 50%; classes {'built_up': 399, 'bare_sparse_vegetation': 1}"
+    },
+    "imputed_features": [
+      "ndvi_delta",
+      "evi_delta"
+    ],
+    "feature_missingness_rate": 0.1176,
+    "estimated_yield_loss_t_ha": {
+      "status": "NOT_MEASURED",
+      "value": null,
+      "reason": "AOI_NOT_CROPLAND",
+      "detail": "damage estimate withheld"
+    },
+    "meets_33pct_loss_threshold": {
+      "status": "NOT_MEASURED",
+      "value": null,
+      "reason": "AOI_NOT_CROPLAND",
+      "detail": "damage estimate withheld"
+    },
+    "reference_yield_t_ha": 1.0,
+    "reference_yield_source": "indicative crop default (configurable); not parcel-specific"
+  },
+  "pixel_level_damage": {
+    "status": "NOT_MEASURED",
+    "value": null,
+    "reason": "AOI_NOT_CROPLAND",
+    "detail": "ESA WorldCover cropland fraction 0% < 50%; classes {'built_up': 399, 'bare_sparse_vegetation': 1}"
+  },
+  "calibration_holdout_metrics": {
+    "status": "MEASURED",
+    "label_provenance": "SIMULATED",
+    "split": {
+      "method": "spatial hold-out by location; 1 location from each of 3 distinct agro-climatic regions (seed 42)",
+      "test_fraction_of_locations": 0.2,
+      "train_locations": [
+        "adilabad",
+        "ahmednagar",
+        "akola",
+        "belagavi",
+        "dewas",
+        "indore",
+        "latur",
+        "ludhiana",
+        "muzaffarnagar",
+        "nanded",
+        "rajkot",
+        "yavatmal"
+      ],
+      "test_locations": [
+        "guntur",
+        "karnal",
+        "ujjain"
+      ]
+    },
+    "complete_feature_metrics": {
+      "n_samples": 270,
+      "mae_pct_points": 3.397,
+      "rmse_pct_points": 5.012,
+      "nrmse_pct": 7.05,
+      "r2": 0.8553,
+      "mbe_pct_points": -0.586
+    },
+    "request_pattern_metrics": {
+      "imputed_features": [
+        "ndvi_delta",
+        "evi_delta"
+      ],
+      "n_samples": 270,
+      "mae_pct_points": 3.366,
+      "rmse_pct_points": 4.961,
+      "nrmse_pct": 6.98,
+      "r2": 0.8582,
+      "mbe_pct_points": -0.734
+    },
+    "metrics_by_missingness_pattern": {
+      "complete": {
+        "n_samples": 270,
+        "mae_pct_points": 3.397,
+        "rmse_pct_points": 5.012,
+        "nrmse_pct": 7.05,
+        "r2": 0.8553,
+        "mbe_pct_points": -0.586
+      },
+      "optical_baseline_missing": {
+        "n_samples": 270,
+        "mae_pct_points": 3.366,
+        "rmse_pct_points": 4.961,
+        "nrmse_pct": 6.98,
+        "r2": 0.8582,
+        "mbe_pct_points": -0.734
+      },
+      "sar_missing": {
+        "n_samples": 270,
+        "mae_pct_points": 3.287,
+        "rmse_pct_points": 4.904,
+        "nrmse_pct": 6.9,
+        "r2": 0.8615,
+        "mbe_pct_points": -0.774
+      },
+      "optical_baseline_and_sar_missing": {
+        "n_samples": 270,
+        "mae_pct_points": 3.263,
+        "rmse_pct_points": 4.863,
+        "nrmse_pct": 6.84,
+        "r2": 0.8638,
+        "mbe_pct_points": -0.926
+      },
+      "optical_missing": {
+        "n_samples": 270,
+        "mae_pct_points": 5.327,
+        "rmse_pct_points": 8.899,
+        "nrmse_pct": 12.52,
+        "r2": 0.5439,
+        "mbe_pct_points": -3.684
+      },
+      "weather_missing": {
+        "n_samples": 270,
+        "mae_pct_points": 4.816,
+        "rmse_pct_points": 6.507,
+        "nrmse_pct": 9.16,
+        "r2": 0.7561,
+        "mbe_pct_points": -1.636
+      }
+    },
+    "definitions": {
+      "nrmse": "RMSE / (max - min) of held-out labels, in %",
+      "mbe": "mean(prediction - truth); positive = over-estimates loss (over-payment risk)",
+      "units": "percentage points of yield loss"
+    },
+    "limitations": [
+      "Yield-loss labels are simulated from agronomic response curves, not measured harvests.",
+      "Optical/SAR calibration features are simulated (anchored to real Beed Sentinel-2/1 values); weather/soil features are real Open-Meteo ERA5 reanalysis.",
+      "Held-out metrics quantify inversion of the agronomic prior across unseen districts, not real-world field accuracy."
+    ]
+  },
+  "parcel_ground_truth_metrics": {
+    "status": "NOT_MEASURED",
+    "value": null,
+    "reason": "NO_FIELD_HARVEST_GROUND_TRUTH_PROVIDED",
+    "detail": "No post-harvest measured yield / crop-cutting-experiment result was supplied for this parcel, so its prediction error cannot be computed."
+  },
+  "disclosures": [
+    "Yield-loss model labels are SIMULATED from agronomic response curves; calibration hold-out metrics are not real-world field accuracy.",
+    "Crop type 'soybean' is declared by the requester; land cover verifies cropland only.",
+    "precip_anomaly_pct denominator is floored at 10 mm.",
+    "2 feature(s) NOT_MEASURED and imputed with calibration medians for inference: ndvi_delta, evi_delta.",
+    "8 measured feature(s) outside the calibration 1st-99th percentile range (extrapolation): ndvi_target, evi_target, ndwi_target, rendvi_target, bsi_target, sar_vv_db, sar_vh_db, sar_vh_vv_ratio.",
+    "200 m x 200 m square on the exact CLAUDE.md coordinate. ESA WorldCover marks it built-up; the pipeline is expected to withhold the damage estimate (AOI_NOT_CROPLAND)."
+  ],
+  "provenance": {
+    "sentinel2": {
+      "baseline": {
+        "status": "NOT_MEASURED",
+        "value": null,
+        "reason": "CLOUD_OCCLUDED",
+        "requested_date": "2023-07-15",
+        "detail": "best AOI clear fraction 0.00 (S2B_43QEB_20230713_0_L2A) < required 0.60 across 7 scenes within ±16 d",
+        "candidates_evaluated": [
+          {
+            "scene_id": "S2B_43QEB_20230713_0_L2A",
+            "date": "2023-07-13",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2B_43QEB_20230710_0_L2A",
+            "date": "2023-07-10",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2A_43QEA_20230708_0_L2A",
+            "date": "2023-07-08",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2B_43QEB_20230723_0_L2A",
+            "date": "2023-07-23",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2B_43QEB_20230703_0_L2A",
+            "date": "2023-07-03",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2B_43QEB_20230730_0_L2A",
+            "date": "2023-07-30",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2B_43QEB_20230630_0_L2A",
+            "date": "2023-06-30",
+            "aoi_clear_fraction": 0.0
+          }
+        ],
+        "best_clear_fraction": 0.0,
+        "api_attempts": [
+          {
+            "source_api": "element84-earth-search-v1",
+            "result": "CLOUD_OCCLUDED"
+          }
+        ]
+      },
+      "target": {
+        "status": "MEASURED",
+        "scene_id": "S2B_43QEB_20230901_0_L2A",
+        "acquired": "2023-09-01T05:43:39.686000",
+        "requested_date": "2023-09-15",
+        "offset_days": -14,
+        "source_api": "element84-earth-search-v1",
+        "clear_fraction": 1.0,
+        "tile_cloud_cover_pct": 27.85,
+        "processing_baseline": "05.09",
+        "aoi_pixels": 400,
+        "valid_pixels": 400,
+        "cloud_or_invalid_pixels": 0,
+        "candidates_evaluated": [
+          {
+            "scene_id": "S2A_43QEA_20230913_0_L2A",
+            "date": "2023-09-13",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2B_43QEB_20230918_0_L2A",
+            "date": "2023-09-18",
+            "aoi_clear_fraction": 0.47
+          },
+          {
+            "scene_id": "S2B_43QEA_20230911_0_L2A",
+            "date": "2023-09-11",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2B_43QEB_20230921_0_L2A",
+            "date": "2023-09-21",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2A_43QEB_20230923_0_L2A",
+            "date": "2023-09-23",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2A_43QEA_20230906_0_L2A",
+            "date": "2023-09-06",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2A_43QEA_20230926_0_L2A",
+            "date": "2023-09-26",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2A_43QEB_20230903_0_L2A",
+            "date": "2023-09-03",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2B_43QEB_20230928_1_L2A",
+            "date": "2023-09-28",
+            "aoi_clear_fraction": 0.09
+          },
+          {
+            "scene_id": "S2B_43QEB_20230901_0_L2A",
+            "date": "2023-09-01",
+            "aoi_clear_fraction": 1.0
+          }
+        ],
+        "api_attempts": [
+          {
+            "source_api": "element84-earth-search-v1",
+            "result": "OK"
+          }
+        ]
+      }
+    },
+    "sentinel1": {
+      "baseline": {
+        "status": "MEASURED",
+        "scene_id": "S1A_IW_GRDH_1SDV_20230707T004656_20230707T004721_049310_05EDEF_rtc",
+        "acquired": "2023-07-07T00:47:09.400954",
+        "requested_date": "2023-07-15",
+        "offset_days": -8,
+        "source_api": "microsoft-planetary-computer",
+        "clear_fraction": 1.0,
+        "relative_orbit": 63,
+        "orbit_state": "descending",
+        "platform": "SENTINEL-1A",
+        "orbit_matched_to_target": true,
+        "valid_pixels": 400
+      },
+      "target": {
+        "status": "MEASURED",
+        "scene_id": "S1A_IW_GRDH_1SDV_20230917T004700_20230917T004725_050360_061037_rtc",
+        "acquired": "2023-09-17T00:47:13.309029",
+        "requested_date": "2023-09-15",
+        "offset_days": 2,
+        "source_api": "microsoft-planetary-computer",
+        "clear_fraction": 1.0,
+        "relative_orbit": 63,
+        "orbit_state": "descending",
+        "platform": "SENTINEL-1A",
+        "orbit_matched_to_target": true,
+        "valid_pixels": 400
+      }
+    },
+    "weather": {
+      "status": "MEASURED",
+      "source_api": "open-meteo-archive (ERA5/ERA5-Land)",
+      "grid_lat": 19.015816,
+      "grid_lon": 75.79881,
+      "elevation_m": 512.0,
+      "daily_timeline": [
+        {
+          "date": "2023-07-15",
+          "precip_mm": 11.1,
+          "tmax_c": 31.1,
+          "tmin_c": 23.1,
+          "vpd_kpa": 0.771,
+          "sm_7_28_m3": 0.463
+        },
+        {
+          "date": "2023-07-16",
+          "precip_mm": 3.2,
+          "tmax_c": 27.7,
+          "tmin_c": 23.4,
+          "vpd_kpa": 0.587,
+          "sm_7_28_m3": 0.474
+        },
+        {
+          "date": "2023-07-17",
+          "precip_mm": 2.6,
+          "tmax_c": 29.6,
+          "tmin_c": 23.6,
+          "vpd_kpa": 0.86,
+          "sm_7_28_m3": 0.473
+        },
+        {
+          "date": "2023-07-18",
+          "precip_mm": 16.3,
+          "tmax_c": 28.0,
+          "tmin_c": 23.5,
+          "vpd_kpa": 0.56,
+          "sm_7_28_m3": 0.485
+        },
+        {
+          "date": "2023-07-19",
+          "precip_mm": 8.4,
+          "tmax_c": 29.6,
+          "tmin_c": 23.2,
+          "vpd_kpa": 0.692,
+          "sm_7_28_m3": 0.501
+        },
+        {
+          "date": "2023-07-20",
+          "precip_mm": 2.5,
+          "tmax_c": 29.8,
+          "tmin_c": 23.7,
+          "vpd_kpa": 0.801,
+          "sm_7_28_m3": 0.483
+        },
+        {
+          "date": "2023-07-21",
+          "precip_mm": 12.3,
+          "tmax_c": 29.8,
+          "tmin_c": 23.4,
+          "vpd_kpa": 0.665,
+          "sm_7_28_m3": 0.49
+        },
+        {
+          "date": "2023-07-22",
+          "precip_mm": 15.9,
+          "tmax_c": 28.9,
+          "tmin_c": 23.2,
+          "vpd_kpa": 0.596,
+          "sm_7_28_m3": 0.503
+        },
+        {
+          "date": "2023-07-23",
+          "precip_mm": 12.0,
+          "tmax_c": 30.6,
+          "tmin_c": 23.7,
+          "vpd_kpa": 0.725,
+          "sm_7_28_m3": 0.494
+        },
+        {
+          "date": "2023-07-24",
+          "precip_mm": 7.9,
+          "tmax_c": 30.8,
+          "tmin_c": 23.8,
+          "vpd_kpa": 0.858,
+          "sm_7_28_m3": 0.485
+        },
+        {
+          "date": "2023-07-25",
+          "precip_mm": 33.3,
+          "tmax_c": 29.7,
+          "tmin_c": 23.2,
+          "vpd_kpa": 0.544,
+          "sm_7_28_m3": 0.5
+        },
+        {
+          "date": "2023-07-26",
+          "precip_mm": 3.9,
+          "tmax_c": 29.2,
+          "tmin_c": 22.9,
+          "vpd_kpa": 0.601,
+          "sm_7_28_m3": 0.496
+        },
+        {
+          "date": "2023-07-27",
+          "precip_mm": 6.2,
+          "tmax_c": 29.4,
+          "tmin_c": 23.6,
+          "vpd_kpa": 0.619,
+          "sm_7_28_m3": 0.488
+        },
+        {
+          "date": "2023-07-28",
+          "precip_mm": 3.5,
+          "tmax_c": 29.5,
+          "tmin_c": 23.3,
+          "vpd_kpa": 0.752,
+          "sm_7_28_m3": 0.485
+        },
+        {
+          "date": "2023-07-29",
+          "precip_mm": 0.9,
+          "tmax_c": 29.0,
+          "tmin_c": 23.3,
+          "vpd_kpa": 0.779,
+          "sm_7_28_m3": 0.485
+        },
+        {
+          "date": "2023-07-30",
+          "precip_mm": 1.2,
+          "tmax_c": 30.4,
+          "tmin_c": 22.8,
+          "vpd_kpa": 0.887,
+          "sm_7_28_m3": 0.475
+        },
+        {
+          "date": "2023-07-31",
+          "precip_mm": 3.2,
+          "tmax_c": 30.2,
+          "tmin_c": 23.2,
+          "vpd_kpa": 0.803,
+          "sm_7_28_m3": 0.472
+        },
+        {
+          "date": "2023-08-01",
+          "precip_mm": 1.6,
+          "tmax_c": 30.3,
+          "tmin_c": 23.4,
+          "vpd_kpa": 0.848,
+          "sm_7_28_m3": 0.48
+        },
+        {
+          "date": "2023-08-02",
+          "precip_mm": 3.6,
+          "tmax_c": 29.9,
+          "tmin_c": 23.1,
+          "vpd_kpa": 0.873,
+          "sm_7_28_m3": 0.471
+        },
+        {
+          "date": "2023-08-03",
+          "precip_mm": 0.7,
+          "tmax_c": 29.5,
+          "tmin_c": 23.5,
+          "vpd_kpa": 0.897,
+          "sm_7_28_m3": 0.462
+        },
+        {
+          "date": "2023-08-04",
+          "precip_mm": 0.6,
+          "tmax_c": 29.7,
+          "tmin_c": 23.6,
+          "vpd_kpa": 0.91,
+          "sm_7_28_m3": 0.455
+        },
+        {
+          "date": "2023-08-05",
+          "precip_mm": 1.5,
+          "tmax_c": 31.3,
+          "tmin_c": 23.2,
+          "vpd_kpa": 0.914,
+          "sm_7_28_m3": 0.446
+        },
+        {
+          "date": "2023-08-06",
+          "precip_mm": 1.8,
+          "tmax_c": 30.7,
+          "tmin_c": 23.1,
+          "vpd_kpa": 0.994,
+          "sm_7_28_m3": 0.436
+        },
+        {
+          "date": "2023-08-07",
+          "precip_mm": 0.2,
+          "tmax_c": 30.3,
+          "tmin_c": 22.7,
+          "vpd_kpa": 0.996,
+          "sm_7_28_m3": 0.428
+        },
+        {
+          "date": "2023-08-08",
+          "precip_mm": 1.4,
+          "tmax_c": 31.3,
+          "tmin_c": 22.6,
+          "vpd_kpa": 1.1,
+          "sm_7_28_m3": 0.421
+        },
+        {
+          "date": "2023-08-09",
+          "precip_mm": 0.6,
+          "tmax_c": 31.1,
+          "tmin_c": 22.4,
+          "vpd_kpa": 1.075,
+          "sm_7_28_m3": 0.418
+        },
+        {
+          "date": "2023-08-10",
+          "precip_mm": 1.1,
+          "tmax_c": 31.8,
+          "tmin_c": 22.4,
+          "vpd_kpa": 0.926,
+          "sm_7_28_m3": 0.409
+        },
+        {
+          "date": "2023-08-11",
+          "precip_mm": 0.8,
+          "tmax_c": 30.9,
+          "tmin_c": 22.1,
+          "vpd_kpa": 1.061,
+          "sm_7_28_m3": 0.4
+        },
+        {
+          "date": "2023-08-12",
+          "precip_mm": 1.7,
+          "tmax_c": 31.2,
+          "tmin_c": 22.0,
+          "vpd_kpa": 1.001,
+          "sm_7_28_m3": 0.393
+        },
+        {
+          "date": "2023-08-13",
+          "precip_mm": 1.5,
+          "tmax_c": 31.2,
+          "tmin_c": 22.2,
+          "vpd_kpa": 1.046,
+          "sm_7_28_m3": 0.385
+        },
+        {
+          "date": "2023-08-14",
+          "precip_mm": 1.8,
+          "tmax_c": 31.2,
+          "tmin_c": 22.2,
+          "vpd_kpa": 1.068,
+          "sm_7_28_m3": 0.38
+        },
+        {
+          "date": "2023-08-15",
+          "precip_mm": 1.8,
+          "tmax_c": 31.8,
+          "tmin_c": 22.1,
+          "vpd_kpa": 1.142,
+          "sm_7_28_m3": 0.372
+        },
+        {
+          "date": "2023-08-16",
+          "precip_mm": 1.2,
+          "tmax_c": 31.6,
+          "tmin_c": 22.5,
+          "vpd_kpa": 1.195,
+          "sm_7_28_m3": 0.368
+        },
+        {
+          "date": "2023-08-17",
+          "precip_mm": 0.0,
+          "tmax_c": 31.6,
+          "tmin_c": 22.4,
+          "vpd_kpa": 1.306,
+          "sm_7_28_m3": 0.359
+        },
+        {
+          "date": "2023-08-18",
+          "precip_mm": 1.6,
+          "tmax_c": 29.3,
+          "tmin_c": 22.4,
+          "vpd_kpa": 0.817,
+          "sm_7_28_m3": 0.356
+        },
+        {
+          "date": "2023-08-19",
+          "precip_mm": 8.2,
+          "tmax_c": 26.8,
+          "tmin_c": 22.9,
+          "vpd_kpa": 0.517,
+          "sm_7_28_m3": 0.36
+        },
+        {
+          "date": "2023-08-20",
+          "precip_mm": 1.7,
+          "tmax_c": 29.4,
+          "tmin_c": 22.3,
+          "vpd_kpa": 0.771,
+          "sm_7_28_m3": 0.396
+        },
+        {
+          "date": "2023-08-21",
+          "precip_mm": 0.0,
+          "tmax_c": 30.4,
+          "tmin_c": 22.0,
+          "vpd_kpa": 0.994,
+          "sm_7_28_m3": 0.405
+        },
+        {
+          "date": "2023-08-22",
+          "precip_mm": 0.8,
+          "tmax_c": 31.4,
+          "tmin_c": 22.5,
+          "vpd_kpa": 1.04,
+          "sm_7_28_m3": 0.401
+        },
+        {
+          "date": "2023-08-23",
+          "precip_mm": 0.8,
+          "tmax_c": 31.5,
+          "tmin_c": 23.3,
+          "vpd_kpa": 1.116,
+          "sm_7_28_m3": 0.394
+        },
+        {
+          "date": "2023-08-24",
+          "precip_mm": 1.5,
+          "tmax_c": 31.6,
+          "tmin_c": 22.4,
+          "vpd_kpa": 1.157,
+          "sm_7_28_m3": 0.388
+        },
+        {
+          "date": "2023-08-25",
+          "precip_mm": 4.8,
+          "tmax_c": 31.5,
+          "tmin_c": 22.8,
+          "vpd_kpa": 0.891,
+          "sm_7_28_m3": 0.383
+        },
+        {
+          "date": "2023-08-26",
+          "precip_mm": 0.7,
+          "tmax_c": 31.3,
+          "tmin_c": 22.9,
+          "vpd_kpa": 0.981,
+          "sm_7_28_m3": 0.379
+        },
+        {
+          "date": "2023-08-27",
+          "precip_mm": 11.3,
+          "tmax_c": 30.8,
+          "tmin_c": 23.0,
+          "vpd_kpa": 0.698,
+          "sm_7_28_m3": 0.373
+        },
+        {
+          "date": "2023-08-28",
+          "precip_mm": 0.2,
+          "tmax_c": 30.9,
+          "tmin_c": 21.8,
+          "vpd_kpa": 1.009,
+          "sm_7_28_m3": 0.373
+        },
+        {
+          "date": "2023-08-29",
+          "precip_mm": 0.6,
+          "tmax_c": 30.3,
+          "tmin_c": 21.8,
+          "vpd_kpa": 1.001,
+          "sm_7_28_m3": 0.368
+        },
+        {
+          "date": "2023-08-30",
+          "precip_mm": 0.5,
+          "tmax_c": 30.7,
+          "tmin_c": 22.0,
+          "vpd_kpa": 0.998,
+          "sm_7_28_m3": 0.361
+        },
+        {
+          "date": "2023-08-31",
+          "precip_mm": 0.0,
+          "tmax_c": 31.4,
+          "tmin_c": 21.5,
+          "vpd_kpa": 1.204,
+          "sm_7_28_m3": 0.353
+        },
+        {
+          "date": "2023-09-01",
+          "precip_mm": 0.0,
+          "tmax_c": 32.8,
+          "tmin_c": 22.4,
+          "vpd_kpa": 1.379,
+          "sm_7_28_m3": 0.346
+        },
+        {
+          "date": "2023-09-02",
+          "precip_mm": 2.0,
+          "tmax_c": 32.5,
+          "tmin_c": 23.3,
+          "vpd_kpa": 1.219,
+          "sm_7_28_m3": 0.341
+        },
+        {
+          "date": "2023-09-03",
+          "precip_mm": 5.1,
+          "tmax_c": 32.7,
+          "tmin_c": 23.6,
+          "vpd_kpa": 1.222,
+          "sm_7_28_m3": 0.339
+        },
+        {
+          "date": "2023-09-04",
+          "precip_mm": 0.4,
+          "tmax_c": 31.5,
+          "tmin_c": 24.1,
+          "vpd_kpa": 1.215,
+          "sm_7_28_m3": 0.346
+        },
+        {
+          "date": "2023-09-05",
+          "precip_mm": 1.0,
+          "tmax_c": 31.7,
+          "tmin_c": 23.8,
+          "vpd_kpa": 1.256,
+          "sm_7_28_m3": 0.348
+        },
+        {
+          "date": "2023-09-06",
+          "precip_mm": 0.7,
+          "tmax_c": 31.5,
+          "tmin_c": 24.1,
+          "vpd_kpa": 1.255,
+          "sm_7_28_m3": 0.342
+        },
+        {
+          "date": "2023-09-07",
+          "precip_mm": 14.5,
+          "tmax_c": 29.0,
+          "tmin_c": 23.3,
+          "vpd_kpa": 0.629,
+          "sm_7_28_m3": 0.344
+        },
+        {
+          "date": "2023-09-08",
+          "precip_mm": 40.1,
+          "tmax_c": 29.1,
+          "tmin_c": 23.1,
+          "vpd_kpa": 0.469,
+          "sm_7_28_m3": 0.429
+        },
+        {
+          "date": "2023-09-09",
+          "precip_mm": 12.4,
+          "tmax_c": 28.5,
+          "tmin_c": 22.7,
+          "vpd_kpa": 0.556,
+          "sm_7_28_m3": 0.486
+        },
+        {
+          "date": "2023-09-10",
+          "precip_mm": 0.2,
+          "tmax_c": 30.6,
+          "tmin_c": 22.9,
+          "vpd_kpa": 0.872,
+          "sm_7_28_m3": 0.476
+        },
+        {
+          "date": "2023-09-11",
+          "precip_mm": 0.5,
+          "tmax_c": 30.5,
+          "tmin_c": 22.1,
+          "vpd_kpa": 0.798,
+          "sm_7_28_m3": 0.471
+        },
+        {
+          "date": "2023-09-12",
+          "precip_mm": 0.0,
+          "tmax_c": 30.1,
+          "tmin_c": 22.2,
+          "vpd_kpa": 0.884,
+          "sm_7_28_m3": 0.457
+        },
+        {
+          "date": "2023-09-13",
+          "precip_mm": 0.3,
+          "tmax_c": 29.9,
+          "tmin_c": 22.3,
+          "vpd_kpa": 0.946,
+          "sm_7_28_m3": 0.443
+        },
+        {
+          "date": "2023-09-14",
+          "precip_mm": 0.0,
+          "tmax_c": 28.7,
+          "tmin_c": 22.9,
+          "vpd_kpa": 0.83,
+          "sm_7_28_m3": 0.432
+        },
+        {
+          "date": "2023-09-15",
+          "precip_mm": 0.6,
+          "tmax_c": 28.7,
+          "tmin_c": 22.8,
+          "vpd_kpa": 0.834,
+          "sm_7_28_m3": 0.424
+        }
+      ]
+    },
+    "pixel_groups": {
+      "aoi_pixels": 400,
+      "pixel_size_m": 10,
+      "analysis_crs": "EPSG:32643",
+      "target_clear_pixels": 400,
+      "target_cloud_occluded_or_invalid_pixels": 0
+    }
+  },
+  "payload_sha256": "7db78d8f32aae4682996777631b0043762d8d82c3e6c9aee33dfc743d783da02"
+}

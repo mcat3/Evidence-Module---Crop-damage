@@ -53,6 +53,18 @@ services:
     volumes:
       - minio_data:/data
 
+  # Python 3.12 ML/geospatial pipeline (one-shot CLI, not a long-running service).
+  # Usage: docker compose run --rm pipeline assess --demo beed
+  pipeline:
+    build:
+      context: .
+      dockerfile: ml_pipeline/Dockerfile
+    image: agriproof-pipeline:latest
+    profiles: ["pipeline"]
+    volumes:
+      - ./ml_pipeline:/app/ml_pipeline
+      - ./demo_data:/app/demo_data
+
 volumes:
   postgis_data:
   redis_data:

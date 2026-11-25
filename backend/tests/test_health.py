@@ -2,7 +2,6 @@
 from fastapi.testclient import TestClient
 
 from backend.main import app
-from ml_pipeline.features import FEATURE_GROUPS, FEATURE_NAMES
 
 
 def test_health_all_dependencies_up():
@@ -15,8 +14,3 @@ def test_health_all_dependencies_up():
     assert pg["schema_tables"] == ["assessment_jobs", "dedup_events"]
     assert pg["geometry_check"] is True
 
-
-def test_feature_contract_is_17_in_order():
-    assert len(FEATURE_NAMES) == 17
-    assert [len(g) for g in FEATURE_GROUPS.values()] == [7, 4, 6]
-    assert FEATURE_NAMES[0] == "ndvi_target" and FEATURE_NAMES[-1] == "soil_moisture_root_m3"

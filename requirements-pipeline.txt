@@ -1,0 +1,13 @@
+# ML / geospatial pipeline (Python 3.12 image: ml_pipeline/Dockerfile).
+# rasterio manylinux wheels bundle GDAL, so no system GDAL is needed.
+numpy>=1.26,<3
+pandas>=2.2
+scikit-learn>=1.5
+joblib>=1.4
+rasterio>=1.4
+pyproj>=3.6
+shapely>=2.0
+pystac-client>=0.8
+planetary-computer>=1.0
+requests>=2.32
+pytest>=8.0

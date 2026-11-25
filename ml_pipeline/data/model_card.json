@@ -1,0 +1,473 @@
+{
+  "model": "RandomForestRegressor (one per crop)",
+  "params": {
+    "n_estimators": 200,
+    "random_state": 42,
+    "min_samples_leaf": 2,
+    "n_jobs": -1
+  },
+  "sklearn_version": "1.9.1",
+  "trained_at": "2026-11-25T10:14:19+00:00",
+  "feature_order": [
+    "ndvi_target",
+    "ndvi_delta",
+    "evi_target",
+    "evi_delta",
+    "ndwi_target",
+    "rendvi_target",
+    "bsi_target",
+    "sar_vv_db",
+    "sar_vh_db",
+    "sar_vh_vv_ratio",
+    "sar_vh_delta",
+    "precip_cum_mm",
+    "precip_anomaly_pct",
+    "gdd_cum",
+    "heat_stress_days",
+    "vpd_mean_kpa",
+    "soil_moisture_root_m3"
+  ],
+  "target": "yield_loss_pct (0-95)",
+  "calibration_dataset": {
+    "path": "ml_pipeline/data/calibration_dataset.csv",
+    "sha256": "cbf86073e3d3e784d63433ede919abcde1df78583dd5d1c7ae2181fdbe529378",
+    "rows": 5400
+  },
+  "split": {
+    "method": "spatial hold-out by location; 1 location from each of 3 distinct agro-climatic regions (seed 42)",
+    "test_fraction_of_locations": 0.2,
+    "train_locations": [
+      "adilabad",
+      "ahmednagar",
+      "akola",
+      "belagavi",
+      "dewas",
+      "indore",
+      "latur",
+      "ludhiana",
+      "muzaffarnagar",
+      "nanded",
+      "rajkot",
+      "yavatmal"
+    ],
+    "test_locations": [
+      "guntur",
+      "karnal",
+      "ujjain"
+    ]
+  },
+  "nrmse_definition": "RMSE / (max - min) of held-out labels, in %",
+  "mbe_definition": "mean(prediction - truth); positive = over-estimates loss (over-payment risk)",
+  "pooled_holdout_metrics": {
+    "n_samples": 1080,
+    "mae_pct_points": 3.457,
+    "rmse_pct_points": 4.894,
+    "nrmse_pct": 5.2,
+    "r2": 0.9156,
+    "mbe_pct_points": -0.26
+  },
+  "crops": {
+    "soybean": {
+      "train_samples": 1080,
+      "train_samples_with_masked_copy": 2160,
+      "test_samples": 270,
+      "label_mean_pct": 12.05,
+      "reference_yield_t_ha": 1.0,
+      "holdout_metrics": {
+        "n_samples": 270,
+        "mae_pct_points": 3.397,
+        "rmse_pct_points": 5.012,
+        "nrmse_pct": 7.05,
+        "r2": 0.8553,
+        "mbe_pct_points": -0.586
+      },
+      "holdout_metrics_by_missingness_pattern": {
+        "complete": {
+          "n_samples": 270,
+          "mae_pct_points": 3.397,
+          "rmse_pct_points": 5.012,
+          "nrmse_pct": 7.05,
+          "r2": 0.8553,
+          "mbe_pct_points": -0.586
+        },
+        "optical_baseline_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 3.366,
+          "rmse_pct_points": 4.961,
+          "nrmse_pct": 6.98,
+          "r2": 0.8582,
+          "mbe_pct_points": -0.734
+        },
+        "sar_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 3.287,
+          "rmse_pct_points": 4.904,
+          "nrmse_pct": 6.9,
+          "r2": 0.8615,
+          "mbe_pct_points": -0.774
+        },
+        "optical_baseline_and_sar_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 3.263,
+          "rmse_pct_points": 4.863,
+          "nrmse_pct": 6.84,
+          "r2": 0.8638,
+          "mbe_pct_points": -0.926
+        },
+        "optical_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 5.327,
+          "rmse_pct_points": 8.899,
+          "nrmse_pct": 12.52,
+          "r2": 0.5439,
+          "mbe_pct_points": -3.684
+        },
+        "weather_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 4.816,
+          "rmse_pct_points": 6.507,
+          "nrmse_pct": 9.16,
+          "r2": 0.7561,
+          "mbe_pct_points": -1.636
+        }
+      },
+      "top_feature_importances": [
+        {
+          "feature": "ndvi_target",
+          "importance": 0.5483
+        },
+        {
+          "feature": "precip_anomaly_pct",
+          "importance": 0.2212
+        },
+        {
+          "feature": "sar_vh_vv_ratio",
+          "importance": 0.0508
+        },
+        {
+          "feature": "rendvi_target",
+          "importance": 0.0377
+        },
+        {
+          "feature": "bsi_target",
+          "importance": 0.032
+        },
+        {
+          "feature": "ndwi_target",
+          "importance": 0.0251
+        },
+        {
+          "feature": "evi_target",
+          "importance": 0.0152
+        },
+        {
+          "feature": "soil_moisture_root_m3",
+          "importance": 0.013
+        }
+      ]
+    },
+    "cotton": {
+      "train_samples": 1080,
+      "train_samples_with_masked_copy": 2160,
+      "test_samples": 270,
+      "label_mean_pct": 10.14,
+      "reference_yield_t_ha": 1.0,
+      "holdout_metrics": {
+        "n_samples": 270,
+        "mae_pct_points": 3.255,
+        "rmse_pct_points": 4.673,
+        "nrmse_pct": 6.4,
+        "r2": 0.8555,
+        "mbe_pct_points": -0.794
+      },
+      "holdout_metrics_by_missingness_pattern": {
+        "complete": {
+          "n_samples": 270,
+          "mae_pct_points": 3.255,
+          "rmse_pct_points": 4.673,
+          "nrmse_pct": 6.4,
+          "r2": 0.8555,
+          "mbe_pct_points": -0.794
+        },
+        "optical_baseline_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 3.203,
+          "rmse_pct_points": 4.626,
+          "nrmse_pct": 6.34,
+          "r2": 0.8584,
+          "mbe_pct_points": -0.831
+        },
+        "sar_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 3.293,
+          "rmse_pct_points": 4.746,
+          "nrmse_pct": 6.5,
+          "r2": 0.8509,
+          "mbe_pct_points": -1.061
+        },
+        "optical_baseline_and_sar_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 3.263,
+          "rmse_pct_points": 4.718,
+          "nrmse_pct": 6.46,
+          "r2": 0.8527,
+          "mbe_pct_points": -1.127
+        },
+        "optical_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 5.373,
+          "rmse_pct_points": 9.277,
+          "nrmse_pct": 12.71,
+          "r2": 0.4303,
+          "mbe_pct_points": -3.98
+        },
+        "weather_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 5.005,
+          "rmse_pct_points": 7.14,
+          "nrmse_pct": 9.78,
+          "r2": 0.6626,
+          "mbe_pct_points": -2.828
+        }
+      },
+      "top_feature_importances": [
+        {
+          "feature": "ndvi_target",
+          "importance": 0.6286
+        },
+        {
+          "feature": "precip_anomaly_pct",
+          "importance": 0.134
+        },
+        {
+          "feature": "evi_target",
+          "importance": 0.0654
+        },
+        {
+          "feature": "bsi_target",
+          "importance": 0.037
+        },
+        {
+          "feature": "heat_stress_days",
+          "importance": 0.0321
+        },
+        {
+          "feature": "rendvi_target",
+          "importance": 0.0156
+        },
+        {
+          "feature": "precip_cum_mm",
+          "importance": 0.0132
+        },
+        {
+          "feature": "sar_vh_db",
+          "importance": 0.0132
+        }
+      ]
+    },
+    "sugarcane": {
+      "train_samples": 1080,
+      "train_samples_with_masked_copy": 2160,
+      "test_samples": 270,
+      "label_mean_pct": 12.11,
+      "reference_yield_t_ha": 80.0,
+      "holdout_metrics": {
+        "n_samples": 270,
+        "mae_pct_points": 3.104,
+        "rmse_pct_points": 4.276,
+        "nrmse_pct": 7.69,
+        "r2": 0.7867,
+        "mbe_pct_points": 0.021
+      },
+      "holdout_metrics_by_missingness_pattern": {
+        "complete": {
+          "n_samples": 270,
+          "mae_pct_points": 3.104,
+          "rmse_pct_points": 4.276,
+          "nrmse_pct": 7.69,
+          "r2": 0.7867,
+          "mbe_pct_points": 0.021
+        },
+        "optical_baseline_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 3.074,
+          "rmse_pct_points": 4.237,
+          "nrmse_pct": 7.62,
+          "r2": 0.7906,
+          "mbe_pct_points": -0.062
+        },
+        "sar_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 3.214,
+          "rmse_pct_points": 4.422,
+          "nrmse_pct": 7.95,
+          "r2": 0.7719,
+          "mbe_pct_points": -0.236
+        },
+        "optical_baseline_and_sar_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 3.193,
+          "rmse_pct_points": 4.391,
+          "nrmse_pct": 7.9,
+          "r2": 0.7751,
+          "mbe_pct_points": -0.333
+        },
+        "optical_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 3.619,
+          "rmse_pct_points": 5.454,
+          "nrmse_pct": 9.81,
+          "r2": 0.653,
+          "mbe_pct_points": -1.611
+        },
+        "weather_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 5.268,
+          "rmse_pct_points": 6.962,
+          "nrmse_pct": 12.52,
+          "r2": 0.4346,
+          "mbe_pct_points": -3.217
+        }
+      },
+      "top_feature_importances": [
+        {
+          "feature": "ndvi_target",
+          "importance": 0.5351
+        },
+        {
+          "feature": "heat_stress_days",
+          "importance": 0.2704
+        },
+        {
+          "feature": "precip_anomaly_pct",
+          "importance": 0.0459
+        },
+        {
+          "feature": "bsi_target",
+          "importance": 0.0219
+        },
+        {
+          "feature": "rendvi_target",
+          "importance": 0.0172
+        },
+        {
+          "feature": "precip_cum_mm",
+          "importance": 0.013
+        },
+        {
+          "feature": "evi_target",
+          "importance": 0.0126
+        },
+        {
+          "feature": "gdd_cum",
+          "importance": 0.0116
+        }
+      ]
+    },
+    "wheat": {
+      "train_samples": 1080,
+      "train_samples_with_masked_copy": 2160,
+      "test_samples": 270,
+      "label_mean_pct": 26.42,
+      "reference_yield_t_ha": 3.5,
+      "holdout_metrics": {
+        "n_samples": 270,
+        "mae_pct_points": 4.072,
+        "rmse_pct_points": 5.531,
+        "nrmse_pct": 6.0,
+        "r2": 0.9475,
+        "mbe_pct_points": 0.318
+      },
+      "holdout_metrics_by_missingness_pattern": {
+        "complete": {
+          "n_samples": 270,
+          "mae_pct_points": 4.072,
+          "rmse_pct_points": 5.531,
+          "nrmse_pct": 6.0,
+          "r2": 0.9475,
+          "mbe_pct_points": 0.318
+        },
+        "optical_baseline_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 4.096,
+          "rmse_pct_points": 5.531,
+          "nrmse_pct": 6.0,
+          "r2": 0.9475,
+          "mbe_pct_points": 0.319
+        },
+        "sar_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 4.092,
+          "rmse_pct_points": 5.552,
+          "nrmse_pct": 6.02,
+          "r2": 0.9471,
+          "mbe_pct_points": -0.085
+        },
+        "optical_baseline_and_sar_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 4.133,
+          "rmse_pct_points": 5.563,
+          "nrmse_pct": 6.03,
+          "r2": 0.9469,
+          "mbe_pct_points": -0.056
+        },
+        "optical_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 5.544,
+          "rmse_pct_points": 8.237,
+          "nrmse_pct": 8.93,
+          "r2": 0.8835,
+          "mbe_pct_points": -1.395
+        },
+        "weather_missing": {
+          "n_samples": 270,
+          "mae_pct_points": 5.398,
+          "rmse_pct_points": 7.219,
+          "nrmse_pct": 7.83,
+          "r2": 0.9105,
+          "mbe_pct_points": -1.597
+        }
+      },
+      "top_feature_importances": [
+        {
+          "feature": "ndvi_target",
+          "importance": 0.802
+        },
+        {
+          "feature": "heat_stress_days",
+          "importance": 0.0631
+        },
+        {
+          "feature": "precip_anomaly_pct",
+          "importance": 0.0465
+        },
+        {
+          "feature": "evi_target",
+          "importance": 0.0178
+        },
+        {
+          "feature": "rendvi_target",
+          "importance": 0.0096
+        },
+        {
+          "feature": "sar_vh_db",
+          "importance": 0.0087
+        },
+        {
+          "feature": "ndwi_target",
+          "importance": 0.0085
+        },
+        {
+          "feature": "bsi_target",
+          "importance": 0.0072
+        }
+      ]
+    }
+  },
+  "label_provenance": "SIMULATED",
+  "limitations": [
+    "Yield-loss labels are simulated from agronomic response curves, not measured harvests.",
+    "Optical/SAR calibration features are simulated (anchored to real Beed Sentinel-2/1 values); weather/soil features are real Open-Meteo ERA5 reanalysis.",
+    "Held-out metrics quantify inversion of the agronomic prior across unseen districts, not real-world field accuracy."
+  ]
+}

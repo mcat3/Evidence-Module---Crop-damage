@@ -1,0 +1,1556 @@
+{
+  "schema_version": "agriproof.evidence.v1",
+  "generated_at": "2026-11-25T10:18:34+00:00",
+  "case": {
+    "case_id": "beed_soybean_2023",
+    "title": "Marathwada Drought & Kharif Soybean Stress — Beed District, Maharashtra"
+  },
+  "request": {
+    "crop_type": "soybean",
+    "baseline_date": "2023-07-15",
+    "target_date": "2023-09-15",
+    "aoi": {
+      "type": "Feature",
+      "properties": {
+        "name": "Marathwada Drought & Kharif Soybean Stress — Beed District, Maharashtra"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              75.74368584736244,
+              18.96653249440017
+            ],
+            [
+              75.7436938624002,
+              18.968339884843218
+            ],
+            [
+              75.7417941424029,
+              18.96834750103202
+            ],
+            [
+              75.74178614783447,
+              18.96654010980938
+            ],
+            [
+              75.74368584736244,
+              18.96653249440017
+            ]
+          ]
+        ]
+      }
+    },
+    "aoi_area_ha": 4.0,
+    "aoi_centroid": {
+      "lat": 18.96744,
+      "lon": 75.74274
+    }
+  },
+  "landcover_check": {
+    "status": "MEASURED",
+    "source": "ESA WorldCover 10m 2021 v200 (Planetary Computer: esa-worldcover)",
+    "tiles": [
+      "ESA_WorldCover_10m_2021_v200_N18E075"
+    ],
+    "cropland_fraction": 1.0,
+    "class_pixel_counts": {
+      "cropland": 400
+    },
+    "min_cropland_fraction_required": 0.5,
+    "is_cropland_aoi": true,
+    "crop_type_verification": "NOT_VERIFIED_DECLARED_BY_REQUESTER"
+  },
+  "features": [
+    {
+      "index": 1,
+      "name": "ndvi_target",
+      "group": "optical_sentinel2",
+      "status": "MEASURED",
+      "value": 0.764,
+      "unit": "index"
+    },
+    {
+      "index": 2,
+      "name": "ndvi_delta",
+      "group": "optical_sentinel2",
+      "status": "NOT_MEASURED",
+      "value": null,
+      "unit": "index",
+      "reason": "BASELINE_NOT_MEASURED",
+      "detail": "baseline optical CLOUD_OCCLUDED: best AOI clear fraction 0.55 (S2B_43QEB_20230730_0_L2A) < required 0.60 across 7 scenes within ±16 d"
+    },
+    {
+      "index": 3,
+      "name": "evi_target",
+      "group": "optical_sentinel2",
+      "status": "MEASURED",
+      "value": 0.5908,
+      "unit": "index"
+    },
+    {
+      "index": 4,
+      "name": "evi_delta",
+      "group": "optical_sentinel2",
+      "status": "NOT_MEASURED",
+      "value": null,
+      "unit": "index",
+      "reason": "BASELINE_NOT_MEASURED",
+      "detail": "baseline optical CLOUD_OCCLUDED: best AOI clear fraction 0.55 (S2B_43QEB_20230730_0_L2A) < required 0.60 across 7 scenes within ±16 d"
+    },
+    {
+      "index": 5,
+      "name": "ndwi_target",
+      "group": "optical_sentinel2",
+      "status": "MEASURED",
+      "value": -0.6845,
+      "unit": "index"
+    },
+    {
+      "index": 6,
+      "name": "rendvi_target",
+      "group": "optical_sentinel2",
+      "status": "MEASURED",
+      "value": 0.5626,
+      "unit": "index"
+    },
+    {
+      "index": 7,
+      "name": "bsi_target",
+      "group": "optical_sentinel2",
+      "status": "MEASURED",
+      "value": -0.2054,
+      "unit": "index"
+    },
+    {
+      "index": 8,
+      "name": "sar_vv_db",
+      "group": "sar_sentinel1",
+      "status": "MEASURED",
+      "value": -9.022,
+      "unit": "dB"
+    },
+    {
+      "index": 9,
+      "name": "sar_vh_db",
+      "group": "sar_sentinel1",
+      "status": "MEASURED",
+      "value": -15.409,
+      "unit": "dB"
+    },
+    {
+      "index": 10,
+      "name": "sar_vh_vv_ratio",
+      "group": "sar_sentinel1",
+      "status": "MEASURED",
+      "value": -6.386,
+      "unit": "dB"
+    },
+    {
+      "index": 11,
+      "name": "sar_vh_delta",
+      "group": "sar_sentinel1",
+      "status": "MEASURED",
+      "value": 2.924,
+      "unit": "dB"
+    },
+    {
+      "index": 12,
+      "name": "precip_cum_mm",
+      "group": "weather_soil_openmeteo",
+      "status": "MEASURED",
+      "value": 249.0,
+      "unit": "mm"
+    },
+    {
+      "index": 13,
+      "name": "precip_anomaly_pct",
+      "group": "weather_soil_openmeteo",
+      "status": "MEASURED",
+      "value": -36.55,
+      "unit": "%"
+    },
+    {
+      "index": 14,
+      "name": "gdd_cum",
+      "group": "weather_soil_openmeteo",
+      "status": "MEASURED",
+      "value": 1014.5,
+      "unit": "°C·day"
+    },
+    {
+      "index": 15,
+      "name": "heat_stress_days",
+      "group": "weather_soil_openmeteo",
+      "status": "MEASURED",
+      "value": 0,
+      "unit": "days"
+    },
+    {
+      "index": 16,
+      "name": "vpd_mean_kpa",
+      "group": "weather_soil_openmeteo",
+      "status": "MEASURED",
+      "value": 0.828,
+      "unit": "kPa"
+    },
+    {
+      "index": 17,
+      "name": "soil_moisture_root_m3",
+      "group": "weather_soil_openmeteo",
+      "status": "MEASURED",
+      "value": 0.3062,
+      "unit": "m³/m³"
+    }
+  ],
+  "missingness": {
+    "features_total": 17,
+    "measured": 15,
+    "not_measured": 2,
+    "missingness_rate": 0.1176,
+    "by_group": {
+      "optical_sentinel2": {
+        "features": 7,
+        "not_measured": 2,
+        "missingness_rate": 0.2857
+      },
+      "sar_sentinel1": {
+        "features": 4,
+        "not_measured": 0,
+        "missingness_rate": 0.0
+      },
+      "weather_soil_openmeteo": {
+        "features": 6,
+        "not_measured": 0,
+        "missingness_rate": 0.0
+      }
+    }
+  },
+  "not_measured_audit": [
+    {
+      "feature": "ndvi_delta",
+      "group": "optical_sentinel2",
+      "reason": "BASELINE_NOT_MEASURED",
+      "detail": "baseline optical CLOUD_OCCLUDED: best AOI clear fraction 0.55 (S2B_43QEB_20230730_0_L2A) < required 0.60 across 7 scenes within ±16 d"
+    },
+    {
+      "feature": "evi_delta",
+      "group": "optical_sentinel2",
+      "reason": "BASELINE_NOT_MEASURED",
+      "detail": "baseline optical CLOUD_OCCLUDED: best AOI clear fraction 0.55 (S2B_43QEB_20230730_0_L2A) < required 0.60 across 7 scenes within ±16 d"
+    }
+  ],
+  "out_of_calibration_range": [],
+  "parcel_prediction": {
+    "imputed_features": [
+      "ndvi_delta",
+      "evi_delta"
+    ],
+    "imputation_method": "per-crop calibration-training median",
+    "feature_missingness_rate": 0.1176,
+    "damage_pct": {
+      "status": "MEASURED",
+      "value": 17.63,
+      "unit": "%"
+    },
+    "tree_ensemble_spread_pct": {
+      "p10": 11.75,
+      "p90": 23.94,
+      "note": "spread of the 200 trees' predictions; not a calibrated CI"
+    },
+    "estimated_yield_loss_t_ha": {
+      "status": "MEASURED",
+      "value": 0.176,
+      "unit": "t/ha"
+    },
+    "meets_33pct_loss_threshold": false,
+    "reference_yield_t_ha": 1.0,
+    "reference_yield_source": "indicative crop default (configurable); not parcel-specific"
+  },
+  "pixel_level_damage": {
+    "status": "MEASURED",
+    "pixels_in_aoi": 400,
+    "pixels_predicted": 400,
+    "not_measured_pixel_groups": [
+      {
+        "group": "cloud_occluded_or_invalid",
+        "pixels": 0,
+        "status": "NONE"
+      },
+      {
+        "group": "non_cropland",
+        "pixels": 0,
+        "status": "NONE"
+      }
+    ],
+    "pixels_with_imputed_optical_delta": 0,
+    "damage_pct_mean": 18.38,
+    "damage_pct_p10": 17.04,
+    "damage_pct_median": 17.53,
+    "damage_pct_p90": 20.34,
+    "share_pixels_ge_33pct": 0.015,
+    "grid": {
+      "crs": "EPSG:32643",
+      "transform": [
+        10.0,
+        0.0,
+        578090.0,
+        0.0,
+        -10.0,
+        2097490.0
+      ],
+      "width": 21,
+      "height": 21,
+      "pixel_size_m": 10,
+      "values_damage_pct": [
+        [
+          17.0,
+          16.9,
+          17.1,
+          17.1,
+          17.0,
+          17.1,
+          16.8,
+          16.8,
+          17.3,
+          17.6,
+          17.2,
+          20.3,
+          20.4,
+          20.4,
+          20.5,
+          20.6,
+          20.1,
+          20.1,
+          20.9,
+          20.3,
+          "OUTSIDE_AOI"
+        ],
+        [
+          18.4,
+          17.0,
+          16.9,
+          17.1,
+          18.3,
+          17.5,
+          17.3,
+          17.5,
+          17.1,
+          17.6,
+          18.6,
+          20.9,
+          20.2,
+          20.1,
+          20.9,
+          26.8,
+          26.8,
+          20.9,
+          32.4,
+          19.6,
+          "OUTSIDE_AOI"
+        ],
+        [
+          20.3,
+          19.6,
+          19.2,
+          19.2,
+          19.5,
+          19.0,
+          18.8,
+          18.9,
+          18.6,
+          18.7,
+          19.4,
+          20.2,
+          20.6,
+          20.4,
+          20.1,
+          20.5,
+          21.1,
+          20.7,
+          20.6,
+          20.2,
+          "OUTSIDE_AOI"
+        ],
+        [
+          19.2,
+          20.2,
+          20.3,
+          19.4,
+          18.9,
+          19.5,
+          19.5,
+          19.7,
+          19.3,
+          19.3,
+          20.3,
+          20.3,
+          20.7,
+          20.5,
+          20.2,
+          20.2,
+          20.6,
+          20.7,
+          21.6,
+          33.4,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.9,
+          17.9,
+          18.6,
+          17.7,
+          17.7,
+          17.6,
+          17.6,
+          18.3,
+          18.4,
+          18.7,
+          18.8,
+          18.9,
+          19.2,
+          19.3,
+          19.4,
+          19.3,
+          19.3,
+          19.4,
+          19.6,
+          19.6,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.5,
+          17.8,
+          17.5,
+          17.5,
+          17.6,
+          18.4,
+          17.6,
+          17.1,
+          17.0,
+          17.0,
+          17.2,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.8,
+          17.8,
+          17.4,
+          17.9,
+          18.3,
+          18.3,
+          17.5,
+          17.3,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.1,
+          17.1,
+          17.1,
+          17.2,
+          17.1,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.3,
+          17.8,
+          17.8,
+          17.8,
+          17.8,
+          17.9,
+          17.7,
+          17.9,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.9,
+          17.7,
+          17.8,
+          18.5,
+          19.0,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.8,
+          17.8,
+          17.8,
+          17.8,
+          17.8,
+          17.8,
+          17.8,
+          17.2,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.6,
+          17.6,
+          18.4,
+          18.4,
+          18.8,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.8,
+          17.6,
+          17.9,
+          17.8,
+          18.1,
+          17.9,
+          17.3,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.3,
+          18.7,
+          18.5,
+          18.1,
+          18.2,
+          18.3,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.8,
+          17.6,
+          17.6,
+          17.8,
+          17.7,
+          17.9,
+          17.9,
+          17.1,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.9,
+          20.9,
+          18.9,
+          18.1,
+          18.4,
+          18.2,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.8,
+          17.8,
+          17.3,
+          17.3,
+          17.3,
+          17.8,
+          17.8,
+          17.1,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.8,
+          32.1,
+          19.8,
+          18.6,
+          18.6,
+          17.9,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.7,
+          17.8,
+          17.8,
+          17.4,
+          17.1,
+          17.3,
+          17.8,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          18.1,
+          26.2,
+          20.5,
+          18.9,
+          19.1,
+          18.3,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.3,
+          17.3,
+          17.2,
+          17.0,
+          17.1,
+          17.1,
+          17.2,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          18.6,
+          20.7,
+          35.7,
+          35.2,
+          20.9,
+          20.0,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.1,
+          17.9,
+          18.6,
+          19.8,
+          20.2,
+          35.3,
+          19.9,
+          19.0,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.2,
+          17.0,
+          17.1,
+          19.0,
+          20.9,
+          25.4,
+          20.1,
+          19.7,
+          17.1,
+          17.1,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.2,
+          17.0,
+          17.1,
+          20.8,
+          35.6,
+          21.4,
+          35.2,
+          19.9,
+          17.1,
+          17.1,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.1,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.1,
+          18.7,
+          19.4,
+          19.2,
+          19.2,
+          18.4,
+          17.2,
+          17.6,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.1,
+          17.2,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.1,
+          18.2,
+          18.5,
+          18.6,
+          19.3,
+          18.5,
+          18.2,
+          18.2,
+          "OUTSIDE_AOI"
+        ],
+        [
+          17.0,
+          17.8,
+          17.2,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.0,
+          17.1,
+          17.3,
+          17.1,
+          17.4,
+          17.1,
+          16.9,
+          17.6,
+          18.2,
+          "OUTSIDE_AOI"
+        ],
+        [
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI",
+          "OUTSIDE_AOI"
+        ]
+      ]
+    }
+  },
+  "calibration_holdout_metrics": {
+    "status": "MEASURED",
+    "label_provenance": "SIMULATED",
+    "split": {
+      "method": "spatial hold-out by location; 1 location from each of 3 distinct agro-climatic regions (seed 42)",
+      "test_fraction_of_locations": 0.2,
+      "train_locations": [
+        "adilabad",
+        "ahmednagar",
+        "akola",
+        "belagavi",
+        "dewas",
+        "indore",
+        "latur",
+        "ludhiana",
+        "muzaffarnagar",
+        "nanded",
+        "rajkot",
+        "yavatmal"
+      ],
+      "test_locations": [
+        "guntur",
+        "karnal",
+        "ujjain"
+      ]
+    },
+    "complete_feature_metrics": {
+      "n_samples": 270,
+      "mae_pct_points": 3.397,
+      "rmse_pct_points": 5.012,
+      "nrmse_pct": 7.05,
+      "r2": 0.8553,
+      "mbe_pct_points": -0.586
+    },
+    "request_pattern_metrics": {
+      "imputed_features": [
+        "ndvi_delta",
+        "evi_delta"
+      ],
+      "n_samples": 270,
+      "mae_pct_points": 3.366,
+      "rmse_pct_points": 4.961,
+      "nrmse_pct": 6.98,
+      "r2": 0.8582,
+      "mbe_pct_points": -0.734
+    },
+    "metrics_by_missingness_pattern": {
+      "complete": {
+        "n_samples": 270,
+        "mae_pct_points": 3.397,
+        "rmse_pct_points": 5.012,
+        "nrmse_pct": 7.05,
+        "r2": 0.8553,
+        "mbe_pct_points": -0.586
+      },
+      "optical_baseline_missing": {
+        "n_samples": 270,
+        "mae_pct_points": 3.366,
+        "rmse_pct_points": 4.961,
+        "nrmse_pct": 6.98,
+        "r2": 0.8582,
+        "mbe_pct_points": -0.734
+      },
+      "sar_missing": {
+        "n_samples": 270,
+        "mae_pct_points": 3.287,
+        "rmse_pct_points": 4.904,
+        "nrmse_pct": 6.9,
+        "r2": 0.8615,
+        "mbe_pct_points": -0.774
+      },
+      "optical_baseline_and_sar_missing": {
+        "n_samples": 270,
+        "mae_pct_points": 3.263,
+        "rmse_pct_points": 4.863,
+        "nrmse_pct": 6.84,
+        "r2": 0.8638,
+        "mbe_pct_points": -0.926
+      },
+      "optical_missing": {
+        "n_samples": 270,
+        "mae_pct_points": 5.327,
+        "rmse_pct_points": 8.899,
+        "nrmse_pct": 12.52,
+        "r2": 0.5439,
+        "mbe_pct_points": -3.684
+      },
+      "weather_missing": {
+        "n_samples": 270,
+        "mae_pct_points": 4.816,
+        "rmse_pct_points": 6.507,
+        "nrmse_pct": 9.16,
+        "r2": 0.7561,
+        "mbe_pct_points": -1.636
+      }
+    },
+    "definitions": {
+      "nrmse": "RMSE / (max - min) of held-out labels, in %",
+      "mbe": "mean(prediction - truth); positive = over-estimates loss (over-payment risk)",
+      "units": "percentage points of yield loss"
+    },
+    "limitations": [
+      "Yield-loss labels are simulated from agronomic response curves, not measured harvests.",
+      "Optical/SAR calibration features are simulated (anchored to real Beed Sentinel-2/1 values); weather/soil features are real Open-Meteo ERA5 reanalysis.",
+      "Held-out metrics quantify inversion of the agronomic prior across unseen districts, not real-world field accuracy."
+    ]
+  },
+  "parcel_ground_truth_metrics": {
+    "status": "NOT_MEASURED",
+    "value": null,
+    "reason": "NO_FIELD_HARVEST_GROUND_TRUTH_PROVIDED",
+    "detail": "No post-harvest measured yield / crop-cutting-experiment result was supplied for this parcel, so its prediction error cannot be computed."
+  },
+  "disclosures": [
+    "Yield-loss model labels are SIMULATED from agronomic response curves; calibration hold-out metrics are not real-world field accuracy.",
+    "Crop type 'soybean' is declared by the requester; land cover verifies cropland only.",
+    "precip_anomaly_pct denominator is floored at 10 mm.",
+    "2 feature(s) NOT_MEASURED and imputed with calibration medians for inference: ndvi_delta, evi_delta.",
+    "Demo AOI is a 200 m x 200 m square (4 ha) centred on 18.96744 N, 75.74274 E: the nearest 100%-cropland square (ESA WorldCover 2021) >= 3 km from the CLAUDE.md coordinate 18.989 N, 75.760 E, which lies in Beed town (built-up). It is NOT a surveyed field boundary, and the soybean crop type is declared, not verified."
+  ],
+  "provenance": {
+    "sentinel2": {
+      "baseline": {
+        "status": "NOT_MEASURED",
+        "value": null,
+        "reason": "CLOUD_OCCLUDED",
+        "requested_date": "2023-07-15",
+        "detail": "best AOI clear fraction 0.55 (S2B_43QEB_20230730_0_L2A) < required 0.60 across 7 scenes within ±16 d",
+        "candidates_evaluated": [
+          {
+            "scene_id": "S2B_43QEB_20230713_0_L2A",
+            "date": "2023-07-13",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2B_43QEB_20230710_0_L2A",
+            "date": "2023-07-10",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2A_43QEA_20230708_0_L2A",
+            "date": "2023-07-08",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2B_43QEB_20230723_0_L2A",
+            "date": "2023-07-23",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2B_43QEB_20230703_0_L2A",
+            "date": "2023-07-03",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2B_43QEB_20230730_0_L2A",
+            "date": "2023-07-30",
+            "aoi_clear_fraction": 0.545
+          },
+          {
+            "scene_id": "S2B_43QEB_20230630_0_L2A",
+            "date": "2023-06-30",
+            "aoi_clear_fraction": 0.0
+          }
+        ],
+        "best_clear_fraction": 0.545,
+        "api_attempts": [
+          {
+            "source_api": "element84-earth-search-v1",
+            "result": "CLOUD_OCCLUDED"
+          }
+        ]
+      },
+      "target": {
+        "status": "MEASURED",
+        "scene_id": "S2B_43QEA_20230911_0_L2A",
+        "acquired": "2023-09-11T05:43:53.040000",
+        "requested_date": "2023-09-15",
+        "offset_days": -4,
+        "source_api": "element84-earth-search-v1",
+        "clear_fraction": 1.0,
+        "tile_cloud_cover_pct": 39.38,
+        "processing_baseline": "05.09",
+        "aoi_pixels": 400,
+        "valid_pixels": 400,
+        "cloud_or_invalid_pixels": 0,
+        "candidates_evaluated": [
+          {
+            "scene_id": "S2A_43QEA_20230913_0_L2A",
+            "date": "2023-09-13",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2B_43QEB_20230918_0_L2A",
+            "date": "2023-09-18",
+            "aoi_clear_fraction": 0.0
+          },
+          {
+            "scene_id": "S2B_43QEA_20230911_0_L2A",
+            "date": "2023-09-11",
+            "aoi_clear_fraction": 1.0
+          }
+        ],
+        "api_attempts": [
+          {
+            "source_api": "element84-earth-search-v1",
+            "result": "OK"
+          }
+        ]
+      }
+    },
+    "sentinel1": {
+      "baseline": {
+        "status": "MEASURED",
+        "scene_id": "S1A_IW_GRDH_1SDV_20230707T004656_20230707T004721_049310_05EDEF_rtc",
+        "acquired": "2023-07-07T00:47:09.400954",
+        "requested_date": "2023-07-15",
+        "offset_days": -8,
+        "source_api": "microsoft-planetary-computer",
+        "clear_fraction": 1.0,
+        "relative_orbit": 63,
+        "orbit_state": "descending",
+        "platform": "SENTINEL-1A",
+        "orbit_matched_to_target": true,
+        "valid_pixels": 400
+      },
+      "target": {
+        "status": "MEASURED",
+        "scene_id": "S1A_IW_GRDH_1SDV_20230917T004700_20230917T004725_050360_061037_rtc",
+        "acquired": "2023-09-17T00:47:13.309029",
+        "requested_date": "2023-09-15",
+        "offset_days": 2,
+        "source_api": "microsoft-planetary-computer",
+        "clear_fraction": 1.0,
+        "relative_orbit": 63,
+        "orbit_state": "descending",
+        "platform": "SENTINEL-1A",
+        "orbit_matched_to_target": true,
+        "valid_pixels": 400
+      }
+    },
+    "weather": {
+      "status": "MEASURED",
+      "source_api": "open-meteo-archive (ERA5/ERA5-Land)",
+      "grid_lat": 18.945517,
+      "grid_lon": 75.72414,
+      "elevation_m": 523.0,
+      "daily_timeline": [
+        {
+          "date": "2023-07-15",
+          "precip_mm": 12.7,
+          "tmax_c": 29.9,
+          "tmin_c": 22.6,
+          "vpd_kpa": 0.637,
+          "sm_7_28_m3": 0.288
+        },
+        {
+          "date": "2023-07-16",
+          "precip_mm": 2.5,
+          "tmax_c": 26.7,
+          "tmin_c": 22.8,
+          "vpd_kpa": 0.514,
+          "sm_7_28_m3": 0.308
+        },
+        {
+          "date": "2023-07-17",
+          "precip_mm": 2.4,
+          "tmax_c": 28.5,
+          "tmin_c": 22.9,
+          "vpd_kpa": 0.708,
+          "sm_7_28_m3": 0.321
+        },
+        {
+          "date": "2023-07-18",
+          "precip_mm": 13.0,
+          "tmax_c": 26.8,
+          "tmin_c": 23.1,
+          "vpd_kpa": 0.5,
+          "sm_7_28_m3": 0.346
+        },
+        {
+          "date": "2023-07-19",
+          "precip_mm": 9.3,
+          "tmax_c": 28.3,
+          "tmin_c": 23.1,
+          "vpd_kpa": 0.555,
+          "sm_7_28_m3": 0.397
+        },
+        {
+          "date": "2023-07-20",
+          "precip_mm": 3.7,
+          "tmax_c": 28.2,
+          "tmin_c": 23.1,
+          "vpd_kpa": 0.621,
+          "sm_7_28_m3": 0.389
+        },
+        {
+          "date": "2023-07-21",
+          "precip_mm": 14.6,
+          "tmax_c": 29.0,
+          "tmin_c": 22.8,
+          "vpd_kpa": 0.581,
+          "sm_7_28_m3": 0.389
+        },
+        {
+          "date": "2023-07-22",
+          "precip_mm": 16.7,
+          "tmax_c": 27.8,
+          "tmin_c": 23.1,
+          "vpd_kpa": 0.53,
+          "sm_7_28_m3": 0.399
+        },
+        {
+          "date": "2023-07-23",
+          "precip_mm": 7.2,
+          "tmax_c": 28.5,
+          "tmin_c": 23.2,
+          "vpd_kpa": 0.618,
+          "sm_7_28_m3": 0.393
+        },
+        {
+          "date": "2023-07-24",
+          "precip_mm": 2.9,
+          "tmax_c": 29.5,
+          "tmin_c": 23.3,
+          "vpd_kpa": 0.733,
+          "sm_7_28_m3": 0.385
+        },
+        {
+          "date": "2023-07-25",
+          "precip_mm": 16.2,
+          "tmax_c": 28.6,
+          "tmin_c": 23.1,
+          "vpd_kpa": 0.52,
+          "sm_7_28_m3": 0.395
+        },
+        {
+          "date": "2023-07-26",
+          "precip_mm": 8.2,
+          "tmax_c": 28.1,
+          "tmin_c": 22.6,
+          "vpd_kpa": 0.51,
+          "sm_7_28_m3": 0.4
+        },
+        {
+          "date": "2023-07-27",
+          "precip_mm": 7.3,
+          "tmax_c": 28.2,
+          "tmin_c": 23.1,
+          "vpd_kpa": 0.495,
+          "sm_7_28_m3": 0.386
+        },
+        {
+          "date": "2023-07-28",
+          "precip_mm": 9.9,
+          "tmax_c": 28.4,
+          "tmin_c": 22.7,
+          "vpd_kpa": 0.602,
+          "sm_7_28_m3": 0.385
+        },
+        {
+          "date": "2023-07-29",
+          "precip_mm": 0.3,
+          "tmax_c": 28.2,
+          "tmin_c": 22.4,
+          "vpd_kpa": 0.606,
+          "sm_7_28_m3": 0.378
+        },
+        {
+          "date": "2023-07-30",
+          "precip_mm": 2.1,
+          "tmax_c": 29.5,
+          "tmin_c": 22.2,
+          "vpd_kpa": 0.722,
+          "sm_7_28_m3": 0.367
+        },
+        {
+          "date": "2023-07-31",
+          "precip_mm": 2.0,
+          "tmax_c": 29.3,
+          "tmin_c": 22.5,
+          "vpd_kpa": 0.678,
+          "sm_7_28_m3": 0.358
+        },
+        {
+          "date": "2023-08-01",
+          "precip_mm": 1.4,
+          "tmax_c": 29.1,
+          "tmin_c": 22.9,
+          "vpd_kpa": 0.696,
+          "sm_7_28_m3": 0.352
+        },
+        {
+          "date": "2023-08-02",
+          "precip_mm": 2.8,
+          "tmax_c": 29.2,
+          "tmin_c": 22.4,
+          "vpd_kpa": 0.719,
+          "sm_7_28_m3": 0.348
+        },
+        {
+          "date": "2023-08-03",
+          "precip_mm": 1.3,
+          "tmax_c": 28.8,
+          "tmin_c": 22.6,
+          "vpd_kpa": 0.743,
+          "sm_7_28_m3": 0.34
+        },
+        {
+          "date": "2023-08-04",
+          "precip_mm": 0.3,
+          "tmax_c": 29.0,
+          "tmin_c": 22.8,
+          "vpd_kpa": 0.76,
+          "sm_7_28_m3": 0.331
+        },
+        {
+          "date": "2023-08-05",
+          "precip_mm": 1.9,
+          "tmax_c": 30.5,
+          "tmin_c": 22.5,
+          "vpd_kpa": 0.772,
+          "sm_7_28_m3": 0.322
+        },
+        {
+          "date": "2023-08-06",
+          "precip_mm": 1.2,
+          "tmax_c": 30.1,
+          "tmin_c": 22.4,
+          "vpd_kpa": 0.862,
+          "sm_7_28_m3": 0.315
+        },
+        {
+          "date": "2023-08-07",
+          "precip_mm": 0.0,
+          "tmax_c": 29.7,
+          "tmin_c": 22.0,
+          "vpd_kpa": 0.874,
+          "sm_7_28_m3": 0.308
+        },
+        {
+          "date": "2023-08-08",
+          "precip_mm": 1.6,
+          "tmax_c": 30.8,
+          "tmin_c": 21.9,
+          "vpd_kpa": 0.983,
+          "sm_7_28_m3": 0.3
+        },
+        {
+          "date": "2023-08-09",
+          "precip_mm": 0.3,
+          "tmax_c": 30.5,
+          "tmin_c": 22.1,
+          "vpd_kpa": 0.951,
+          "sm_7_28_m3": 0.293
+        },
+        {
+          "date": "2023-08-10",
+          "precip_mm": 1.6,
+          "tmax_c": 31.0,
+          "tmin_c": 22.0,
+          "vpd_kpa": 0.863,
+          "sm_7_28_m3": 0.281
+        },
+        {
+          "date": "2023-08-11",
+          "precip_mm": 0.9,
+          "tmax_c": 30.3,
+          "tmin_c": 21.7,
+          "vpd_kpa": 0.966,
+          "sm_7_28_m3": 0.269
+        },
+        {
+          "date": "2023-08-12",
+          "precip_mm": 0.6,
+          "tmax_c": 30.6,
+          "tmin_c": 21.7,
+          "vpd_kpa": 0.942,
+          "sm_7_28_m3": 0.264
+        },
+        {
+          "date": "2023-08-13",
+          "precip_mm": 2.1,
+          "tmax_c": 30.8,
+          "tmin_c": 21.8,
+          "vpd_kpa": 0.98,
+          "sm_7_28_m3": 0.259
+        },
+        {
+          "date": "2023-08-14",
+          "precip_mm": 2.4,
+          "tmax_c": 30.9,
+          "tmin_c": 21.7,
+          "vpd_kpa": 0.996,
+          "sm_7_28_m3": 0.256
+        },
+        {
+          "date": "2023-08-15",
+          "precip_mm": 2.3,
+          "tmax_c": 31.7,
+          "tmin_c": 21.4,
+          "vpd_kpa": 1.13,
+          "sm_7_28_m3": 0.252
+        },
+        {
+          "date": "2023-08-16",
+          "precip_mm": 2.3,
+          "tmax_c": 31.8,
+          "tmin_c": 22.1,
+          "vpd_kpa": 1.157,
+          "sm_7_28_m3": 0.252
+        },
+        {
+          "date": "2023-08-17",
+          "precip_mm": 0.0,
+          "tmax_c": 31.7,
+          "tmin_c": 21.9,
+          "vpd_kpa": 1.214,
+          "sm_7_28_m3": 0.249
+        },
+        {
+          "date": "2023-08-18",
+          "precip_mm": 1.2,
+          "tmax_c": 28.8,
+          "tmin_c": 21.7,
+          "vpd_kpa": 0.858,
+          "sm_7_28_m3": 0.246
+        },
+        {
+          "date": "2023-08-19",
+          "precip_mm": 5.5,
+          "tmax_c": 27.2,
+          "tmin_c": 22.6,
+          "vpd_kpa": 0.63,
+          "sm_7_28_m3": 0.246
+        },
+        {
+          "date": "2023-08-20",
+          "precip_mm": 3.2,
+          "tmax_c": 28.9,
+          "tmin_c": 22.0,
+          "vpd_kpa": 0.69,
+          "sm_7_28_m3": 0.27
+        },
+        {
+          "date": "2023-08-21",
+          "precip_mm": 0.0,
+          "tmax_c": 30.3,
+          "tmin_c": 21.7,
+          "vpd_kpa": 0.882,
+          "sm_7_28_m3": 0.286
+        },
+        {
+          "date": "2023-08-22",
+          "precip_mm": 1.2,
+          "tmax_c": 31.1,
+          "tmin_c": 22.0,
+          "vpd_kpa": 0.951,
+          "sm_7_28_m3": 0.288
+        },
+        {
+          "date": "2023-08-23",
+          "precip_mm": 0.5,
+          "tmax_c": 30.8,
+          "tmin_c": 22.7,
+          "vpd_kpa": 0.995,
+          "sm_7_28_m3": 0.287
+        },
+        {
+          "date": "2023-08-24",
+          "precip_mm": 1.2,
+          "tmax_c": 31.1,
+          "tmin_c": 21.8,
+          "vpd_kpa": 1.024,
+          "sm_7_28_m3": 0.284
+        },
+        {
+          "date": "2023-08-25",
+          "precip_mm": 4.4,
+          "tmax_c": 31.3,
+          "tmin_c": 22.2,
+          "vpd_kpa": 0.846,
+          "sm_7_28_m3": 0.28
+        },
+        {
+          "date": "2023-08-26",
+          "precip_mm": 1.1,
+          "tmax_c": 30.5,
+          "tmin_c": 22.5,
+          "vpd_kpa": 0.923,
+          "sm_7_28_m3": 0.276
+        },
+        {
+          "date": "2023-08-27",
+          "precip_mm": 7.8,
+          "tmax_c": 30.4,
+          "tmin_c": 22.4,
+          "vpd_kpa": 0.712,
+          "sm_7_28_m3": 0.271
+        },
+        {
+          "date": "2023-08-28",
+          "precip_mm": 0.5,
+          "tmax_c": 30.3,
+          "tmin_c": 21.5,
+          "vpd_kpa": 0.926,
+          "sm_7_28_m3": 0.269
+        },
+        {
+          "date": "2023-08-29",
+          "precip_mm": 0.7,
+          "tmax_c": 29.6,
+          "tmin_c": 21.6,
+          "vpd_kpa": 0.933,
+          "sm_7_28_m3": 0.268
+        },
+        {
+          "date": "2023-08-30",
+          "precip_mm": 1.0,
+          "tmax_c": 30.1,
+          "tmin_c": 21.6,
+          "vpd_kpa": 0.912,
+          "sm_7_28_m3": 0.264
+        },
+        {
+          "date": "2023-08-31",
+          "precip_mm": 0.0,
+          "tmax_c": 31.2,
+          "tmin_c": 21.7,
+          "vpd_kpa": 1.196,
+          "sm_7_28_m3": 0.257
+        },
+        {
+          "date": "2023-09-01",
+          "precip_mm": 0.0,
+          "tmax_c": 32.5,
+          "tmin_c": 22.8,
+          "vpd_kpa": 1.422,
+          "sm_7_28_m3": 0.251
+        },
+        {
+          "date": "2023-09-02",
+          "precip_mm": 4.4,
+          "tmax_c": 32.7,
+          "tmin_c": 23.6,
+          "vpd_kpa": 1.295,
+          "sm_7_28_m3": 0.249
+        },
+        {
+          "date": "2023-09-03",
+          "precip_mm": 1.1,
+          "tmax_c": 32.8,
+          "tmin_c": 23.5,
+          "vpd_kpa": 1.27,
+          "sm_7_28_m3": 0.253
+        },
+        {
+          "date": "2023-09-04",
+          "precip_mm": 0.3,
+          "tmax_c": 31.0,
+          "tmin_c": 23.4,
+          "vpd_kpa": 1.141,
+          "sm_7_28_m3": 0.254
+        },
+        {
+          "date": "2023-09-05",
+          "precip_mm": 0.1,
+          "tmax_c": 31.6,
+          "tmin_c": 23.0,
+          "vpd_kpa": 1.184,
+          "sm_7_28_m3": 0.253
+        },
+        {
+          "date": "2023-09-06",
+          "precip_mm": 1.2,
+          "tmax_c": 31.3,
+          "tmin_c": 23.4,
+          "vpd_kpa": 1.202,
+          "sm_7_28_m3": 0.246
+        },
+        {
+          "date": "2023-09-07",
+          "precip_mm": 14.7,
+          "tmax_c": 28.5,
+          "tmin_c": 23.3,
+          "vpd_kpa": 0.652,
+          "sm_7_28_m3": 0.241
+        },
+        {
+          "date": "2023-09-08",
+          "precip_mm": 30.5,
+          "tmax_c": 28.9,
+          "tmin_c": 23.0,
+          "vpd_kpa": 0.489,
+          "sm_7_28_m3": 0.278
+        },
+        {
+          "date": "2023-09-09",
+          "precip_mm": 11.8,
+          "tmax_c": 27.5,
+          "tmin_c": 22.9,
+          "vpd_kpa": 0.569,
+          "sm_7_28_m3": 0.321
+        },
+        {
+          "date": "2023-09-10",
+          "precip_mm": 0.4,
+          "tmax_c": 30.2,
+          "tmin_c": 22.5,
+          "vpd_kpa": 0.785,
+          "sm_7_28_m3": 0.326
+        },
+        {
+          "date": "2023-09-11",
+          "precip_mm": 0.7,
+          "tmax_c": 30.0,
+          "tmin_c": 21.9,
+          "vpd_kpa": 0.757,
+          "sm_7_28_m3": 0.326
+        },
+        {
+          "date": "2023-09-12",
+          "precip_mm": 0.5,
+          "tmax_c": 29.8,
+          "tmin_c": 21.8,
+          "vpd_kpa": 0.786,
+          "sm_7_28_m3": 0.32
+        },
+        {
+          "date": "2023-09-13",
+          "precip_mm": 0.3,
+          "tmax_c": 29.5,
+          "tmin_c": 21.8,
+          "vpd_kpa": 0.89,
+          "sm_7_28_m3": 0.311
+        },
+        {
+          "date": "2023-09-14",
+          "precip_mm": 0.0,
+          "tmax_c": 28.5,
+          "tmin_c": 22.3,
+          "vpd_kpa": 0.746,
+          "sm_7_28_m3": 0.302
+        },
+        {
+          "date": "2023-09-15",
+          "precip_mm": 0.7,
+          "tmax_c": 28.5,
+          "tmin_c": 22.4,
+          "vpd_kpa": 0.774,
+          "sm_7_28_m3": 0.295
+        }
+      ]
+    },
+    "pixel_groups": {
+      "aoi_pixels": 400,
+      "pixel_size_m": 10,
+      "analysis_crs": "EPSG:32643",
+      "target_clear_pixels": 400,
+      "target_cloud_occluded_or_invalid_pixels": 0
+    }
+  },
+  "payload_sha256": "930ffbc4d95f292249465e44089016e9ffbb45cb82eb3a6f84b723b3543fab5f"
+}
