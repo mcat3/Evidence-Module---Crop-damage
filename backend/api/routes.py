@@ -113,9 +113,37 @@ def assess(req: AssessRequest) -> JSONResponse:
     return JSONResponse(body, status_code=202)
 
 
+@router.get("/jobs")
+def list_jobs(limit: int = 25) -> list[dict[str, Any]]:
+    """Most recent jobs (job history for the UI)."""
+    with connection() as conn:
+        rows = conn.execute(
+            """SELECT job_id::text AS job_id, status, source, crop_type, baseline_date, target_date,
+                      aoi_area_ha, created_at, completed_at,
+                      ST_Y(ST_Centroid(geom)) AS lat, ST_X(ST_Centroid(geom)) AS lon
+               FROM assessment_jobs ORDER BY created_at DESC LIMIT %s""",
+            (max(1, min(limit, 100)),)).fetchall()
+    return [{k: _jsonable(v) for k, v in r.items() if v is not None} | {"links": _links(r["job_id"])}
+            for r in rows]
+
+
 @router.get("/jobs/{job_id}")
 def job_status(job_id: str) -> dict[str, Any]:
     return _job_status(_load_job(job_id))
+
+
+@router.get("/evidence/{job_id}/verify")
+def evidence_verify(job_id: str) -> JSONResponse:
+    """Re-run the integrity check on the stored package (SHA-256 vs database + HMAC)."""
+    job = _load_job(job_id)
+    if job["status"] != "COMPLETED":
+        return JSONResponse(_job_status(job), status_code=202 if job["status"] in ("PENDING", "RUNNING") else 409)
+    from datetime import timezone
+
+    _, report = _load_envelope(job)
+    return JSONResponse({"job_id": job_id, "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                         "evidence_json_uri": job["evidence_json_uri"], **report},
+                        status_code=200 if report["verified"] else 409)
 
 
 @router.get("/evidence/{job_id}/json")

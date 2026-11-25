@@ -1,10 +1,22 @@
+# Secrets / local settings
 .env
+.env.*
+!.env.example
+
+# Python
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Node / frontend
 node_modules/
 .next/
+
+# Generated outputs and large artifacts (regenerate with the pipeline CLI)
+outputs/
+ml_pipeline/artifacts/
+*.joblib
+*.pkl
 *.tif
 *.tiff
-ml_pipeline/artifacts/

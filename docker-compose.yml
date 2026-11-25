@@ -69,6 +69,9 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-agriproof_dev_secret}
       SIGNING_KEY: ${SIGNING_KEY:-agriproof-local-dev-signing-key}
       SIGNING_KEY_ID: ${SIGNING_KEY_ID:-local-dev}
+      DEDUP_MIN_OVERLAP_RATIO: ${DEDUP_MIN_OVERLAP_RATIO:-0.85}
+      DEDUP_DATE_TOLERANCE_DAYS: ${DEDUP_DATE_TOLERANCE_DAYS:-5}
+      SEED_DEMO_ON_STARTUP: ${SEED_DEMO_ON_STARTUP:-true}
     ports:
       - "${API_PORT:-8001}:8000"
     volumes: &app_volumes
@@ -89,6 +92,9 @@ services:
 
   # Celery worker: runs the live satellite/weather pipeline for queued jobs.
   worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     image: agriproof-app:latest
     container_name: agriproof-worker
     restart: unless-stopped
@@ -97,6 +103,18 @@ services:
     volumes: *app_volumes
     depends_on:
       api: { condition: service_started }
+
+  # Static single-page UI + same-origin /api proxy (host :3001).
+  frontend:
+    build:
+      context: ./frontend
+    image: agriproof-frontend:latest
+    container_name: agriproof-frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-3001}:80"
+    depends_on:
+      api: { condition: service_healthy }
 
   # Python 3.12 ML/geospatial pipeline (one-shot CLI, not a long-running service).
   # Usage: docker compose run --rm pipeline assess --demo beed

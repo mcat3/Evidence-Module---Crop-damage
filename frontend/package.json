@@ -1,0 +1,12 @@
+{
+  "name": "agriproof-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AgriProof single-page UI (static; served by nginx on :3001). npm is used only to vendor the map libraries at image build time.",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@geoman-io/leaflet-geoman-free": "^2.18.3",
+    "leaflet": "^1.9.4",
+    "proj4": "^2.15.0"
+  }
+}

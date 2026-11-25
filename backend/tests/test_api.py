@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import pytest
 import json
 import re
 
@@ -148,3 +149,25 @@ def test_demo_cases_endpoint_lists_both_cases(client):
     cases = {c["case_id"]: c for c in client.get("/api/v1/demo/cases").json()}
     assert {"beed_soybean_2023", "beed_town_negative_control"} <= cases.keys()
     assert re.match(r"\d{4}-\d{2}-\d{2}", cases["beed_soybean_2023"]["request"]["baseline_date"])
+
+
+def test_job_history_and_verify_endpoint(client):
+    from backend.db.session import connection
+    from backend.services import dedup, storage
+
+    a = post(client).json()["job_id"]
+    b = post(client, aoi=square(shift_east_m=500)).json()["job_id"]
+    jobs = client.get("/api/v1/jobs").json()
+    assert [j["job_id"] for j in jobs[:2]] == [b, a]
+    assert jobs[0]["lat"] == pytest.approx(18.96744, abs=1e-4)
+
+    v = client.get(f"/api/v1/evidence/{a}/verify")
+    assert v.status_code == 200 and v.json()["verified"] is True
+    assert all(v.json()["checks"].values())
+
+    with connection() as conn:
+        job = dedup.get_job(conn, a)
+    raw = storage.get_bytes(job["evidence_json_uri"]).replace(b'"crop_type":"soybean"', b'"crop_type":"cotton"', 1)
+    storage.put_bytes(job["evidence_json_uri"].split("/", 3)[3], raw, "application/json")
+    v = client.get(f"/api/v1/evidence/{a}/verify")
+    assert v.status_code == 409 and v.json()["verified"] is False

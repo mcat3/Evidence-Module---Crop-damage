@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgriProof — Crop-Loss Evidence</title>
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/vendor/geoman/leaflet-geoman.css">
+  <link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <strong>AgriProof</strong>
+    <span>Satellite &amp; weather crop-loss evidence</span>
+  </div>
+  <nav class="demo-bar" aria-label="Demo actions">
+    <button id="btn-demo" class="btn primary">Load Demo Parcel (Beed Kharif Soybean 2023)</button>
+    <button id="btn-town" class="btn">Urban Negative Control (Beed Town)</button>
+    <span class="split">
+      <button id="btn-dup" class="btn accent" disabled title="Load or assess a parcel first">Test Duplicate AOI Detection</button>
+      <select id="dup-mode" aria-label="Duplicate test mode">
+        <option value="shift15">shift 15 m east</option>
+        <option value="exact">exact resubmit</option>
+      </select>
+    </span>
+  </nav>
+  <span id="health" class="pill" title="API dependency health">API …</span>
+</header>
+
+<main class="layout">
+  <section class="left">
+    <div id="map" aria-label="Parcel map: draw a polygon or rectangle"></div>
+    <form id="assess-form" class="panel">
+      <div class="row">
+        <label>Crop
+          <select name="crop_type">
+            <option value="soybean">Soybean (Kharif)</option>
+            <option value="cotton">Cotton (Kharif)</option>
+            <option value="sugarcane">Sugarcane</option>
+            <option value="wheat">Wheat (Rabi)</option>
+          </select>
+        </label>
+        <label>Baseline date <input type="date" name="baseline_date" value="2023-07-15" required></label>
+        <label>Target date <input type="date" name="target_date" value="2023-09-15" required></label>
+      </div>
+      <div class="row">
+        <label class="check"><input type="checkbox" name="force_recompute"> force recompute (bypass dedup)</label>
+        <button type="submit" class="btn primary" id="btn-assess" disabled>Run assessment</button>
+      </div>
+      <p class="hint" id="aoi-hint">Draw a parcel with the polygon or rectangle tool (top-left of the map), or load a demo case.</p>
+    </form>
+    <section class="panel history">
+      <div class="panel-head"><h2>Job history</h2><button class="btn small" id="btn-refresh" type="button">Refresh</button></div>
+      <ol id="history-list" class="history-list"></ol>
+    </section>
+  </section>
+
+  <section class="right" id="results" aria-live="polite">
+    <div id="response-card"></div>
+    <div id="status-line" class="status-line" hidden></div>
+
+    <div id="empty" class="empty">
+      <h1>Auditable crop-loss evidence from Sentinel-2, Sentinel-1 and Open-Meteo</h1>
+      <p>Load the Beed demo parcel to see a complete evidence package: the 17-feature vector, explicit
+        <span class="badge nm">⚠ NOT MEASURED</span> flags, held-out model metrics, and a signed, printable dossier.</p>
+    </div>
+
+    <div id="evidence" hidden>
+      <div class="ev-head">
+        <div>
+          <h2 id="ev-title"></h2>
+          <p class="sub" id="ev-sub"></p>
+        </div>
+        <div class="actions">
+          <button class="btn" id="btn-open">Open HTML dossier ↗</button>
+          <button class="btn" id="btn-print">Print dossier</button>
+          <button class="btn" id="btn-json">Inspect JSON</button>
+          <button class="btn" id="btn-download">Download JSON</button>
+          <button class="btn accent" id="btn-verify">Verify integrity</button>
+        </div>
+      </div>
+      <div id="verify-result"></div>
+      <div id="cards" class="cards"></div>
+
+      <h3>17-feature evidence vector</h3>
+      <table class="features" id="features"></table>
+      <p class="note">NOT MEASURED features are imputed with per-crop calibration medians <em>for inference only</em> and are never reported as values.</p>
+
+      <h3>Model validation disclosure</h3>
+      <div class="notice" id="sim-notice"></div>
+      <h4><code>calibration_holdout_metrics</code></h4>
+      <table class="metrics" id="metrics"></table>
+      <p class="note" id="split-note"></p>
+      <h4><code>parcel_ground_truth_metrics</code></h4>
+      <div id="gt-block"></div>
+
+      <h3>Disclosures</h3>
+      <ul id="disclosures" class="disclosures"></ul>
+
+      <details class="preview" open>
+        <summary>Live HTML Evidence Dossier preview</summary>
+        <iframe id="dossier" title="HTML Evidence Dossier"></iframe>
+      </details>
+    </div>
+  </section>
+</main>
+
+<dialog id="json-dialog">
+  <div class="dialog-head">
+    <strong>Verified JSON evidence package</strong>
+    <span><button class="btn small" id="dlg-download">Download</button>
+    <button class="btn small" id="dlg-close">Close</button></span>
+  </div>
+  <pre id="json-pre"></pre>
+</dialog>
+
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script src="/vendor/geoman/leaflet-geoman.js"></script>
+<script src="/vendor/proj4/proj4.js"></script>
+<script type="module" src="/src/app.js"></script>
+</body>
+</html>
