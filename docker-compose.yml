@@ -53,6 +53,51 @@ services:
     volumes:
       - minio_data:/data
 
+  # FastAPI evidence API (container :8000 -> host :8001).
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: agriproof-app:latest
+    container_name: agriproof-api
+    restart: unless-stopped
+    environment: &app_env
+      DATABASE_URL: postgresql://${POSTGRES_USER:-agriproof}:${POSTGRES_PASSWORD:-agriproof_dev}@postgis:5432/${POSTGRES_DB:-agriproof}
+      REDIS_URL_OVERRIDE: redis://redis:6379/0
+      MINIO_ENDPOINT_OVERRIDE: minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-agriproof}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-agriproof_dev_secret}
+      SIGNING_KEY: ${SIGNING_KEY:-agriproof-local-dev-signing-key}
+      SIGNING_KEY_ID: ${SIGNING_KEY_ID:-local-dev}
+    ports:
+      - "${API_PORT:-8001}:8000"
+    volumes: &app_volumes
+      - ./backend:/app/backend
+      - ./ml_pipeline:/app/ml_pipeline
+      - ./demo_data:/app/demo_data
+      - ./infra:/app/infra:ro
+    depends_on: &app_deps
+      postgis: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health', timeout=5).status == 200 else 1)"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+      start_period: 20s
+
+  # Celery worker: runs the live satellite/weather pipeline for queued jobs.
+  worker:
+    image: agriproof-app:latest
+    container_name: agriproof-worker
+    restart: unless-stopped
+    command: ["celery", "-A", "backend.worker.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
+    environment: *app_env
+    volumes: *app_volumes
+    depends_on:
+      api: { condition: service_started }
+
   # Python 3.12 ML/geospatial pipeline (one-shot CLI, not a long-running service).
   # Usage: docker compose run --rm pipeline assess --demo beed
   pipeline:

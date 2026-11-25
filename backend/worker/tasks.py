@@ -1,0 +1,75 @@
+"""Assessment job execution: run the ML pipeline, validate, package, store, render."""
+from __future__ import annotations
+
+import logging
+from typing import Any, Callable
+
+from backend.db.session import connection
+from backend.schemas.evidence import EvidencePayload
+from backend.services import dedup, storage
+from backend.services.fingerprint import as_feature
+from backend.services.packaging import build_envelope, verify_envelope
+from backend.worker.celery_app import celery_app
+
+log = logging.getLogger(__name__)
+
+
+def _default_runner(job: dict[str, Any]) -> dict[str, Any]:
+    # Imported lazily: the pipeline needs rasterio/GDAL, which only the worker image must carry.
+    from ml_pipeline.aoi import AOI
+    from ml_pipeline.assess import run_assessment
+
+    aoi = AOI.from_geojson(as_feature(job["canonical_geojson"], f"job {job['job_id']}"))
+    return run_assessment(aoi, job["baseline_date"], job["target_date"], job["crop_type"],
+                          case_meta={"case_id": f"job_{job['job_id']}", "title": "AgriProof assessment"},
+                          ground_truth_loss_pct=job["ground_truth_loss_pct"],
+                          reference_yield_t_ha=job["reference_yield_t_ha"])
+
+
+# Tests replace this with an offline runner; production uses the live satellite pipeline.
+PIPELINE_RUNNER: Callable[[dict[str, Any]], dict[str, Any]] = _default_runner
+
+
+def finalize_job(conn, job: dict[str, Any], evidence: dict[str, Any]) -> str:
+    """Validate the evidence, write the signed package + rendered dossier, mark COMPLETED."""
+    from backend.services.render import render_dossier
+
+    EvidencePayload.model_validate(evidence)  # zero-silent-nulls gate
+    raw, sha = build_envelope(job, evidence)
+    json_uri = storage.put_bytes(f"jobs/{job['job_id']}/evidence.json", raw, "application/json")
+    envelope, report = verify_envelope(raw, sha)
+    html = render_dossier(envelope, report).encode("utf-8")
+    html_uri = storage.put_bytes(f"jobs/{job['job_id']}/evidence.html", html, "text/html; charset=utf-8")
+    dedup.set_status(conn, job["job_id"], "COMPLETED", evidence_json_uri=json_uri,
+                     evidence_html_uri=html_uri, package_sha256=sha, error_message=None)
+    return sha
+
+
+@celery_app.task(name="agriproof.run_assessment_job", bind=True, max_retries=0)
+def run_assessment_job(self, job_id: str) -> str:
+    with connection() as conn:
+        job = dedup.get_job(conn, job_id)
+        if job is None:
+            raise LookupError(f"job {job_id} not found")
+        if job["status"] == "COMPLETED":
+            return job["status"]
+        dedup.set_status(conn, job_id, "RUNNING")
+        conn.commit()
+    try:
+        evidence = PIPELINE_RUNNER(job)
+        with connection() as conn:
+            finalize_job(conn, job, evidence)
+            conn.commit()
+        log.info("job %s COMPLETED", job_id)
+        return "COMPLETED"
+    except Exception as exc:  # noqa: BLE001 - failures are persisted, not swallowed
+        log.exception("job %s FAILED", job_id)
+        with connection() as conn:
+            dedup.set_status(conn, job_id, "FAILED", error_message=f"{type(exc).__name__}: {exc}"[:2000])
+            conn.commit()
+        return "FAILED"
+
+
+def enqueue(job_id: str) -> None:
+    run_assessment_job.delay(job_id)
+

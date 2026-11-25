@@ -10,7 +10,7 @@ from backend.services.health import check_all
 
 
 def main() -> int:
-    report = check_all(ensure_buckets=True)
+    report = check_all(ensure_buckets=True, include_model=False)
     print(json.dumps(report, indent=2))
     pg = report["dependencies"]["postgis"]
     ok = (

@@ -1,0 +1,318 @@
+{#- AgriProof HTML Evidence Dossier. Standalone (no external assets), printable. -#}
+{% macro nm_badge(v) -%}
+<span class="badge nm" title="{{ v.get('detail') or v.reason }}"><span aria-hidden="true">⚠</span> NOT MEASURED</span>
+<code class="reason">{{ v.reason }}</code>
+{%- endmacro %}
+{% macro mval(v, unit='') -%}
+{% if v is nm %}{{ nm_badge(v) }}{% else %}<span class="num">{{ v.value | fmt }}</span>{% if unit or v.get('unit') %} <span class="unit">{{ unit or v.get('unit') }}</span>{% endif %}{% endif %}
+{%- endmacro %}
+{% macro metrics_cells(m) -%}
+{% for k, _ in metric_keys %}<td class="num">{{ m[k] | fmt }}</td>{% endfor %}
+{%- endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgriProof Evidence Dossier — {{ job.job_id }}</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #fcfcfb; --surface-2: #f3f2ef; --rule: #dedcd6;
+    --text: #0b0b0b; --text-2: #52514e; --muted: #77756f;
+    --series-1: #2a78d6; --ref: #77756f;
+    --warning: #fab219; --warning-bg: #fff4d6; --warning-ink: #5c3d00;
+    --good: #0ca30c; --critical: #d03b3b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface: #1a1a19; --surface-2: #242422; --rule: #3a3a37;
+      --text: #f0efec; --text-2: #c3c2b7; --muted: #9a998f;
+      --series-1: #3987e5; --ref: #9a998f;
+      --warning-bg: #3a2c08; --warning-ink: #fbd27a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--text);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 28px 28px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 32px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+  h3 { font-size: 13px; margin: 16px 0 6px; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
+  p, li { color: var(--text-2); }
+  code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; }
+  .sub { color: var(--text-2); margin: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+  .unit { color: var(--muted); font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 4px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-size: 12px; color: var(--text-2); font-weight: 600; background: var(--surface-2); }
+  td.num, th.num { text-align: right; }
+  tr.nm-row td { background: var(--warning-bg); }
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px;
+           font-size: 11px; font-weight: 700; letter-spacing: .03em; white-space: nowrap; }
+  .badge.nm { background: var(--warning); color: #241800; }
+  .badge.ok { background: var(--good); color: #fff; }
+  .badge.bad { background: var(--critical); color: #fff; }
+  .reason { color: var(--warning-ink); margin-left: 4px; }
+  .detail { display: block; color: var(--text-2); font-size: 12px; margin-top: 2px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 18px; }
+  .card { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; }
+  .card .k { font-size: 12px; color: var(--text-2); }
+  .card .v { font-size: 26px; font-weight: 650; margin-top: 2px; }
+  .card .v .badge { font-size: 12px; }
+  .card .s { font-size: 12px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+  .card .s .reason { white-space: normal; }
+  td.num { white-space: nowrap; }
+  .notice { border-left: 4px solid var(--warning); background: var(--warning-bg); padding: 10px 14px;
+            border-radius: 0 8px 8px 0; margin: 10px 0; }
+  .notice strong { color: var(--text); }
+  .notice p { margin: 4px 0; color: var(--text); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: var(--text-2); margin-top: 8px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+  svg text { fill: var(--text-2); font-size: 10px; font-family: inherit; }
+  .axis line, .axis path { stroke: var(--rule); }
+  .hit { fill: transparent; }
+  .hit:hover { fill: color-mix(in srgb, var(--text) 8%, transparent); }
+  .px:hover { stroke: var(--text); stroke-width: 1.5; }
+  details summary { cursor: pointer; color: var(--text-2); font-size: 13px; margin: 6px 0; }
+  footer { margin-top: 36px; padding-top: 12px; border-top: 1px solid var(--rule); }
+  footer dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+  footer dt { color: var(--text-2); font-size: 12px; }
+  footer dd { margin: 0; word-break: break-all; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11px; }
+    main { max-width: none; padding: 0; }
+    h2 { break-after: avoid; } table, svg, .card, .notice { break-inside: avoid; }
+    details { display: block; } details > summary { display: none; }
+    .badge.nm { border: 1px solid #000; }
+  }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <p class="sub mono">AgriProof · Crop-Loss Evidence Dossier · {{ pkg.package_type }}</p>
+  <h1>{{ ev.get('case', {}).get('title') or 'Crop-loss assessment' }}</h1>
+  <p class="sub">
+    Job <code>{{ job.job_id }}</code> · crop <strong>{{ job.crop_type }}</strong> (declared) ·
+    baseline {{ job.baseline_date }} → target {{ job.target_date }} · {{ job.aoi_area_ha | fmt(2) }} ha ·
+    generated {{ ev.generated_at }}
+  </p>
+  <p class="sub" style="margin-top:6px">
+    Package integrity:
+    {% if verification.verified %}<span class="badge ok">✓ VERIFIED</span>
+    {% else %}<span class="badge bad">✗ VERIFICATION FAILED</span>{% endif %}
+    <span class="unit">SHA-256 recomputed and compared with the database record; HMAC signature key <code>{{ env.integrity.signature.key_id }}</code></span>
+  </p>
+</header>
+
+<section class="cards" aria-label="Headline results">
+  <div class="card"><div class="k">Parcel crop damage</div>
+    <div class="v">{% if prediction.damage_pct is nm %}{{ nm_badge(prediction.damage_pct) }}{% else %}{{ prediction.damage_pct.value | fmt(1) }}<span class="unit"> %</span>{% endif %}</div>
+    <div class="s">{% if prediction.get('tree_ensemble_spread_pct') %}tree spread p10–p90: {{ prediction.tree_ensemble_spread_pct.p10 | fmt(1) }}–{{ prediction.tree_ensemble_spread_pct.p90 | fmt(1) }} %{% else %}prediction withheld{% endif %}</div></div>
+  <div class="card"><div class="k">Estimated yield loss</div>
+    <div class="v">{% if prediction.estimated_yield_loss_t_ha is nm %}{{ nm_badge(prediction.estimated_yield_loss_t_ha) }}{% else %}{{ prediction.estimated_yield_loss_t_ha.value | fmt(3) }}<span class="unit"> t/ha</span>{% endif %}</div>
+    <div class="s">reference yield {{ prediction.reference_yield_t_ha | fmt }} t/ha ({{ prediction.reference_yield_source }})</div></div>
+  <div class="card"><div class="k">≥ 33 % loss threshold (SDRF/NDRF)</div>
+    <div class="v">{% if prediction.meets_33pct_loss_threshold is nm %}{{ nm_badge(prediction.meets_33pct_loss_threshold) }}{% else %}{{ prediction.meets_33pct_loss_threshold | fmt }}{% endif %}</div>
+    <div class="s">input-subsidy eligibility line</div></div>
+  <div class="card"><div class="k">Feature coverage</div>
+    <div class="v">{{ ev.missingness.measured }}<span class="unit"> / 17 measured</span></div>
+    <div class="s">{{ ev.missingness.not_measured }} NOT MEASURED ({{ (ev.missingness.missingness_rate * 100) | fmt(1) }} %)</div></div>
+  <div class="card"><div class="k">Parcel ground-truth error</div>
+    <div class="v">{% if gt is nm %}<span class="badge nm"><span aria-hidden="true">⚠</span> NOT MEASURED</span>{% else %}{{ gt.absolute_error_pct_points | fmt(2) }}<span class="unit"> pp</span>{% endif %}</div>
+    <div class="s">{% if gt is nm %}<code class="reason" style="margin:0">{{ gt.reason }}</code>{% else %}vs supplied harvest loss {{ gt.ground_truth_loss_pct | fmt }} %{% endif %}</div></div>
+</section>
+
+<h2>1 · Parcel &amp; land cover</h2>
+<div class="grid2">
+  <div>
+    <table>
+      <tr><th>AOI centroid</th><td class="mono">{{ ev.request.aoi_centroid.lat }}, {{ ev.request.aoi_centroid.lon }} (WGS84)</td></tr>
+      <tr><th>Area</th><td>{{ ev.request.aoi_area_ha | fmt(3) }} ha</td></tr>
+      <tr><th>Analysis grid</th><td>{{ pixel_groups.get('aoi_pixels', '—') }} px · 10 m · <code>{{ pixel_groups.get('analysis_crs', '') }}</code></td></tr>
+      <tr><th>Land cover</th><td>
+        {% if landcover is nm %}{{ nm_badge(landcover) }}{% else %}
+        cropland {{ (landcover.cropland_fraction * 100) | fmt(1) }} % (min {{ (landcover.min_cropland_fraction_required * 100) | fmt }} %)
+        {% if landcover.is_cropland_aoi %}<span class="badge ok">✓ CROPLAND</span>{% else %}<span class="badge bad">✗ NOT CROPLAND</span>{% endif %}
+        <span class="detail">{% for k, n in landcover.class_pixel_counts.items() %}{{ k }}: {{ n }} px{% if not loop.last %} · {% endif %}{% endfor %} — {{ landcover.source }}</span>
+        {% endif %}</td></tr>
+      <tr><th>Crop type</th><td>{{ job.crop_type }} <span class="detail">declared by requester; not verifiable from land cover</span></td></tr>
+    </table>
+    <p class="detail"><a href="https://www.openstreetmap.org/?mlat={{ ev.request.aoi_centroid.lat }}&amp;mlon={{ ev.request.aoi_centroid.lon }}#map=16/{{ ev.request.aoi_centroid.lat }}/{{ ev.request.aoi_centroid.lon }}">Open centroid in OpenStreetMap ↗</a></p>
+  </div>
+  <div>
+    <h3 style="margin-top:0">Pixel-level damage map</h3>
+    {% if damage %}
+    <svg width="{{ damage.w }}" height="{{ damage.h }}" viewBox="0 0 {{ damage.w }} {{ damage.h }}" role="img"
+         aria-label="Per-pixel predicted damage, 10 m cells; hatched cells are NOT MEASURED">
+      <defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="5" height="5" fill="#fff4d6"/><line x1="0" y1="0" x2="0" y2="5" stroke="#b07a00" stroke-width="2"/></pattern></defs>
+      {% for c in damage.cells %}
+      <rect class="px" x="{{ c.x + 0.5 }}" y="{{ c.y + 0.5 }}" width="{{ damage.cell - 1 }}" height="{{ damage.cell - 1 }}" rx="1.5"
+            fill="{{ 'url(#hatch)' if c.nm else c.fill }}"><title>{{ c.tip }}</title></rect>
+      {% endfor %}
+    </svg>
+    <div class="legend">{% for l in damage.legend %}<span><i style="background:{{ l.fill }}"></i>{{ l.label }}</span>{% endfor %}
+      <span><i style="background:repeating-linear-gradient(45deg,#fff4d6 0 2px,#b07a00 2px 4px)"></i>NOT MEASURED</span></div>
+    <table style="margin-top:10px">
+      <tr><th>Pixels predicted</th><td class="num">{{ ev.pixel_level_damage.pixels_predicted }} / {{ ev.pixel_level_damage.pixels_in_aoi }}</td></tr>
+      <tr><th>Mean · median</th><td class="num">{{ ev.pixel_level_damage.damage_pct_mean | fmt(1) }} % · {{ ev.pixel_level_damage.damage_pct_median | fmt(1) }} %</td></tr>
+      <tr><th>p10 – p90</th><td class="num">{{ ev.pixel_level_damage.damage_pct_p10 | fmt(1) }} – {{ ev.pixel_level_damage.damage_pct_p90 | fmt(1) }} %</td></tr>
+      <tr><th>Share of pixels ≥ 33 %</th><td class="num">{{ (ev.pixel_level_damage.share_pixels_ge_33pct * 100) | fmt(1) }} %</td></tr>
+      {% for g in ev.pixel_level_damage.not_measured_pixel_groups %}
+      <tr{% if g.status == 'NOT_MEASURED' %} class="nm-row"{% endif %}><th>{{ g.group | replace('_', ' ') }}</th>
+        <td>{{ g.pixels }} px {% if g.status == 'NOT_MEASURED' %}{{ nm_badge(g) }}{% else %}<span class="unit">none</span>{% endif %}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p>{{ nm_badge(ev.pixel_level_damage) }}<span class="detail">{{ ev.pixel_level_damage.get('detail', '') }}</span></p>
+    {% endif %}
+  </div>
+</div>
+
+<h2>2 · 17-feature evidence vector</h2>
+<table>
+  <thead><tr><th class="num">#</th><th>Feature</th><th>Group</th><th class="num">Value</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for f in ev.features %}
+    {% if f.status == 'NOT_MEASURED' %}
+    <tr class="nm-row"><td class="num">{{ f.index }}</td><td><code>{{ f.name }}</code></td><td>{{ f.group }}</td>
+      <td class="num">—</td><td>{{ nm_badge(f) }}<span class="detail">{{ f.get('detail', '') }}</span></td></tr>
+    {% else %}
+    <tr><td class="num">{{ f.index }}</td><td><code>{{ f.name }}</code></td><td>{{ f.group }}</td>
+      <td class="num">{{ f.value | fmt(4) }} <span class="unit">{{ f.unit }}</span></td><td><span class="unit">measured</span></td></tr>
+    {% endif %}
+  {% endfor %}
+  </tbody>
+</table>
+<p class="detail">Missingness by group:
+  {% for g, m in ev.missingness.by_group.items() %}{{ g }} {{ m.not_measured }}/{{ m.features }}{% if not loop.last %} · {% endif %}{% endfor %}.
+  NOT MEASURED features are imputed with per-crop calibration medians for inference only; they are never reported as values.</p>
+
+<h3>NOT MEASURED audit</h3>
+{% if ev.not_measured_audit %}
+<table>
+  <thead><tr><th>Feature</th><th>Group</th><th>Reason code</th><th>Detail</th></tr></thead>
+  <tbody>{% for a in ev.not_measured_audit %}
+    <tr class="nm-row"><td><code>{{ a.feature }}</code></td><td>{{ a.group }}</td><td><code>{{ a.reason }}</code></td><td>{{ a.detail }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+{% else %}<p>All 17 features were measured.</p>{% endif %}
+{% if ev.out_of_calibration_range %}
+<div class="notice"><strong>Extrapolation warning.</strong>
+  <p>{{ ev.out_of_calibration_range | length }} measured feature(s) fall outside the calibration 1st–99th percentile:
+  {% for o in ev.out_of_calibration_range %}<code>{{ o.feature }}</code> = {{ o.value | fmt }} (range {{ o.calibration_p01 | fmt }} … {{ o.calibration_p99 | fmt }}){% if not loop.last %}; {% endif %}{% endfor %}.</p></div>
+{% endif %}
+
+<h2>3 · Sensor acquisitions</h2>
+<table>
+  <thead><tr><th>Sensor</th><th>Epoch</th><th>Result</th><th>Scene / reason</th><th class="num">Offset (d)</th><th class="num">Clear AOI</th></tr></thead>
+  <tbody>
+  {% for sensor, epochs in scenes.items() %}{% for epoch in ('baseline', 'target') %}{% set o = epochs.get(epoch, {}) %}
+    {% if o is nm %}
+    <tr class="nm-row"><td>{{ sensor }}</td><td>{{ epoch }} ({{ o.get('requested_date', '') }})</td><td>{{ nm_badge(o) }}</td>
+      <td><span class="detail">{{ o.get('detail', '') }}</span></td><td class="num">—</td>
+      <td class="num">{% if o.get('best_clear_fraction') is not none and o.get('best_clear_fraction') != '' %}best {{ (o.best_clear_fraction * 100) | fmt(1) }} %{% else %}—{% endif %}</td></tr>
+    {% elif o %}
+    <tr><td>{{ sensor }}</td><td>{{ epoch }} ({{ o.requested_date }})</td><td><span class="badge ok">✓ MEASURED</span></td>
+      <td><code>{{ o.scene_id }}</code><span class="detail">{{ o.acquired }} · {{ o.source_api }}{% if o.get('relative_orbit') %} · rel. orbit {{ o.relative_orbit }} {{ o.get('orbit_state', '') }}{% endif %}</span></td>
+      <td class="num">{{ o.offset_days }}</td><td class="num">{{ (o.clear_fraction * 100) | fmt(1) }} %</td></tr>
+    {% endif %}
+  {% endfor %}{% endfor %}
+  </tbody>
+</table>
+<p class="detail">Optical scenes require ≥ 60 % of AOI pixels clear (Sentinel-2 SCL classes 4/5/6). SAR (C-band) is unaffected by cloud.</p>
+
+<h2>4 · Weather &amp; soil stress timeline</h2>
+{% if weather %}
+<p class="detail">Open-Meteo archive (ERA5 / ERA5-Land), grid cell {{ ev.provenance.weather.grid_lat }}, {{ ev.provenance.weather.grid_lon }}. Hover a day for its value.</p>
+{% for c in weather.charts %}
+<h3>{{ c.title }}{% if not c.empty %} <span class="unit">({{ c.unit }}{% if c.kind == 'bar' %} · window total {{ c.total }} {{ c.unit }}{% else %} · max {{ c.max }}{% endif %})</span>{% endif %}</h3>
+{% if c.empty %}<p><span class="badge nm">⚠ NOT MEASURED</span></p>{% else %}
+<svg width="100%" viewBox="0 0 {{ weather.width }} {{ weather.height }}" role="img" aria-label="{{ c.title }}">
+  <g class="axis">
+    {% for t in c.yticks %}<line x1="{{ weather.left }}" x2="{{ weather.plot_right }}" y1="{{ t.y }}" y2="{{ t.y }}" stroke-dasharray="{{ '' if loop.first else '2 3' }}"/>
+    <text x="{{ weather.left - 6 }}" y="{{ t.y + 3 }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
+    {% for t in weather.xticks %}<text x="{{ t.x }}" y="{{ weather.height - 4 }}" text-anchor="middle">{{ t.label }}</text>{% endfor %}
+  </g>
+  {% if c.ref %}<line x1="{{ weather.left }}" x2="{{ weather.plot_right }}" y1="{{ c.ref.y }}" y2="{{ c.ref.y }}" stroke="var(--ref)" stroke-dasharray="5 4"/>
+  <text x="{{ weather.plot_right - 2 }}" y="{{ c.ref.y - 4 }}" text-anchor="end">{{ c.ref.label }}</text>{% endif %}
+  {% for b in c.bars %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ [b.w / 2, 2] | min }}" fill="var(--series-1)"/>{% endfor %}
+  {% if c.path %}<polyline points="{{ c.path }}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>{% endif %}
+  {% for gx in c.gaps %}<line x1="{{ gx }}" x2="{{ gx }}" y1="8" y2="{{ c.baseline_y }}" stroke="var(--warning)" stroke-width="2" stroke-dasharray="2 2"/>{% endfor %}
+  {% for h in c.hits %}<rect class="hit" x="{{ h.x }}" y="0" width="{{ h.w }}" height="{{ weather.height - 18 }}"><title>{{ h.tip }}</title></rect>{% endfor %}
+</svg>
+{% endif %}
+{% endfor %}
+<details><summary>Daily values table ({{ weather.table | length }} days)</summary>
+<table>
+  <thead><tr><th>Date</th><th class="num">Precip (mm)</th><th class="num">Tmax (°C)</th><th class="num">Tmin (°C)</th><th class="num">VPD (kPa)</th><th class="num">Soil moisture (m³/m³)</th></tr></thead>
+  <tbody>{% for d in weather.table %}<tr><td>{{ d.date }}</td>
+    {% for k in ('precip_mm', 'tmax_c', 'tmin_c', 'vpd_kpa', 'sm_7_28_m3') %}<td class="num">{% if d[k] is nm %}{{ nm_badge(d[k]) }}{% else %}{{ d[k] | fmt }}{% endif %}</td>{% endfor %}
+  </tr>{% endfor %}</tbody>
+</table></details>
+{% else %}
+<p>{{ nm_badge(ev.provenance.weather) }}<span class="detail">{{ ev.provenance.weather.get('detail', '') }}</span></p>
+{% endif %}
+
+<h2>5 · Model validation disclosure</h2>
+<div class="notice">
+  <strong>⚠ Calibration simulation notice — these metrics are NOT real-world field accuracy.</strong>
+  <p>Label provenance: <code>{{ holdout.label_provenance }}</code>.
+  {% for l in holdout.limitations %}{{ l }} {% endfor %}</p>
+</div>
+
+<h3>calibration_holdout_metrics</h3>
+<p class="detail">{{ holdout.split.method }}. Held-out locations: {{ holdout.split.test_locations | join(', ') }}
+  ({{ (holdout.split.test_fraction_of_locations * 100) | fmt(0) }} % of locations). Units: {{ holdout.definitions.units }}.</p>
+<table>
+  <thead><tr><th>Evaluation</th>{% for _, label in metric_keys %}<th class="num">{{ label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+    <tr><td><strong>All 17 features measured</strong></td>{{ metrics_cells(holdout.complete_feature_metrics) }}</tr>
+    <tr><td><strong>This request's pattern</strong>
+      <span class="detail">{% if holdout.request_pattern_metrics.imputed_features %}imputed: {{ holdout.request_pattern_metrics.imputed_features | join(', ') }}{% else %}no imputation{% endif %}</span></td>
+      {{ metrics_cells(holdout.request_pattern_metrics) }}</tr>
+  </tbody>
+</table>
+<details><summary>Metrics for every missingness pattern</summary>
+<table>
+  <thead><tr><th>Pattern</th>{% for _, label in metric_keys %}<th class="num">{{ label }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for name, m in holdout.metrics_by_missingness_pattern.items() %}<tr><td><code>{{ name }}</code></td>{{ metrics_cells(m) }}</tr>{% endfor %}</tbody>
+</table></details>
+<p class="detail">NRMSE: {{ holdout.definitions.nrmse }}. MBE: {{ holdout.definitions.mbe }}.</p>
+
+<h3>parcel_ground_truth_metrics</h3>
+{% if gt is nm %}
+<table><tr class="nm-row"><td>{{ nm_badge(gt) }}<span class="detail">{{ gt.get('detail', '') }} Supply <code>ground_truth_loss_pct</code> from a post-harvest crop-cutting experiment to compute it.</span></td></tr></table>
+{% else %}
+<table>
+  <tr><th>Ground-truth loss (supplied)</th><td class="num">{{ gt.ground_truth_loss_pct | fmt }} %</td></tr>
+  <tr><th>Predicted loss</th><td class="num">{{ gt.predicted_loss_pct | fmt }} %</td></tr>
+  <tr><th>Absolute error</th><td class="num">{{ gt.absolute_error_pct_points | fmt }} pp</td></tr>
+  <tr><th>Signed error (pred − truth)</th><td class="num">{{ gt.signed_error_pct_points | fmt }} pp</td></tr>
+  <tr class="nm-row"><th>RMSE / R² / NRMSE</th><td>{{ nm_badge(gt.rmse_r2_nrmse) }}<span class="detail">{{ gt.rmse_r2_nrmse.get('detail', '') }}</span></td></tr>
+</table>
+{% endif %}
+
+<h2>6 · Disclosures</h2>
+<ul>{% for d in ev.disclosures %}<li>{{ d }}</li>{% endfor %}</ul>
+
+<footer>
+  <dl class="mono">
+    <dt>request_fingerprint</dt><dd>{{ job.request_fingerprint }}</dd>
+    <dt>package_sha256</dt><dd>{{ env.integrity.package_sha256 }}</dd>
+    <dt>signature ({{ env.integrity.signature.algorithm }}, {{ env.integrity.signature.key_id }})</dt><dd>{{ env.integrity.signature.value }}</dd>
+    <dt>evidence payload_sha256</dt><dd>{{ ev.get('payload_sha256', '—') }}</dd>
+    <dt>canonicalization</dt><dd>{{ env.integrity.canonicalization }}</dd>
+    <dt>job</dt><dd>{{ job.job_id }} · source {{ job.source }}{% if job.get('supersedes_job_id') %} · supersedes {{ job.supersedes_job_id }}{% endif %}</dd>
+  </dl>
+</footer>
+</main>
+</body>
+</html>

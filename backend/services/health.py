@@ -6,6 +6,7 @@ is reported as DOWN with a reason instead of crashing the caller.
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from typing import Any
 
 import psycopg
@@ -72,12 +73,26 @@ def check_minio(s: Settings, ensure_buckets: bool = False) -> dict[str, Any]:
     return _timed(probe)
 
 
-def check_all(ensure_buckets: bool = False) -> dict[str, Any]:
+MODEL_PATH = Path(__file__).resolve().parents[2] / "ml_pipeline" / "artifacts" / "agriproof_rf.joblib"
+
+
+def check_model() -> dict[str, Any]:
+    def probe():
+        if not MODEL_PATH.exists():
+            raise FileNotFoundError("model artifact missing: run the pipeline `train` command")
+        return {"artifact": MODEL_PATH.name, "size_mb": round(MODEL_PATH.stat().st_size / 1e6, 1)}
+
+    return _timed(probe)
+
+
+def check_all(ensure_buckets: bool = False, include_model: bool = True) -> dict[str, Any]:
     s = get_settings()
     deps = {
         "postgis": check_postgis(s),
         "redis": check_redis(s),
         "minio": check_minio(s, ensure_buckets=ensure_buckets),
     }
+    if include_model:
+        deps["model"] = check_model()
     overall = "UP" if all(d["status"] == "UP" for d in deps.values()) else "DEGRADED"
     return {"status": overall, "dependencies": deps}
