@@ -1,0 +1,109 @@
+# PROJECT: AgriProof — Satellite & Weather Crop-Loss Evidence Service
+
+## 1. CORE OBJECTIVE & RESUME ALIGNMENT
+Build a standalone, production-grade **FastAPI + PostGIS** geospatial service that converts multi-sensor satellite imagery and meteorological/soil datasets into auditable **Crop-Loss & Yield-Damage Evidence** (HTML audit report + structured JSON payload).
+
+The architecture must strictly implement these core engineering pillars:
+1. **17-Feature Geospatial & Agro-Meteorological Vector:** Fuses optical vegetation indices (Sentinel-2), C-band SAR radar backscatter (Sentinel-1), and weather/soil telemetry (Open-Meteo / NASA POWER).
+2. **Random Forest Regressor & Honest Evaluation:** Predicts pixel-level and parcel-level % crop damage and estimated yield loss (`t/ha`), reporting held-out **MAE, RMSE, and NRMSE** with explicit disclosure when field-level ground-truth yield labels are unavailable for a requested AOI.
+3. **SHA-256 Request Fingerprinting & PostGIS Deduplication:** Computes deterministic SHA-256 fingerprints and runs PostGIS spatial/temporal overlap queries (`ST_Intersects` + `ST_Area` overlap ratio + date window matching) to detect redundant requests and prevent duplicate compute.
+4. **Explicit `"NOT_MEASURED"` Rendering (Zero Silent Nulls):** Every missing sensor band, cloud-occluded pixel group, or absent ground-truth metric is explicitly surfaced as `"NOT_MEASURED"` with a machine-readable reason code in both JSON and HTML outputs—never silent `null`s or misleading `0.0` values.
+
+---
+
+## 2. ZERO-COST INFRASTRUCTURE & DATA SOURCES
+- **Local Docker Stack (`docker-compose.yml`):**
+  - `postgis/postgis:16-3.4` (exposed on host port `5434` to avoid conflicts with local Postgres `5432` or other Docker stacks on `5433`)
+  - `redis:7-alpine` (async job queue)
+  - `chainguard/minio` (S3-compatible storage for rasters, HTML reports, and JSON evidence packages)
+- **Free Data Ingestion Adapters (Zero Paid Keys Required):**
+  - **Optical (Sentinel-2 L2A):** Element84 Earth Search STAC API (`https://element84.com`) with Microsoft Planetary Computer STAC fallback.
+  - **SAR Radar (Sentinel-1 RTC / GRD):** Microsoft Planetary Computer STAC API (`sentinel-1-rtc` collection) for `VV` and `VH` backscatter. (Gracefully degrades to `"NOT_MEASURED"` if no SAR overpass exists in the window).
+  - **Weather & Soil Data:** Open-Meteo Historical Weather & Soil API (`https://open-meteo.com`) — 100% free, no API key required, provides daily precipitation, temperature, vapor pressure deficit (VPD), soil moisture (`0-7cm` & `7-28cm`), and soil temperature.
+  - **GEE Ingestion Interface:** Structure the ingestion layer using a clean Strategy/Adapter pattern (`GEECompatibleStacIngestor`) so the data contract mirrors Google Earth Engine feature extraction while executing immediately via free STAC APIs.
+
+---
+
+## 3. THE 17-FEATURE ENGINEERING VECTOR (`/ml_pipeline/features.py`)
+Every valid parcel/pixel sample must construct an exact, reproducible **17-feature vector** in strict order:
+
+### Group A: Optical Vegetation & Moisture Indices (Sentinel-2 — 7 Features)
+1. `ndvi_target`: Normalized Difference Vegetation Index `(B08 - B04) / (B08 + B04)` at target date
+2. `ndvi_delta`: `ndvi_target - ndvi_baseline` (crop vigor drop)
+3. `evi_target`: Enhanced Vegetation Index `2.5 * (B08 - B04) / (B08 + 6*B04 - 7.5*B02 + 1)`
+4. `evi_delta`: `evi_target - evi_baseline`
+5. `ndwi_target`: Normalized Difference Water Index `(B03 - B08) / (B03 + B08)` (canopy water stress)
+6. `rendvi_target`: Red-Edge NDVI `(B08 - B05) / (B08 + B05)` (chlorophyll sensitivity)
+7. `bsi_target`: Bare Soil Index `((B11 + B04) - (B08 + B02)) / ((B11 + B04) + (B08 + B02))` (exposed soil from lodging/washout)
+
+### Group B: SAR Radar Backscatter Features (Sentinel-1 — 4 Features)
+8. `sar_vv_db`: Mean `VV` backscatter in decibels (surface roughness / lodging)
+9. `sar_vh_db`: Mean `VH` backscatter in decibels (volumetric canopy structure)
+10. `sar_vh_vv_ratio`: Cross-polarization ratio `VH - VV` (in dB)
+11. `sar_vh_delta`: `sar_vh_target - sar_vh_baseline` (structural crop flattening/flood damage)
+
+### Group C: Weather & Soil Stress Features (Open-Meteo — 6 Features)
+12. `precip_cum_mm`: Cumulative rainfall (mm) between baseline and target dates
+13. `precip_anomaly_pct`: Deviation % from 10-year historical normal for the same window (drought/flood signal)
+14. `gdd_cum`: Cumulative Growing Degree Days (base 10°C)
+15. `heat_stress_days`: Count of days with `T_max > 35.0°C`
+16. `vpd_mean_kpa`: Mean Vapor Pressure Deficit (atmospheric drought stress)
+17. `soil_moisture_root_m3`: Mean root-zone soil moisture (`7-28cm`, $m^3/m^3$)
+
+*Note: If any sensor group (e.g., SAR) is unavailable for a specific date window, record its features as `"NOT_MEASURED"` in the audit log and use a trained fallback imputation mask for inference while surfacing the exact missingness rate in the final evidence report.*
+
+---
+
+## 4. DEDUPLICATION, ML MODEL & EXPLICIT "NOT_MEASURED" CONTRACT
+
+### A. SHA-256 Fingerprinting & PostGIS Overlap Check (`/backend/services/dedup.py`)
+- Normalize the input GeoJSON polygon (snap coordinates to 6 decimal places, enforce valid winding order) and compute:
+  `request_fingerprint = SHA256(canonical_geojson + baseline_date + target_date + crop_type)`
+- Before running a new pipeline job, execute a PostGIS spatial/temporal query:
+  - Check exact `request_fingerprint` match, OR
+  - Check spatial overlap `ST_Area(ST_Intersection(geom, existing_geom)) / ST_Area(geom) >= 0.85` AND date window overlap within `±5 days`.
+- If a match is found (and `force_recompute=False`), return HTTP `200` with `"deduplication_status": "OVERLAP_HIT"`, the overlapping job ID, overlap %, and cached evidence package.
+
+### B. Random Forest Regressor & Comprehensive Held-Out Validation (`/ml_pipeline/regressor.py`)
+- Train a `RandomForestRegressor` (`n_estimators=200`, `random_state=42`) on a curated agronomic calibration dataset (modeling drought, flood/lodging, and heat-wave yield loss curves across Indian Kharif/Rabi crops: Soybean, Cotton, Wheat, Sugarcane) fused with real Sentinel-2/Open-Meteo observations.
+- Compute and store held-out validation metrics on a 20% spatially stratified test split:
+  - **MAE** (Mean Absolute Error in % yield loss)
+  - **RMSE** (Root Mean Squared Error)
+  - **NRMSE** (Normalized RMSE %)
+  - **R² Score** (Coefficient of Determination — variance explained)
+  - **Mean Bias Error (MBE)** (Detects systematic over- or under-estimation of insurance payouts)
+- **Explicit Disclosure Rule in HTML & JSON Renderers:** Both the JSON payload and Jinja2 HTML report must explicitly render two distinct metric blocks:
+  1. `calibration_holdout_metrics`: Held-out MAE, RMSE, NRMSE, R², and MBE from the reference validation set.
+  2. `parcel_ground_truth_metrics`: Explicitly flagged with `"status": "NOT_MEASURED"` (`"reason": "NO_FIELD_HARVEST_GROUND_TRUTH_PROVIDED"`) and rendered with a visible amber `NOT MEASURED` badge in the HTML report unless actual post-harvest ground-truth yield data is supplied—preventing silent nulls downstream.
+
+### C. Zero Silent Nulls Policy (`/backend/schemas/evidence.py`)
+- Create a custom Pydantic type `MeasuredValue[T]` that serializes missing data strictly as:
+  `{"status": "NOT_MEASURED", "value": null, "reason": "<EXPLICIT_REASON_CODE>"}`
+- Never allow raw `None` or silent `0` substitution in final evidence JSONs or HTML tables.
+
+---
+
+## 5. DELIVERABLES & INTERVIEW DEMO SHOWCASE
+1. **FastAPI + Celery Backend (`/backend`):**
+   - `POST /api/v1/assess`: Submit AOI GeoJSON + dates + crop type (runs SHA-256 + PostGIS overlap check first).
+   - `GET /api/v1/evidence/{job_id}/json`: Returns full tamper-evident JSON with SHA-256 package signature, 17-feature summary, `"NOT_MEASURED"` audit table, and MAE/RMSE/NRMSE disclosure.
+   - `GET /api/v1/evidence/{job_id}/html`: Renders a clean, standalone, printable **HTML Evidence Dossier** (via Jinja2) featuring parcel maps, 17-feature breakdown table with highlighted `"NOT_MEASURED"` badges, weather stress timeline, model validation disclosure, and SHA-256 fingerprint footer.
+2. **Pre-Cached Interview Demo Case (`/demo_data`):**
+   - Pre-compute a real agricultural parcel case study: **Marathwada Drought & Kharif Soybean Stress (Beed District, Maharashtra — `Lat: 18.989, Lon: 75.760`, July 2023 vs. September 2023)** using real Sentinel-2 + Open-Meteo data.
+   - Include a lightweight Next.js or clean single-page interactive UI (`http://localhost:3001`) with a **"Load Demo Parcel (Marathwada Soybean)"** button, interactive map, overlap-check tester button ("Test Duplicate AOI Detection"), and instant HTML/JSON evidence viewer.
+
+---
+
+## 6. EXECUTION MILESTONES FOR CLAUDE CODE
+- **Milestone 1:** Scaffold repository (`/backend`, `/ml_pipeline`, `/frontend`, `/demo_data`, `docker-compose.yml` with PostGIS on port `5434`) and verify Docker health.
+- **Milestone 2:** Build `/ml_pipeline` (17-feature extractor for Sentinel-2 + Sentinel-1 + Open-Meteo, Random Forest Regressor, held-out MAE/RMSE/NRMSE evaluator, and `"NOT_MEASURED"` tracker) and run CLI verification on the Beed, Maharashtra parcel.
+- **Milestone 3:** Build FastAPI + PostGIS SHA-256 deduplication engine + Jinja2 HTML/JSON evidence renderers + automated tests proving: (a) duplicate/overlapping AOI detection works, and (b) missing SAR/ground-truth renders explicitly as `"NOT_MEASURED"`.
+- **Milestone 4:** Build the clean frontend UI on port `3001` with 1-click Demo Load, Duplicate Overlap Demo button, and live HTML/JSON report preview, plus a complete `README.md`.
+
+---
+
+## 7. LOCAL DEV NOTES (added during Milestone 1)
+- Host ports (defaults in `docker-compose.yml`, overridable in `.env`): PostGIS `5434`, Redis `6380`, MinIO API `9010` / console `9011`, FastAPI `8001`, frontend `3001`. Redis/MinIO/API are shifted off their usual ports because a separate local `terraproof` stack holds `6379`, `9000-9001`, `8000`, `3000`, `5433`.
+- MinIO image is `cgr.dev/chainguard/minio` (distroless, no shell) so it has no in-container healthcheck; health is probed from the host (`/minio/health/live`, `scripts/verify_stack.py`).
+- Python venv: `.venv` (Python 3.14). Verify stack: `.venv/Scripts/python -m scripts.verify_stack`; tests: `.venv/Scripts/python -m pytest backend/tests`.
+- DB schema is bootstrapped by `infra/postgis/init/01_schema.sql` on first volume init only — schema changes later need `docker compose down -v` or a migration.
