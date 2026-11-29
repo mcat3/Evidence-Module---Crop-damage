@@ -18,7 +18,7 @@ TerraProof shares this repository with AgriProof but runs as a separate app, wit
 | `frontend/mining/` | Next.js dashboard |
 | `demo/mining/` | Pre-computed Gevra case and its seed script |
 | `scripts/mining/` | Command-line tools |
-| `docs/requirements-mining*.txt` | Python packages |
+| `docs/mining/` | This guide and the Python requirements files |
 
 ## Run the full stack
 
@@ -56,7 +56,7 @@ Change ports and credentials with the `MINING_*` values in `.env` (see `.env.exa
 ## Local development
 
 ```bash
-pip install -r docs/requirements-mining.txt -r docs/requirements-mining-backend.txt
+pip install -r docs/mining/requirements-pipeline.txt -r docs/mining/requirements-backend.txt
 docker compose --profile mining up -d mining-postgis mining-redis mining-minio
 uvicorn backend.mining.app.main:app --port 8000
 celery -A backend.mining.app.celery_app worker --pool=solo --loglevel=INFO     # --pool=solo on Windows

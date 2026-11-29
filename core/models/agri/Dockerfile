@@ -20,7 +20,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY docs/requirements-pipeline.txt .
+COPY docs/agri/requirements-pipeline.txt .
 RUN pip install -r requirements-pipeline.txt
 
 # Source is bind-mounted at /app by docker compose for development; copy for standalone use.

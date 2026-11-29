@@ -15,11 +15,11 @@ Everything runs locally on free data sources. **No paid API keys are needed.**
 
 **Duplicate AOI detection.** The Beed demo parcel was re-submitted 15 m east (cyan dashed outline). The API answers `200 OVERLAP_HIT` with `SPATIOTEMPORAL_OVERLAP` at 92.5 % and returns the signed, verified evidence, so no satellite or weather data is fetched again.
 
-![AgriProof dashboard: duplicate AOI detection returning 200 OVERLAP_HIT at 92.5 % overlap](docs/screenshots/ui_duplicate_detection.png)
+![AgriProof dashboard: duplicate AOI detection returning 200 OVERLAP_HIT at 92.5 % overlap](docs/agri/screenshots/ui_duplicate_detection.png)
 
 **Urban negative control.** The original brief's coordinate is Beed town centre (99.75 % built-up in ESA WorldCover). The platform withholds every damage estimate with `AOI_NOT_CROPLAND` instead of scoring rooftops.
 
-![AgriProof dashboard: urban negative control withholding the estimate with AOI_NOT_CROPLAND](docs/screenshots/ui_negative_control.png)
+![AgriProof dashboard: urban negative control withholding the estimate with AOI_NOT_CROPLAND](docs/agri/screenshots/ui_negative_control.png)
 
 **HTML Evidence Dossier.** This is the standalone, printable report served at `GET /api/v1/evidence/{job_id}/html`. It contains:
 - headline cards and the pixel-level damage map
@@ -29,7 +29,7 @@ Everything runs locally on free data sources. **No paid API keys are needed.**
 - the SHA-256 / HMAC footer
 
 <p align="center">
-  <img src="docs/screenshots/dossier_beed.png" alt="AgriProof HTML Evidence Dossier for the Beed soybean parcel" width="720">
+  <img src="docs/agri/screenshots/dossier_beed.png" alt="AgriProof HTML Evidence Dossier for the Beed soybean parcel" width="720">
 </p>
 
 <sub>Basemap imagery in the dashboard screenshots: Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community.</sub>
@@ -83,7 +83,7 @@ On start-up the API applies the database migrations and **seeds the two pre-comp
 | Redis 7 (Celery broker) | **6380** | |
 | MinIO (S3) API / console | **9010 / 9011** | buckets `agriproof-evidence`, `agriproof-rasters` |
 
-All host ports can be overridden in `.env`. To check the stack from the host: `python -m scripts.verify_stack` (needs `pip install -r docs/requirements.txt`).
+All host ports can be overridden in `.env`. To check the stack from the host: `python -m scripts.verify_stack` (needs `pip install -r docs/agri/requirements-backend.txt`).
 
 ### Mining stack (optional)
 
@@ -419,10 +419,9 @@ frontend/           static SPA (Leaflet, Geoman, proj4 vendored from npm at buil
 frontend/mining/    TerraProof dashboard (Next.js), with its own Dockerfile
 demo/agri/          pre-computed assessment payloads for `beed` and `beed_town`
 demo/mining/        pre-computed Gevra coal mine case and its seed script; loaded by backend/mining
-docs/               requirements.txt (API + worker), requirements-pipeline.txt (agri pipeline),
-                    requirements-mining.txt (mining pipeline),
-                    requirements-mining-backend.txt (mining API + worker), screenshots
-docs/mining/        TerraProof guide (its project spec is backend/mining/CLAUDE.md)
+docs/agri/          AgriProof requirements-backend.txt (API + worker), requirements-pipeline.txt, screenshots
+docs/mining/        TerraProof guide, requirements-backend.txt (API + worker), requirements-pipeline.txt
+                    (its project spec is backend/mining/CLAUDE.md)
 infra/postgis/      base schema (initdb)
 scripts/            host-side stack verification
 scripts/mining/     TerraProof CLI tools: run the pipeline, score it against ground truth

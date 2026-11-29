@@ -12,8 +12,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY docs/requirements-mining.txt docs/requirements-mining-backend.txt ./
-RUN pip install -r requirements-mining.txt -r requirements-mining-backend.txt
+COPY docs/mining/requirements-pipeline.txt docs/mining/requirements-backend.txt ./
+RUN pip install -r requirements-pipeline.txt -r requirements-backend.txt
 
 # Mining code only: the AgriProof backend, model and demos are not needed here.
 COPY core/__init__.py core/

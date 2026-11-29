@@ -1,4 +1,4 @@
-# Mining pipeline (core/models/mining). Minimum versions match solaris-mining/requirements.txt.
+# Mining pipeline (core/models/mining). Minimum versions match requirements.txt in the original solaris-mining repository.
 numpy>=1.26
 scipy>=1.11
 pystac-client>=0.8

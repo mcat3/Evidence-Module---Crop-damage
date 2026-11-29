@@ -19,8 +19,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY docs/requirements-pipeline.txt docs/requirements.txt ./
-RUN pip install -r requirements-pipeline.txt -r requirements.txt
+COPY docs/agri/requirements-pipeline.txt docs/agri/requirements-backend.txt ./
+RUN pip install -r requirements-pipeline.txt -r requirements-backend.txt
 
 COPY backend ./backend
 COPY core ./core

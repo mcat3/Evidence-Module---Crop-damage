@@ -18,5 +18,5 @@ outputs
 # Not used by these images
 frontend
 **/node_modules
-docs/screenshots
-docs/mining
+docs/*/screenshots
+docs/**/*.md

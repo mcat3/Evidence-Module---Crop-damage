@@ -1,4 +1,4 @@
-# ML / geospatial pipeline (Python 3.12 image: core/models/agri/Dockerfile).
+# AgriProof ML / geospatial pipeline (Python 3.12 image: core/models/agri/Dockerfile).
 # rasterio manylinux wheels bundle GDAL, so no system GDAL is needed.
 numpy>=1.26,<3
 pandas>=2.2
