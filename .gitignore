@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.mining.example
 
 # Python
 .venv/
@@ -15,11 +16,13 @@ node_modules/
 
 # Generated outputs and large artifacts (regenerate with the pipeline CLI)
 outputs/
-core/models/artifacts/
+core/models/agri/artifacts/
 *.joblib
 *.pkl
 *.tif
 *.tiff
+# ...except the pre-computed mining demo
+!demo/mining/**/*.tif
 
 # macOS
 .DS_Store

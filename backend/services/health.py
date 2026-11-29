@@ -73,7 +73,8 @@ def check_minio(s: Settings, ensure_buckets: bool = False) -> dict[str, Any]:
     return _timed(probe)
 
 
-MODEL_PATH = Path(__file__).resolve().parents[2] / "core" / "models" / "artifacts" / "agriproof_rf.joblib"
+MODEL_PATH = (Path(__file__).resolve().parents[2] / "core" / "models" / "agri" / "artifacts"
+              / "agriproof_rf.joblib")
 
 
 def check_model() -> dict[str, Any]:

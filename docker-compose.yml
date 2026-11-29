@@ -1,6 +1,7 @@
 # AgriProof local infrastructure (zero-cost stack).
 # Host ports are overridable via .env. Defaults avoid other local stacks:
 # PostGIS 5434 (not 5432/5433), Redis 6380, MinIO 9010/9011, API 8001.
+# The optional `mining` profile uses 5433, 6379, 9000/9001, 8000 and 3000.
 name: agriproof
 
 services:
@@ -121,14 +122,131 @@ services:
   pipeline:
     build:
       context: .
-      dockerfile: core/models/Dockerfile
+      dockerfile: core/models/agri/Dockerfile
     image: agriproof-pipeline:latest
     profiles: ["pipeline"]
     volumes:
       - ./core:/app/core
       - ./demo:/app/demo
 
+  # ---------------------------------------------------------------- mining (TerraProof)
+  # Separate app with its own PostGIS, Redis and MinIO. Off by default; start only mining with:
+  #   docker compose --profile mining up -d --build --wait mining-frontend mining-worker
+  # Settings use a MINING_ prefix so AgriProof's values in .env are never picked up. Do not share
+  # Redis between the apps: both use Celery's default queue and would take each other's jobs.
+  mining-postgis:
+    image: postgis/postgis:16-3.4
+    container_name: mining-postgis
+    restart: unless-stopped
+    profiles: ["mining"]
+    environment:
+      POSTGRES_DB: ${MINING_POSTGRES_DB:-terraproof}
+      POSTGRES_USER: ${MINING_POSTGRES_USER:-terraproof}
+      POSTGRES_PASSWORD: ${MINING_POSTGRES_PASSWORD:-terraproof}
+    ports:
+      - "${MINING_POSTGIS_HOST_PORT:-5433}:5432"
+    volumes:
+      - mining_postgis_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mining-redis:
+    image: redis:7-alpine
+    container_name: mining-redis
+    restart: unless-stopped
+    profiles: ["mining"]
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${MINING_REDIS_HOST_PORT:-6379}:6379"
+    volumes:
+      - mining_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mining-minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: mining-minio
+    restart: unless-stopped
+    profiles: ["mining"]
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINING_MINIO_ROOT_USER:-terraproof}
+      MINIO_ROOT_PASSWORD: ${MINING_MINIO_ROOT_PASSWORD:-terraproof-secret}
+    ports:
+      - "${MINING_MINIO_API_HOST_PORT:-9000}:9000"
+      - "${MINING_MINIO_CONSOLE_HOST_PORT:-9001}:9001"
+    volumes:
+      - mining_minio_data:/data
+
+  # Creates its tables and buckets and loads the Gevra demo on start-up (container :8000 -> host :8000).
+  mining-api:
+    build:
+      context: .
+      dockerfile: backend/mining/Dockerfile
+    image: mining-backend:latest
+    container_name: mining-api
+    restart: unless-stopped
+    profiles: ["mining"]
+    environment: &mining_env
+      DATABASE_URL: postgresql://${MINING_POSTGRES_USER:-terraproof}:${MINING_POSTGRES_PASSWORD:-terraproof}@mining-postgis:5432/${MINING_POSTGRES_DB:-terraproof}
+      REDIS_URL: redis://mining-redis:6379/0
+      MINIO_ENDPOINT: mining-minio:9000
+      MINIO_ROOT_USER: ${MINING_MINIO_ROOT_USER:-terraproof}
+      MINIO_ROOT_PASSWORD: ${MINING_MINIO_ROOT_PASSWORD:-terraproof-secret}
+      WORK_DIR: /app/outputs/jobs
+      CORS_ORIGINS: ${MINING_CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+    ports:
+      - "${MINING_API_PORT:-8000}:8000"
+    depends_on: &mining_deps
+      mining-postgis: { condition: service_healthy }
+      mining-redis: { condition: service_healthy }
+      mining-minio: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+
+  mining-worker:
+    build:
+      context: .
+      dockerfile: backend/mining/Dockerfile
+    image: mining-backend:latest
+    container_name: mining-worker
+    restart: unless-stopped
+    profiles: ["mining"]
+    command: ["celery", "-A", "backend.mining.app.celery_app", "worker", "--loglevel=INFO", "--concurrency=1"]
+    environment: *mining_env
+    volumes:
+      - mining_job_work:/app/outputs/jobs
+    depends_on: *mining_deps
+
+  # Next.js dashboard; proxies /api/* to mining-api (host :3000).
+  mining-frontend:
+    build:
+      context: ./frontend/mining
+    image: mining-frontend:latest
+    container_name: mining-frontend
+    restart: unless-stopped
+    profiles: ["mining"]
+    environment:
+      API_INTERNAL_URL: http://mining-api:8000
+    ports:
+      - "${MINING_FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      mining-api: { condition: service_healthy }
+
 volumes:
   postgis_data:
   redis_data:
   minio_data:
+  mining_postgis_data:
+  mining_redis_data:
+  mining_minio_data:
+  mining_job_work:

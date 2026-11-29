@@ -85,6 +85,29 @@ On start-up the API applies the database migrations and **seeds the two pre-comp
 
 All host ports can be overridden in `.env`. To check the stack from the host: `python -m scripts.verify_stack` (needs `pip install -r docs/requirements.txt`).
 
+### Mining stack (optional)
+
+The TerraProof mining app runs separately, with its own PostGIS, Redis and MinIO. It does not need the AgriProof services or model. Full guide: [docs/mining/README.md](docs/mining/README.md).
+
+```bash
+# Start only mining
+docker compose --profile mining up -d --build --wait mining-frontend mining-worker
+# Stop mining and keep its data
+docker compose --profile mining stop mining-frontend mining-api mining-worker mining-postgis mining-redis mining-minio
+```
+
+On start-up the API creates its tables and buckets and loads the Gevra demo. Open the dashboard at http://localhost:3000, or Swagger UI at http://localhost:8000/docs.
+
+| Service | Host port |
+|---|---|
+| Dashboard | **3000** |
+| API | **8000** |
+| PostGIS | **5433** |
+| Redis | **6379** |
+| MinIO API / console | **9000 / 9001** |
+
+Change ports and credentials with the `MINING_*` values in `.env`. `.env.mining` is only for running the mining backend outside Docker.
+
 ---
 
 ## 2. Interview demo script
@@ -111,7 +134,7 @@ flowchart LR
     API["FastAPI :8001<br/>/api/v1/*"]
     PG[("PostGIS :5434<br/>assessment_jobs<br/>dedup_events")]
     R[("Redis :6380<br/>Celery broker")]
-    W["Celery worker<br/>core.models.pipelines.assessment.assess"]
+    W["Celery worker<br/>core.models.agri.pipelines.assessment.assess"]
     S3[("MinIO :9010<br/>signed evidence.json<br/>evidence.html")]
     EXT["Free data APIs<br/>Earth Search STAC (S2)<br/>Planetary Computer (S1 RTC, S2, WorldCover)<br/>Open-Meteo archive"]
 
@@ -129,7 +152,7 @@ flowchart LR
 1. `POST /api/v1/assess` canonicalises the AOI and computes the SHA-256 fingerprint. Under a PostgreSQL advisory lock it runs the exact and spatial/temporal match query.
 2. **Hit:** `200 OVERLAP_HIT`, returning the matched job's signed package (verified on read). No computation happens.
 3. **Miss:** a `PENDING` job row is inserted, the change is committed, the job is queued, and `202 MISS` is returned.
-4. The worker runs `core.models.pipelines.assessment.assess.run_assessment`:
+4. The worker runs `core.models.agri.pipelines.assessment.assess.run_assessment`:
    - WorldCover land-cover check
    - Sentinel-2 baseline and target scenes (AOI-level cloud screening)
    - Sentinel-1 RTC baseline and target (same relative orbit)
@@ -138,7 +161,7 @@ flowchart LR
 5. The payload passes the `EvidencePayload` zero-silent-nulls validation. It is then wrapped in an envelope, hashed with SHA-256, signed with HMAC, and stored in MinIO with the rendered dossier. The hash is written to PostGIS and the job is marked `COMPLETED`.
 
 **Design choices**
-- **GEE-shaped ingestion.** `GEECompatibleStacIngestor` (`core/models/pipelines/ingestion/base.py`) mirrors Earth Engine's `filterBounds → filterDate → select → updateMask → reduceRegion` as a Strategy/Template-method. Earth Search, Planetary Computer and a future GEE backend are interchangeable strategies; Sentinel-2 falls back to Planetary Computer automatically on API or read failures.
+- **GEE-shaped ingestion.** `GEECompatibleStacIngestor` (`core/models/agri/pipelines/ingestion/base.py`) mirrors Earth Engine's `filterBounds → filterDate → select → updateMask → reduceRegion` as a Strategy/Template-method. Earth Search, Planetary Computer and a future GEE backend are interchangeable strategies; Sentinel-2 falls back to Planetary Computer automatically on API or read failures.
 - **One analysis grid.** Every raster (S2 at 10/20 m, S1 at 10 m, WorldCover) is warped onto a single 10 m UTM grid derived from the AOI. Baseline and target pixels therefore align exactly, and per-pixel deltas are meaningful.
 - **Two Python environments.** The API and worker run in `agriproof-app` (Python 3.12, rasterio/GDAL wheels). The host `.venv` is only for `scripts/verify_stack.py`.
 
@@ -146,7 +169,7 @@ flowchart LR
 
 ## 4. The 17-feature vector
 
-The order is fixed (`core/models/pipelines/feature_extraction/features.py: FEATURE_NAMES`). Parcel values are means over valid AOI pixels. SAR is averaged in linear power, then converted to dB.
+The order is fixed (`core/models/agri/pipelines/feature_extraction/features.py: FEATURE_NAMES`). Parcel values are means over valid AOI pixels. SAR is averaged in linear power, then converted to dB.
 
 | # | Feature | Definition | Source |
 |---|---|---|---|
@@ -272,7 +295,7 @@ An edited object fails even if the attacker also recomputes the embedded hash. T
 - **Model:** one `RandomForestRegressor(n_estimators=200, random_state=42)` per crop (soybean, cotton, wheat, sugarcane), trained on exactly the 17-feature vector.
 - **Target:** % yield loss. It is converted to t/ha with an indicative reference yield that the requester can override.
 
-**Calibration data: read this before quoting any metric.** No public parcel-level yield-loss labels exist for these crops and districts, so `core/models/pipelines/training/calibration.py` builds an honest hybrid:
+**Calibration data: read this before quoting any metric.** No public parcel-level yield-loss labels exist for these crops and districts, so `core/models/agri/pipelines/training/calibration.py` builds an honest hybrid:
 - **Real:** Open-Meteo ERA5/ERA5-Land weather for **15 Indian agricultural districts × 10 seasons** (2014–2023), computed with the same feature code used at inference. **Beed is excluded**, so the demo parcel is out-of-sample.
 - **Simulated:** yield-loss labels from documented agronomic response curves (drought deficit, flood/lodging, heat), including irrigation and unobservable field noise.
 - **Simulated:** optical and SAR responses, anchored to the real Sentinel-2/1 values observed on the Beed parcel.
@@ -295,7 +318,7 @@ These numbers measure **how well the model inverts the agronomic prior across un
 - `calibration_holdout_metrics`: the numbers above, plus the request-specific missingness-pattern metrics, and an explicit **simulation notice**
 - `parcel_ground_truth_metrics`: `NOT_MEASURED / NO_FIELD_HARVEST_GROUND_TRUTH_PROVIDED`, shown with an amber badge unless `ground_truth_loss_pct` is supplied. Even then, RMSE/R² stay `NOT_MEASURED` for a single parcel.
 
-The full model card is at `core/models/data/model_card.json`.
+The full model card is at `core/models/agri/data/model_card.json`.
 
 ---
 
@@ -355,7 +378,7 @@ curl -s localhost:8001/api/v1/assess -H 'Content-Type: application/json' -d '{
 docker compose run --rm --no-deps api python -m pytest -q backend/tests
 
 # ML pipeline: 14 offline tests
-docker compose --profile pipeline run --rm --entrypoint python pipeline -m pytest -q core/models/tests
+docker compose --profile pipeline run --rm --entrypoint python pipeline -m pytest -q core/models/agri/tests
 ```
 
 **Coverage:**
@@ -378,7 +401,10 @@ docker compose --profile pipeline run --rm --entrypoint python pipeline -m pytes
 ```
 backend/            FastAPI app, Celery worker, dedup/fingerprint/packaging/render services,
                     Jinja2 templates, SQL migrations, tests
-core/models/        ML package: CLI, Dockerfile and tests, plus:
+backend/mining/     TerraProof mining backend (from solaris-mining): its own FastAPI app, Celery worker,
+                    evidence packaging, PDF report and Dockerfile. Separate from the AgriProof app;
+                    runs with the `mining` profile (see Quick start)
+core/models/agri/   AgriProof ML package: CLI, Dockerfile and tests, plus:
   common/           shared by every stage: AOI/grid, NOT_MEASURED types, demo cases
   pipelines/        one folder per stage, in run order:
     ingestion/           S2, S1, WorldCover and Open-Meteo adapters
@@ -387,12 +413,20 @@ core/models/        ML package: CLI, Dockerfile and tests, plus:
     assessment/          assessment orchestrator (`run_assessment`)
   data/             committed: cached district weather, calibration_dataset.csv, model_card.json
   artifacts/        git-ignored: agriproof_rf.joblib (run `train`)
+core/models/mining/ TerraProof mining pipeline (from solaris-mining): ingestion, spectral indices,
+                    land-cover model, mineral tagging, validation; used by backend/mining
 frontend/           static SPA (Leaflet, Geoman, proj4 vendored from npm at build), nginx config
-demo/               pre-computed assessment payloads for `beed` and `beed_town`
-docs/               requirements.txt (API + worker), requirements-pipeline.txt (ML pipeline), screenshots
+frontend/mining/    TerraProof dashboard (Next.js), with its own Dockerfile
+demo/agri/          pre-computed assessment payloads for `beed` and `beed_town`
+demo/mining/        pre-computed Gevra coal mine case and its seed script; loaded by backend/mining
+docs/               requirements.txt (API + worker), requirements-pipeline.txt (agri pipeline),
+                    requirements-mining.txt (mining pipeline),
+                    requirements-mining-backend.txt (mining API + worker), screenshots
+docs/mining/        TerraProof guide (its project spec is backend/mining/CLAUDE.md)
 infra/postgis/      base schema (initdb)
 scripts/            host-side stack verification
-docker-compose.yml  postgis, redis, minio, api, worker, frontend (+ `pipeline` profile)
+scripts/mining/     TerraProof CLI tools: run the pipeline, score it against ground truth
+docker-compose.yml  postgis, redis, minio, api, worker, frontend (+ `pipeline` and `mining` profiles)
 ```
 
 Key environment variables (see `.env.example`):
@@ -402,7 +436,7 @@ Key environment variables (see `.env.example`):
 | `POSTGIS_HOST_PORT`, `REDIS_HOST_PORT`, `MINIO_API_HOST_PORT`, `MINIO_CONSOLE_HOST_PORT`, `API_PORT`, `FRONTEND_PORT` | host ports |
 | `SIGNING_KEY`, `SIGNING_KEY_ID` | HMAC key for evidence packages |
 | `DEDUP_MIN_OVERLAP_RATIO` (0.85), `DEDUP_DATE_TOLERANCE_DAYS` (5) | dedup policy |
-| `SEED_DEMO_ON_STARTUP` (true) | seed `demo` on API start |
+| `SEED_DEMO_ON_STARTUP` (true) | seed `demo/agri` on API start |
 
 ---
 

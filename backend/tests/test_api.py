@@ -136,7 +136,7 @@ def test_validation_errors(client):
 
 
 def test_api_responses_contain_no_silent_nulls(client):
-    from core.models.common.missingness import assert_no_silent_nulls
+    from core.models.agri.common.missingness import assert_no_silent_nulls
 
     first = post(client).json()
     hit = post(client).json()

@@ -2,3 +2,8 @@
 *.png binary
 *.tif binary
 *.joblib binary
+*.pdf binary
+
+# The mining demo evidence is SHA-256 sealed: store and check it out byte-for-byte,
+# or its integrity check would fail after a line-ending conversion.
+demo/mining/gevra_2021_2024/** -text

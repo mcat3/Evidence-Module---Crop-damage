@@ -17,7 +17,7 @@ from typing import Any, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from core.models.common.missingness import NOT_MEASURED, ReasonCode, assert_no_silent_nulls
+from core.models.agri.common.missingness import NOT_MEASURED, ReasonCode, assert_no_silent_nulls
 
 T = TypeVar("T")
 KNOWN_REASONS = {r.value for r in ReasonCode}
@@ -83,7 +83,7 @@ class FeatureRow(BaseModel):
 
 
 class EvidencePayload(BaseModel):
-    """Output of `core.models.pipelines.assessment.assess.run_assessment` (validated before it is packaged)."""
+    """Output of `core.models.agri.pipelines.assessment.assess.run_assessment` (validated before it is packaged)."""
     model_config = ConfigDict(extra="allow")
 
     schema_version: str

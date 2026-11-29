@@ -1,0 +1,22 @@
+# Applies to images built from the repo root (agri app, agri pipeline, mining backend).
+# The dashboards build from their own folders, so this file does not affect them.
+
+# Secrets and git data must never reach an image
+**/.env
+**/.env.*
+.git
+
+# Caches and local files
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.DS_Store
+**/CLAUDE.md
+.venv
+outputs
+
+# Not used by these images
+frontend
+**/node_modules
+docs/screenshots
+docs/mining

@@ -16,8 +16,8 @@ log = logging.getLogger(__name__)
 
 def _default_runner(job: dict[str, Any]) -> dict[str, Any]:
     # Imported lazily: the pipeline needs rasterio/GDAL, which only the worker image must carry.
-    from core.models.common.aoi import AOI
-    from core.models.pipelines.assessment.assess import run_assessment
+    from core.models.agri.common.aoi import AOI
+    from core.models.agri.pipelines.assessment.assess import run_assessment
 
     aoi = AOI.from_geojson(as_feature(job["canonical_geojson"], f"job {job['job_id']}"))
     return run_assessment(aoi, job["baseline_date"], job["target_date"], job["crop_type"],
