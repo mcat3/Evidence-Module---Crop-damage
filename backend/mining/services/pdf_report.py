@@ -114,10 +114,15 @@ def _executive_summary(pkg: dict) -> str:
              f"acquired on <b>{base or 'n/a'}</b> (baseline) and <b>{tgt}</b> (target) was classified into five "
              "mining land-cover classes and compared pixel-by-pixel."]
     if "pit_expansion_ha" in k:
-        pit = k["pit_expansion_ha"]
-        pit_text = (f"active pit / exposed coal area decreased by {abs(pit):,.1f} ha ({k['pit_expansion_pct']:+.1f}%), "
-                    "consistent with backfilling or coal-face migration" if pit < 0 else
-                    f"active pit area expanded by {pit:,.1f} ha ({k['pit_expansion_pct']:+.1f}%)")
+        pit, pct = k["pit_expansion_ha"], k["pit_expansion_pct"]
+        if pct is None:  # the baseline has no pit, so a % change is undefined
+            pit_text = (f"active pit area grew from none to {pit:,.1f} ha (% change n/a: no pit in baseline)" if pit > 0
+                        else "active pit area stayed at zero (none detected on either date)")
+        elif pit < 0:
+            pit_text = (f"active pit / exposed coal area decreased by {abs(pit):,.1f} ha ({pct:+.1f}%), "
+                        "consistent with backfilling or coal-face migration")
+        else:
+            pit_text = f"active pit area expanded by {pit:,.1f} ha ({pct:+.1f}%)"
         parts.append(f"Between the two dates the {pit_text}; overburden / stockpile area changed by "
                      f"{k['overburden_change_ha']:+,.1f} ha, and {k['vegetation_lost_to_mining_ha']:,.1f} ha of previously "
                      f"undisturbed land was converted to pit or overburden. {k['new_stockpiles_detected']} new stockpile "
@@ -272,7 +277,7 @@ def build_pdf_report(pkg: dict, artifact_dir: str | Path, out_path: str | Path) 
         "accuracy against field ground truth. Dry-season fallow and agricultural land is reported within "
         "'Undisturbed Vegetation' (non-mining land). Mineral tags derive from a simulated hyperspectral cube and are "
         "indicative only. Independent accuracy can be scored against surveyed polygons with "
-        "scripts/score_ground_truth.py.", BODY))
+        "scripts/mining/score_ground_truth.py.", BODY))
 
     story.append(KeepTogether([
         Paragraph("Cryptographic Provenance", H2),
