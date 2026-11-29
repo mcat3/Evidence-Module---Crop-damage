@@ -20,3 +20,6 @@ core/models/artifacts/
 *.pkl
 *.tif
 *.tiff
+
+# macOS
+.DS_Store
