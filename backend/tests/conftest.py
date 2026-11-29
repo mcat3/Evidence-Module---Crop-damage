@@ -1,7 +1,7 @@
 """Test harness: isolated `agriproof_test` database + test bucket, eager Celery, offline pipeline.
 
 Run inside the app image (Python 3.12) so PostGIS/Redis/MinIO resolve by service name:
-    docker compose run --rm api python -m pytest -q backend/tests
+    docker compose run --rm agri-api python -m pytest -q backend/tests
 """
 from __future__ import annotations
 

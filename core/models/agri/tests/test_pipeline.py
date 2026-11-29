@@ -1,6 +1,6 @@
 """Offline tests for the ML pipeline (no network). Run inside the pipeline image:
 
-    docker compose --profile pipeline run --rm --entrypoint python pipeline -m pytest -q core/models/agri/tests
+    docker compose --profile pipeline run --rm --entrypoint python agri-pipeline -m pytest -q core/models/agri/tests
 """
 import json
 from datetime import date, datetime, timedelta

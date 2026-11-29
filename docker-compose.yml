@@ -1,13 +1,13 @@
-# AgriProof local infrastructure (zero-cost stack).
+# Solaris local infrastructure (zero-cost stack): AgriProof (agri-*) and TerraProof mining (mining-*).
 # Host ports are overridable via .env. Defaults avoid other local stacks:
-# PostGIS 5434 (not 5432/5433), Redis 6380, MinIO 9010/9011, API 8001.
+# agri uses PostGIS 5434 (not 5432/5433), Redis 6380, MinIO 9010/9011, API 8001.
 # The optional `mining` profile uses 5433, 6379, 9000/9001, 8000 and 3000.
-name: agriproof
+name: solaris
 
 services:
-  postgis:
+  agri-postgis:
     image: postgis/postgis:16-3.4
-    container_name: agriproof-postgis
+    container_name: agri-postgis
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-agriproof}
@@ -16,7 +16,7 @@ services:
     ports:
       - "${POSTGIS_HOST_PORT:-5434}:5432"
     volumes:
-      - postgis_data:/var/lib/postgresql/data
+      - agri_postgis_data:/var/lib/postgresql/data
       - ./infra/postgis/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} && psql -U $${POSTGRES_USER} -d $${POSTGRES_DB} -tAc 'SELECT PostGIS_Version()' >/dev/null"]
@@ -25,24 +25,24 @@ services:
       retries: 20
       start_period: 15s
 
-  redis:
+  agri-redis:
     image: redis:7-alpine
-    container_name: agriproof-redis
+    container_name: agri-redis
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     ports:
       - "${REDIS_HOST_PORT:-6380}:6379"
     volumes:
-      - redis_data:/data
+      - agri_redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 20
 
-  minio:
+  agri-minio:
     image: cgr.dev/chainguard/minio:latest
-    container_name: agriproof-minio
+    container_name: agri-minio
     restart: unless-stopped
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
@@ -52,20 +52,20 @@ services:
       - "${MINIO_API_HOST_PORT:-9010}:9000"
       - "${MINIO_CONSOLE_HOST_PORT:-9011}:9001"
     volumes:
-      - minio_data:/data
+      - agri_minio_data:/data
 
   # FastAPI evidence API (container :8000 -> host :8001).
-  api:
+  agri-api:
     build:
       context: .
       dockerfile: backend/Dockerfile
     image: agriproof-app:latest
-    container_name: agriproof-api
+    container_name: agri-api
     restart: unless-stopped
     environment: &app_env
-      DATABASE_URL: postgresql://${POSTGRES_USER:-agriproof}:${POSTGRES_PASSWORD:-agriproof_dev}@postgis:5432/${POSTGRES_DB:-agriproof}
-      REDIS_URL_OVERRIDE: redis://redis:6379/0
-      MINIO_ENDPOINT_OVERRIDE: minio:9000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-agriproof}:${POSTGRES_PASSWORD:-agriproof_dev}@agri-postgis:5432/${POSTGRES_DB:-agriproof}
+      REDIS_URL_OVERRIDE: redis://agri-redis:6379/0
+      MINIO_ENDPOINT_OVERRIDE: agri-minio:9000
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-agriproof}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-agriproof_dev_secret}
       SIGNING_KEY: ${SIGNING_KEY:-agriproof-local-dev-signing-key}
@@ -81,9 +81,9 @@ services:
       - ./demo:/app/demo
       - ./infra:/app/infra:ro
     depends_on: &app_deps
-      postgis: { condition: service_healthy }
-      redis: { condition: service_healthy }
-      minio: { condition: service_started }
+      agri-postgis: { condition: service_healthy }
+      agri-redis: { condition: service_healthy }
+      agri-minio: { condition: service_started }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health', timeout=5).status == 200 else 1)"]
       interval: 10s
@@ -92,34 +92,34 @@ services:
       start_period: 20s
 
   # Celery worker: runs the live satellite/weather pipeline for queued jobs.
-  worker:
+  agri-worker:
     build:
       context: .
       dockerfile: backend/Dockerfile
     image: agriproof-app:latest
-    container_name: agriproof-worker
+    container_name: agri-worker
     restart: unless-stopped
     command: ["celery", "-A", "backend.worker.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
     environment: *app_env
     volumes: *app_volumes
     depends_on:
-      api: { condition: service_started }
+      agri-api: { condition: service_started }
 
   # Static single-page UI + same-origin /api proxy (host :3001).
-  frontend:
+  agri-frontend:
     build:
       context: ./frontend
     image: agriproof-frontend:latest
-    container_name: agriproof-frontend
+    container_name: agri-frontend
     restart: unless-stopped
     ports:
       - "${FRONTEND_PORT:-3001}:80"
     depends_on:
-      api: { condition: service_healthy }
+      agri-api: { condition: service_healthy }
 
   # Python 3.12 ML/geospatial pipeline (one-shot CLI, not a long-running service).
-  # Usage: docker compose run --rm pipeline assess --demo beed
-  pipeline:
+  # Usage: docker compose --profile pipeline run --rm agri-pipeline assess --demo beed
+  agri-pipeline:
     build:
       context: .
       dockerfile: core/models/agri/Dockerfile
@@ -243,9 +243,9 @@ services:
       mining-api: { condition: service_healthy }
 
 volumes:
-  postgis_data:
-  redis_data:
-  minio_data:
+  agri_postgis_data:
+  agri_redis_data:
+  agri_minio_data:
   mining_postgis_data:
   mining_redis_data:
   mining_minio_data:

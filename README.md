@@ -63,8 +63,8 @@ cp .env.example .env                                    # local-dev settings; ad
 
 # 1. Build the Python 3.12 ML/geospatial pipeline image and train the model (~15 s).
 #    The calibration dataset is committed; the model artifact is not (it is ~23 MB).
-docker compose --profile pipeline build pipeline
-docker compose --profile pipeline run --rm pipeline train
+docker compose --profile pipeline build agri-pipeline
+docker compose --profile pipeline run --rm agri-pipeline train
 
 # 2. Start everything: PostGIS, Redis, MinIO, API, worker, frontend.
 docker compose up -d --build --wait
@@ -340,8 +340,8 @@ The coordinate in the original brief (18.989 N, 75.760 E) turned out to be the c
 
 Regenerate the demo cases with live data:
 ```bash
-docker compose --profile pipeline run --rm pipeline assess --demo beed
-docker compose --profile pipeline run --rm pipeline assess --demo beed_town
+docker compose --profile pipeline run --rm agri-pipeline assess --demo beed
+docker compose --profile pipeline run --rm agri-pipeline assess --demo beed_town
 ```
 
 ---
@@ -375,10 +375,10 @@ curl -s localhost:8001/api/v1/assess -H 'Content-Type: application/json' -d '{
 ```bash
 # Backend: 54 tests, real PostGIS/Redis/MinIO, separate agriproof_test DB and test bucket,
 # eager Celery, offline pipeline runner
-docker compose run --rm --no-deps api python -m pytest -q backend/tests
+docker compose run --rm --no-deps agri-api python -m pytest -q backend/tests
 
 # ML pipeline: 14 offline tests
-docker compose --profile pipeline run --rm --entrypoint python pipeline -m pytest -q core/models/agri/tests
+docker compose --profile pipeline run --rm --entrypoint python agri-pipeline -m pytest -q core/models/agri/tests
 ```
 
 **Coverage:**
@@ -426,7 +426,7 @@ docs/mining/        TerraProof guide (its project spec is backend/mining/CLAUDE.
 infra/postgis/      base schema (initdb)
 scripts/            host-side stack verification
 scripts/mining/     TerraProof CLI tools: run the pipeline, score it against ground truth
-docker-compose.yml  postgis, redis, minio, api, worker, frontend (+ `pipeline` and `mining` profiles)
+docker-compose.yml  project `solaris`: agri-* services (+ `pipeline` profile) and mining-* services (`mining` profile)
 ```
 
 Key environment variables (see `.env.example`):
