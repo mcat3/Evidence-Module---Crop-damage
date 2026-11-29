@@ -11,7 +11,7 @@ least 3 km from the town centre (to avoid peri-urban plots): centre 18.96744 N, 
 """
 from datetime import date
 
-from ml_pipeline.aoi import AOI
+from core.models.common.aoi import AOI
 
 SIDE_M = 200.0
 _COMMON = {

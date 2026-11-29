@@ -76,8 +76,8 @@ services:
       - "${API_PORT:-8001}:8000"
     volumes: &app_volumes
       - ./backend:/app/backend
-      - ./ml_pipeline:/app/ml_pipeline
-      - ./demo_data:/app/demo_data
+      - ./core:/app/core
+      - ./demo:/app/demo
       - ./infra:/app/infra:ro
     depends_on: &app_deps
       postgis: { condition: service_healthy }
@@ -121,12 +121,12 @@ services:
   pipeline:
     build:
       context: .
-      dockerfile: ml_pipeline/Dockerfile
+      dockerfile: core/models/Dockerfile
     image: agriproof-pipeline:latest
     profiles: ["pipeline"]
     volumes:
-      - ./ml_pipeline:/app/ml_pipeline
-      - ./demo_data:/app/demo_data
+      - ./core:/app/core
+      - ./demo:/app/demo
 
 volumes:
   postgis_data:

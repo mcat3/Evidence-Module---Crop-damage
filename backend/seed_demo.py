@@ -1,4 +1,4 @@
-"""Load the pre-computed demo assessments (demo_data/*/assessment.json) as COMPLETED jobs.
+"""Load the pre-computed demo assessments (demo/*/assessment.json) as COMPLETED jobs.
 
 Idempotent: a case whose exact request fingerprint already has a COMPLETED job is skipped.
 The demo payloads go through the same validation, signing and storage path as live jobs.
@@ -16,7 +16,7 @@ from backend.db.session import connection
 from backend.services import dedup
 
 log = logging.getLogger(__name__)
-DEMO_DIR = Path(__file__).resolve().parents[1] / "demo_data"
+DEMO_DIR = Path(__file__).resolve().parents[1] / "demo"
 
 
 def seed(demo_dir: Path = DEMO_DIR) -> list[dict[str, str]]:

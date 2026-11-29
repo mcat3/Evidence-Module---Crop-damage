@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-from ml_pipeline.missingness import Measured, ReasonCode
+from core.models.common.missingness import Measured, ReasonCode
 
 log = logging.getLogger(__name__)
 

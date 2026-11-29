@@ -24,7 +24,7 @@ The architecture must strictly implement these core engineering pillars:
 
 ---
 
-## 3. THE 17-FEATURE ENGINEERING VECTOR (`/ml_pipeline/features.py`)
+## 3. THE 17-FEATURE ENGINEERING VECTOR (`/core/models/pipelines/feature_extraction/features.py`)
 Every valid parcel/pixel sample must construct an exact, reproducible **17-feature vector** in strict order:
 
 ### Group A: Optical Vegetation & Moisture Indices (Sentinel-2 — 7 Features)
@@ -64,7 +64,7 @@ Every valid parcel/pixel sample must construct an exact, reproducible **17-featu
   - Check spatial overlap `ST_Area(ST_Intersection(geom, existing_geom)) / ST_Area(geom) >= 0.85` AND date window overlap within `±5 days`.
 - If a match is found (and `force_recompute=False`), return HTTP `200` with `"deduplication_status": "OVERLAP_HIT"`, the overlapping job ID, overlap %, and cached evidence package.
 
-### B. Random Forest Regressor & Comprehensive Held-Out Validation (`/ml_pipeline/regressor.py`)
+### B. Random Forest Regressor & Comprehensive Held-Out Validation (`/core/models/pipelines/training/regressor.py`)
 - Train a `RandomForestRegressor` (`n_estimators=200`, `random_state=42`) on a curated agronomic calibration dataset (modeling drought, flood/lodging, and heat-wave yield loss curves across Indian Kharif/Rabi crops: Soybean, Cotton, Wheat, Sugarcane) fused with real Sentinel-2/Open-Meteo observations.
 - Compute and store held-out validation metrics on a 20% spatially stratified test split:
   - **MAE** (Mean Absolute Error in % yield loss)
@@ -88,15 +88,15 @@ Every valid parcel/pixel sample must construct an exact, reproducible **17-featu
    - `POST /api/v1/assess`: Submit AOI GeoJSON + dates + crop type (runs SHA-256 + PostGIS overlap check first).
    - `GET /api/v1/evidence/{job_id}/json`: Returns full tamper-evident JSON with SHA-256 package signature, 17-feature summary, `"NOT_MEASURED"` audit table, and MAE/RMSE/NRMSE disclosure.
    - `GET /api/v1/evidence/{job_id}/html`: Renders a clean, standalone, printable **HTML Evidence Dossier** (via Jinja2) featuring parcel maps, 17-feature breakdown table with highlighted `"NOT_MEASURED"` badges, weather stress timeline, model validation disclosure, and SHA-256 fingerprint footer.
-2. **Pre-Cached Interview Demo Case (`/demo_data`):**
+2. **Pre-Cached Interview Demo Case (`/demo`):**
    - Pre-compute a real agricultural parcel case study: **Marathwada Drought & Kharif Soybean Stress (Beed District, Maharashtra — `Lat: 18.989, Lon: 75.760`, July 2023 vs. September 2023)** using real Sentinel-2 + Open-Meteo data.
    - Include a lightweight Next.js or clean single-page interactive UI (`http://localhost:3001`) with a **"Load Demo Parcel (Marathwada Soybean)"** button, interactive map, overlap-check tester button ("Test Duplicate AOI Detection"), and instant HTML/JSON evidence viewer.
 
 ---
 
 ## 6. EXECUTION MILESTONES FOR CLAUDE CODE
-- **Milestone 1:** Scaffold repository (`/backend`, `/ml_pipeline`, `/frontend`, `/demo_data`, `docker-compose.yml` with PostGIS on port `5434`) and verify Docker health.
-- **Milestone 2:** Build `/ml_pipeline` (17-feature extractor for Sentinel-2 + Sentinel-1 + Open-Meteo, Random Forest Regressor, held-out MAE/RMSE/NRMSE evaluator, and `"NOT_MEASURED"` tracker) and run CLI verification on the Beed, Maharashtra parcel.
+- **Milestone 1:** Scaffold repository (`/backend`, `/core/models`, `/frontend`, `/demo`, `docker-compose.yml` with PostGIS on port `5434`) and verify Docker health.
+- **Milestone 2:** Build `/core/models` (17-feature extractor for Sentinel-2 + Sentinel-1 + Open-Meteo, Random Forest Regressor, held-out MAE/RMSE/NRMSE evaluator, and `"NOT_MEASURED"` tracker) and run CLI verification on the Beed, Maharashtra parcel.
 - **Milestone 3:** Build FastAPI + PostGIS SHA-256 deduplication engine + Jinja2 HTML/JSON evidence renderers + automated tests proving: (a) duplicate/overlapping AOI detection works, and (b) missing SAR/ground-truth renders explicitly as `"NOT_MEASURED"`.
 - **Milestone 4:** Build the clean frontend UI on port `3001` with 1-click Demo Load, Duplicate Overlap Demo button, and live HTML/JSON report preview, plus a complete `README.md`.
 
@@ -107,11 +107,11 @@ Every valid parcel/pixel sample must construct an exact, reproducible **17-featu
 - MinIO image is `cgr.dev/chainguard/minio` (distroless, no shell) so it has no in-container healthcheck; health is probed from the host (`/minio/health/live`, `scripts/verify_stack.py`).
 - Python venv: `.venv` (Python 3.14). Verify stack: `.venv/Scripts/python -m scripts.verify_stack`; tests: `.venv/Scripts/python -m pytest backend/tests`.
 - DB schema is bootstrapped by `infra/postgis/init/01_schema.sql` on first volume init only — schema changes later need `docker compose down -v` or a migration.
-- **ML pipeline runs in Docker (Python 3.12)**, not the 3.14 venv: image `agriproof-pipeline` (`ml_pipeline/Dockerfile`, compose profile `pipeline`). Commands: `docker compose --profile pipeline run --rm pipeline {features|build-calibration|train|assess} [--demo beed|beed_town]`; tests: `docker compose --profile pipeline run --rm --entrypoint python pipeline -m pytest -q ml_pipeline/tests`. On Git Bash prefix with `MSYS_NO_PATHCONV=1`. The host `.venv` (Python 3.14) is now only for `scripts.verify_stack`; the API and worker run in the `agriproof-app` image (`backend/Dockerfile`).
+- **ML pipeline runs in Docker (Python 3.12)**, not the 3.14 venv: image `agriproof-pipeline` (`core/models/Dockerfile`, compose profile `pipeline`). Commands: `docker compose --profile pipeline run --rm pipeline {features|build-calibration|train|assess} [--demo beed|beed_town]`; tests: `docker compose --profile pipeline run --rm --entrypoint python pipeline -m pytest -q core/models/tests`. On Git Bash prefix with `MSYS_NO_PATHCONV=1`. The host `.venv` (Python 3.14) is now only for `scripts.verify_stack`; the API and worker run in the `agriproof-app` image (`backend/Dockerfile`).
 - **Demo coordinate:** the §5 coordinate (18.989 N, 75.760 E) is Beed *town* (WorldCover: 399/400 px built-up). Default demo `beed` uses the nearest 100%-cropland 200 m square ≥ 3 km away (18.96744 N, 75.74274 E); `beed_town` is kept as a negative control that must return `AOI_NOT_CROPLAND`.
 - **Calibration labels are SIMULATED** (real Open-Meteo weather for 15 districts, Beed excluded; simulated yield-loss labels + optical/SAR responses). Every renderer must keep that disclosure next to `calibration_holdout_metrics`.
 - **Earth Search gotcha:** items with `earthsearch:boa_offset_applied: true` already have the −1000 DN offset removed even though `raster:bands` still says `offset: -0.1`; applying it again gives NDVI > 1.
-- **Backend (Milestone 3):** `docker compose up -d --wait api worker` → API on `http://localhost:8001` (docs at `/docs`). On start-up the API applies `infra/postgis/init/01_schema.sql` + `backend/db/migrations/*.sql` (idempotent) and seeds `demo_data/*/assessment.json` as signed COMPLETED jobs (`source='demo_seed'`). Tests: `docker compose run --rm --no-deps api python -m pytest -q backend/tests`. They use a separate `agriproof_test` DB and the `agriproof-test-evidence` bucket, eager Celery, and an offline pipeline runner (`backend/worker/tasks.py: PIPELINE_RUNNER`).
+- **Backend (Milestone 3):** `docker compose up -d --wait api worker` → API on `http://localhost:8001` (docs at `/docs`). On start-up the API applies `infra/postgis/init/01_schema.sql` + `backend/db/migrations/*.sql` (idempotent) and seeds `demo/*/assessment.json` as signed COMPLETED jobs (`source='demo_seed'`). Tests: `docker compose run --rm --no-deps api python -m pytest -q backend/tests`. They use a separate `agriproof_test` DB and the `agriproof-test-evidence` bucket, eager Celery, and an offline pipeline runner (`backend/worker/tasks.py: PIPELINE_RUNNER`).
 - **Dedup policy decisions beyond §4A:** a match also requires the same `crop_type`, `ground_truth_loss_pct` and `reference_yield_t_ha`. FAILED jobs never match, PENDING/RUNNING jobs do (so in-flight work is never duplicated), and COMPLETED jobs are preferred. Both exact and spatial matches return `deduplication_status: "OVERLAP_HIT"` with `match.match_type` set to `EXACT_FINGERPRINT` or `SPATIOTEMPORAL_OVERLAP`. Check-and-insert is serialised by a transaction-scoped advisory lock. The fingerprint is no longer UNIQUE (a `force_recompute` job shares it and records `supersedes_job_id`).
 - **Evidence packages:** SHA-256 over canonical JSON, stored in MinIO and in `assessment_jobs.package_sha256`, plus HMAC-SHA256 with `SIGNING_KEY`. The default key `local-dev` is public, so set a real `SIGNING_KEY` before any non-demo use. Tampering returns 409 `INTEGRITY_CHECK_FAILED`, and the dossier shows a red banner.
 - **Frontend (Milestone 4):** static SPA in `frontend/` (no framework, no build step). Leaflet, Geoman and proj4 are vendored from npm in the Docker build stage, so nothing loads from a CDN at runtime. nginx serves it on host `3001` and proxies `/api/*` and `/health` to `api:8000` (same origin, no CORS). Insert API data with the `el()`/textContent helper only, never innerHTML. Shareable entry points: `?demo=beed`, `?demo=beed&dup=1`, `?demo=town`, `?job=<id>`. Fresh-clone order: build the pipeline image and run `train` before `docker compose up`, because the API healthcheck (and therefore the frontend) needs the model artifact.

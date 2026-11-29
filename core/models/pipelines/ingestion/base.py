@@ -21,8 +21,8 @@ import rasterio
 from rasterio.enums import Resampling
 from rasterio.vrt import WarpedVRT
 
-from ml_pipeline.aoi import AOI, AnalysisGrid
-from ml_pipeline.missingness import ReasonCode
+from core.models.common.aoi import AOI, AnalysisGrid
+from core.models.common.missingness import ReasonCode
 
 log = logging.getLogger(__name__)
 

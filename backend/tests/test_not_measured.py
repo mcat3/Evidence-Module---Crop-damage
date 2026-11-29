@@ -10,9 +10,9 @@ from pydantic import ValidationError
 
 from backend.schemas.evidence import EvidencePayload, MeasuredValue
 from backend.tests.conftest import load_demo, square
-from ml_pipeline.features import SAR_FEATURES, FeatureVector, sar_features
-from ml_pipeline.ingestion.base import Observation
-from ml_pipeline.missingness import Measured, ReasonCode
+from core.models.pipelines.feature_extraction.features import SAR_FEATURES, FeatureVector, sar_features
+from core.models.pipelines.ingestion.base import Observation
+from core.models.common.missingness import Measured, ReasonCode
 
 REQ = {"aoi": square(), "baseline_date": "2023-07-15", "target_date": "2023-09-15", "crop_type": "soybean"}
 
@@ -58,7 +58,7 @@ def sar_missing_payload() -> dict:
     """Beed payload re-derived as if Sentinel-1 had no overpass in either window: SAR features are
     rebuilt through the pipeline's own `sar_features`, and the parcel is re-scored by the trained
     model with the SAR group imputed."""
-    from ml_pipeline.regressor import DamageModel
+    from core.models.pipelines.training.regressor import DamageModel
 
     p = load_demo()
     values = {r["name"]: (Measured.ok(r["value"], r["unit"]) if r["status"] == "MEASURED"

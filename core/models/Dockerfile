@@ -20,12 +20,12 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY requirements-pipeline.txt .
+COPY docs/requirements-pipeline.txt .
 RUN pip install -r requirements-pipeline.txt
 
 # Source is bind-mounted at /app by docker compose for development; copy for standalone use.
-COPY ml_pipeline ./ml_pipeline
-COPY demo_data ./demo_data
+COPY core ./core
+COPY demo ./demo
 
-ENTRYPOINT ["python", "-m", "ml_pipeline.cli"]
+ENTRYPOINT ["python", "-m", "core.models.cli"]
 CMD ["--help"]

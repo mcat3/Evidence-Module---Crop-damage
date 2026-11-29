@@ -13,9 +13,9 @@ from typing import Any, Final
 
 import numpy as np
 
-from ml_pipeline.aoi import AOI, AnalysisGrid
-from ml_pipeline.ingestion.base import Observation
-from ml_pipeline.missingness import Measured, ReasonCode
+from core.models.common.aoi import AOI, AnalysisGrid
+from core.models.pipelines.ingestion.base import Observation
+from core.models.common.missingness import Measured, ReasonCode
 
 log = logging.getLogger(__name__)
 
@@ -171,7 +171,7 @@ def optical_features(base: Observation, tgt: Observation) -> tuple[dict[str, Mea
 
 
 def sar_features(base: Observation, tgt: Observation) -> dict[str, Measured]:
-    from ml_pipeline.ingestion.sentinel1 import linear_mean_db
+    from core.models.pipelines.ingestion.sentinel1 import linear_mean_db
 
     if not tgt.ok:
         return {n: Measured.missing(tgt.reason, f"target SAR: {tgt.detail}", unit="dB") for n in SAR_FEATURES}
@@ -194,10 +194,10 @@ def sar_features(base: Observation, tgt: Observation) -> dict[str, Measured]:
 def extract_features(aoi: AOI, baseline: date, target: date,
                      optical_window_days: int = 16, sar_window_days: int = 12) -> FeatureVector:
     """Live extraction from Sentinel-2 (Earth Search -> PC), Sentinel-1 RTC (PC) and Open-Meteo."""
-    from ml_pipeline.ingestion.landcover import landcover_check
-    from ml_pipeline.ingestion.openmeteo import weather_features_live
-    from ml_pipeline.ingestion.sentinel1 import PlanetaryComputerS1RtcIngestor
-    from ml_pipeline.ingestion.sentinel2 import FallbackS2Ingestor
+    from core.models.pipelines.ingestion.landcover import landcover_check
+    from core.models.pipelines.ingestion.openmeteo import weather_features_live
+    from core.models.pipelines.ingestion.sentinel1 import PlanetaryComputerS1RtcIngestor
+    from core.models.pipelines.ingestion.sentinel2 import FallbackS2Ingestor
 
     grid = aoi.analysis_grid()
     log.info("AOI %s: %.2f ha, grid %dx%d (%d AOI px) in %s", aoi.label, aoi.area_ha,

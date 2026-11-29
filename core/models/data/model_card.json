@@ -29,7 +29,7 @@
   ],
   "target": "yield_loss_pct (0-95)",
   "calibration_dataset": {
-    "path": "ml_pipeline/data/calibration_dataset.csv",
+    "path": "core/models/data/calibration_dataset.csv",
     "sha256": "cbf86073e3d3e784d63433ede919abcde1df78583dd5d1c7ae2181fdbe529378",
     "rows": 5400
   },

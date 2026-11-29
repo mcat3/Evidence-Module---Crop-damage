@@ -1,6 +1,6 @@
 """Offline tests for the ML pipeline (no network). Run inside the pipeline image:
 
-    docker compose --profile pipeline run --rm --entrypoint python pipeline -m pytest -q ml_pipeline/tests
+    docker compose --profile pipeline run --rm --entrypoint python pipeline -m pytest -q core/models/tests
 """
 import json
 from datetime import date, datetime, timedelta
@@ -11,17 +11,17 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from ml_pipeline.aoi import AOI
-from ml_pipeline.calibration import LOCATIONS
-from ml_pipeline.features import (FEATURE_GROUPS, FEATURE_NAMES, optical_features,
-                                  spectral_indices)
-from ml_pipeline.ingestion.base import Observation
-from ml_pipeline.ingestion.openmeteo import weather_features
-from ml_pipeline.ingestion.sentinel2 import EarthSearchS2Ingestor
-from ml_pipeline.missingness import Measured, ReasonCode, assert_no_silent_nulls
-from ml_pipeline.regressor import regression_metrics, spatial_split
+from core.models.common.aoi import AOI
+from core.models.pipelines.training.calibration import LOCATIONS
+from core.models.pipelines.feature_extraction.features import (FEATURE_GROUPS, FEATURE_NAMES,
+                                                                optical_features, spectral_indices)
+from core.models.pipelines.ingestion.base import Observation
+from core.models.pipelines.ingestion.openmeteo import weather_features
+from core.models.pipelines.ingestion.sentinel2 import EarthSearchS2Ingestor
+from core.models.common.missingness import Measured, ReasonCode, assert_no_silent_nulls
+from core.models.pipelines.training.regressor import regression_metrics, spatial_split
 
-DEMO = Path(__file__).resolve().parents[2] / "demo_data"
+DEMO = Path(__file__).resolve().parents[3] / "demo"
 
 
 # ------------------------------------------------------------------ contract

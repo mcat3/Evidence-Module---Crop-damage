@@ -13,12 +13,12 @@ from typing import Any
 
 import numpy as np
 
-from ml_pipeline.aoi import AOI
-from ml_pipeline.calibration import CROPS
-from ml_pipeline.features import FEATURE_NAMES, FeatureVector, extract_features
-from ml_pipeline.ingestion.openmeteo import ANOMALY_DENOMINATOR_FLOOR_MM
-from ml_pipeline.missingness import Measured, ReasonCode, assert_no_silent_nulls
-from ml_pipeline.regressor import DamageModel
+from core.models.common.aoi import AOI
+from core.models.pipelines.training.calibration import CROPS
+from core.models.pipelines.feature_extraction.features import FEATURE_NAMES, FeatureVector, extract_features
+from core.models.pipelines.ingestion.openmeteo import ANOMALY_DENOMINATOR_FLOOR_MM
+from core.models.common.missingness import Measured, ReasonCode, assert_no_silent_nulls
+from core.models.pipelines.training.regressor import DamageModel
 
 log = logging.getLogger(__name__)
 

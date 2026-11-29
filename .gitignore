@@ -15,7 +15,7 @@ node_modules/
 
 # Generated outputs and large artifacts (regenerate with the pipeline CLI)
 outputs/
-ml_pipeline/artifacts/
+core/models/artifacts/
 *.joblib
 *.pkl
 *.tif

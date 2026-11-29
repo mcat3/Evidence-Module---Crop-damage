@@ -26,7 +26,7 @@ from backend.config import get_settings  # noqa: E402
 
 get_settings.cache_clear()
 
-DEMO = Path(__file__).resolve().parents[2] / "demo_data"
+DEMO = Path(__file__).resolve().parents[2] / "demo"
 
 
 def _admin_dsn() -> str:

@@ -29,15 +29,16 @@ import sklearn
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-from ml_pipeline.calibration import CROPS, DATASET_PATH, LOCATIONS, load_calibration_dataset
-from ml_pipeline.features import FEATURE_NAMES, SAR_FEATURES, WEATHER_SOIL_FEATURES, OPTICAL_FEATURES
-from ml_pipeline.missingness import Measured, ReasonCode
+from core.models.pipelines.training.calibration import CROPS, DATASET_PATH, LOCATIONS, load_calibration_dataset
+from core.models.pipelines.feature_extraction.features import FEATURE_NAMES, SAR_FEATURES, WEATHER_SOIL_FEATURES, OPTICAL_FEATURES
+from core.models.common.missingness import Measured, ReasonCode
 
 log = logging.getLogger(__name__)
 
-ARTIFACT_DIR = Path(__file__).parent / "artifacts"
+MODELS_ROOT = Path(__file__).resolve().parents[2]  # core/models
+ARTIFACT_DIR = MODELS_ROOT / "artifacts"
 MODEL_PATH = ARTIFACT_DIR / "agriproof_rf.joblib"
-MODEL_CARD_PATH = Path(__file__).parent / "data" / "model_card.json"
+MODEL_CARD_PATH = MODELS_ROOT / "data" / "model_card.json"
 RF_PARAMS = {"n_estimators": 200, "random_state": 42, "min_samples_leaf": 2, "n_jobs": -1}
 TEST_FRACTION = 0.20
 MAX_MISSINGNESS_FOR_PREDICTION = 0.5
@@ -150,7 +151,7 @@ def train() -> dict[str, Any]:
         "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "feature_order": list(FEATURE_NAMES),
         "target": "yield_loss_pct (0-95)",
-        "calibration_dataset": {"path": "ml_pipeline/data/calibration_dataset.csv", "sha256": dataset_sha,
+        "calibration_dataset": {"path": "core/models/data/calibration_dataset.csv", "sha256": dataset_sha,
                                 "rows": int(len(df))},
         "split": {"method": "spatial hold-out by location; 1 location from each of 3 distinct "
                             "agro-climatic regions (seed 42)",
@@ -189,7 +190,7 @@ class DamageModel:
     @classmethod
     def load(cls, path: Path = MODEL_PATH) -> "DamageModel":
         if not path.exists():
-            raise FileNotFoundError(f"{path} missing — run `python -m ml_pipeline.cli train`")
+            raise FileNotFoundError(f"{path} missing — run `python -m core.models.cli train`")
         return cls(joblib.load(path))
 
     def _vector(self, crop: str, values: dict[str, Measured]) -> tuple[np.ndarray, list[str]]:

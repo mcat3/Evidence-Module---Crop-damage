@@ -16,8 +16,8 @@ from pystac_client import Client
 from rasterio.enums import Resampling
 from shapely.geometry import mapping
 
-from ml_pipeline.aoi import AOI, AnalysisGrid
-from ml_pipeline.ingestion.base import read_to_grid
+from core.models.common.aoi import AOI, AnalysisGrid
+from core.models.pipelines.ingestion.base import read_to_grid
 
 WORLDCOVER_CLASSES = {
     10: "tree_cover", 20: "shrubland", 30: "grassland", 40: "cropland", 50: "built_up",

@@ -1,5 +1,5 @@
 # AgriProof API + Celery worker image (Python 3.12; includes the ML/geospatial pipeline deps
-# because the worker executes ml_pipeline.assess in-process).
+# because the worker executes core.models.pipelines.assessment.assess in-process).
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -19,12 +19,12 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY requirements-pipeline.txt requirements.txt ./
+COPY docs/requirements-pipeline.txt docs/requirements.txt ./
 RUN pip install -r requirements-pipeline.txt -r requirements.txt
 
 COPY backend ./backend
-COPY ml_pipeline ./ml_pipeline
-COPY demo_data ./demo_data
+COPY core ./core
+COPY demo ./demo
 COPY infra ./infra
 
 EXPOSE 8000

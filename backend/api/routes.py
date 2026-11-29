@@ -25,7 +25,7 @@ from backend.services.packaging import verify_envelope
 from backend.services.render import render_dossier, render_pending
 
 router = APIRouter(prefix="/api/v1")
-DEMO_DIR = Path(__file__).resolve().parents[2] / "demo_data"
+DEMO_DIR = Path(__file__).resolve().parents[2] / "demo"
 
 
 def _jsonable(v: Any) -> Any:

@@ -1,11 +1,11 @@
 """AgriProof pipeline CLI.
 
-    python -m ml_pipeline.cli features --demo beed
-    python -m ml_pipeline.cli build-calibration
-    python -m ml_pipeline.cli train
-    python -m ml_pipeline.cli assess --demo beed
-    python -m ml_pipeline.cli assess --demo beed_town      # negative control (built-up AOI)
-    python -m ml_pipeline.cli assess --geojson aoi.geojson --baseline 2023-07-15 --target 2023-09-15 --crop soybean
+    python -m core.models.cli features --demo beed
+    python -m core.models.cli build-calibration
+    python -m core.models.cli train
+    python -m core.models.cli assess --demo beed
+    python -m core.models.cli assess --demo beed_town      # negative control (built-up AOI)
+    python -m core.models.cli assess --geojson aoi.geojson --baseline 2023-07-15 --target 2023-09-15 --crop soybean
 """
 from __future__ import annotations
 
@@ -16,9 +16,9 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from ml_pipeline.aoi import AOI
-from ml_pipeline.demo import CASES, case_aoi
-from ml_pipeline.features import extract_features
+from core.models.common.aoi import AOI
+from core.models.common.demo import CASES, case_aoi
+from core.models.pipelines.feature_extraction.features import extract_features
 
 
 def _case(args: argparse.Namespace) -> tuple[AOI, date, date, str, dict]:
@@ -41,25 +41,25 @@ def cmd_features(args: argparse.Namespace) -> None:
 
 
 def cmd_build_calibration(args: argparse.Namespace) -> None:
-    from ml_pipeline.calibration import build_calibration_dataset
+    from core.models.pipelines.training.calibration import build_calibration_dataset
     df = build_calibration_dataset(refresh_weather=args.refresh_weather)
     print(f"calibration dataset: {len(df)} rows -> {df.attrs['path']}")
 
 
 def cmd_train(args: argparse.Namespace) -> None:
-    from ml_pipeline.regressor import train
+    from core.models.pipelines.training.regressor import train
     report = train()
     print(json.dumps(report, indent=2))
 
 
 def cmd_assess(args: argparse.Namespace) -> None:
-    from ml_pipeline.assess import run_assessment
+    from core.models.pipelines.assessment.assess import run_assessment
     aoi, b, t, crop, case = _case(args)
     gt = args.ground_truth_loss_pct
     result = run_assessment(aoi, b, t, crop, case_meta=case, ground_truth_loss_pct=gt)
     out = Path(args.out) if args.out else None
     if out is None and args.demo:
-        out = Path("demo_data") / CASES[args.demo]["case_id"] / "assessment.json"
+        out = Path("demo") / CASES[args.demo]["case_id"] / "assessment.json"
     if out:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(result, indent=2, ensure_ascii=False))

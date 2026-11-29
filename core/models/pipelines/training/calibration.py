@@ -25,12 +25,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ml_pipeline.features import FEATURE_NAMES
-from ml_pipeline.ingestion.openmeteo import fetch_weather, weather_features
+from core.models.pipelines.feature_extraction.features import FEATURE_NAMES
+from core.models.pipelines.ingestion.openmeteo import fetch_weather, weather_features
 
 log = logging.getLogger(__name__)
 
-DATA_DIR = Path(__file__).parent / "data"
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"  # core/models/data
 WEATHER_DIR = DATA_DIR / "weather"
 DATASET_PATH = DATA_DIR / "calibration_dataset.csv"
 SEED = 42

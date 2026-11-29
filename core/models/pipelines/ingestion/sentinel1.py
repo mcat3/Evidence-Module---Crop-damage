@@ -17,10 +17,10 @@ from pystac_client import Client
 from rasterio.enums import Resampling
 from shapely.geometry import mapping
 
-from ml_pipeline.aoi import AOI, AnalysisGrid
-from ml_pipeline.ingestion.base import (GEECompatibleStacIngestor, Observation, parse_dt,
-                                        read_to_grid)
-from ml_pipeline.missingness import ReasonCode
+from core.models.common.aoi import AOI, AnalysisGrid
+from core.models.pipelines.ingestion.base import (GEECompatibleStacIngestor, Observation,
+                                                  parse_dt, read_to_grid)
+from core.models.common.missingness import ReasonCode
 
 
 class PlanetaryComputerS1RtcIngestor(GEECompatibleStacIngestor):
