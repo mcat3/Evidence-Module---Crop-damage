@@ -4,7 +4,7 @@ import { Upload } from "lucide-react";
 import { useCallback, useMemo, useRef } from "react";
 
 import { Button, Note, Spinner } from "@/components/common";
-import { areaSize, exportJpg, imageKey, sortImages, type ExploreImage } from "@/lib/mining/explore";
+import { areaSize, exportImage, imageKey, sortImages, type ExploreImage } from "@/lib/mining/explore";
 import IconButton from "../IconButton";
 import type { DrawTool } from "../map/MapView";
 import AreaActions, { EXPLORE_TOOLS } from "./AreaActions";
@@ -29,15 +29,15 @@ export default function ExplorePanel({ explore, tool, onTool, onUpload }: {
       return;
     }
     try {
-      if (action === "export") await exportJpg(image);
+      if (action === "export") await exportImage(image, area);
       else {
         await navigator.clipboard.writeText(image.id);
         explore.setNotice({ tone: "success", text: "Image ID copied." });
       }
-    } catch {
+    } catch (e) {
       explore.setNotice({
         tone: "danger",
-        text: action === "export" ? "The JPG couldn't be exported. Try again in a moment." : "The browser didn't allow copying.",
+        text: action === "export" ? (e as Error).message : "The browser didn't allow copying.",
       });
     }
   };
@@ -122,7 +122,7 @@ export default function ExplorePanel({ explore, tool, onTool, onUpload }: {
               const key = imageKey(image);
               const ticked = !!area && selectedKeys.has(key);
               return (
-                <ImageRow key={key} image={image} ticked={ticked} removable={tab === "selected"} canCreateArea={!area}
+                <ImageRow key={key} image={image} ticked={ticked} removable={tab === "selected"} canCreateArea={!area} cropped={explore.croppable}
                   marked={area && tab === "all" ? ticked : key === currentKey} onAction={onAction} />
               );
             })}

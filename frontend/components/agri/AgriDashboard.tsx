@@ -13,6 +13,7 @@ import { fmt, shiftEast, shortId } from "@/lib/agri/format";
 import type { AgriMapProps } from "./AgriMap";
 import EvidenceReport from "./EvidenceReport";
 import ResponseCard, { type AssessResponse } from "./ResponseCard";
+import { useUnsavedWork } from "@/lib/unsaved";
 
 const AgriMap = dynamic(() => import("./AgriMap"), {
   ssr: false,
@@ -54,6 +55,8 @@ export default function AgriDashboard() {
   const [assessed, setAssessed] = useState<AssessRequest | null>(null);
   const [response, setResponse] = useState<AssessResponse | null>(null);
   const [progress, setProgress] = useState<{ text: string; busy: boolean } | null>(null);
+  // Once it has been sent, the job is saved even if the page is refreshed.
+  useUnsavedWork("your area in Agri", !!aoi && !assessed && !progress?.busy);
   const [jobs, setJobs] = useState<JobRow[]>([]);
 
   const results = useRef<HTMLElement>(null);

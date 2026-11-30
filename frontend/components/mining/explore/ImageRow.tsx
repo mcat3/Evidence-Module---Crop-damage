@@ -11,13 +11,15 @@ import Fact from "../Fact";
 export type ImageAction = "choose" | "remove" | "copy" | "export" | "create-area" | "info";
 
 /** Memoised because there can be hundreds. `onAction` must stay the same between renders. */
-export default memo(function ImageRow({ image, marked, ticked, removable, canCreateArea, onAction }: {
+export default memo(function ImageRow({ image, marked, ticked, removable, canCreateArea, cropped, onAction }: {
   image: ExploreImage;
   /** Outlined: selected, or shown on the map. */
   marked: boolean;
   ticked: boolean;
   removable: boolean;
   canCreateArea: boolean;
+  /** Exporting saves the crop to the AOI. */
+  cropped: boolean;
   onAction: (action: ImageAction, image: ExploreImage) => void;
 }) {
   const [failed, setFailed] = useState(false);
@@ -52,7 +54,7 @@ export default memo(function ImageRow({ image, marked, ticked, removable, canCre
         <DropdownMenuContent align="end">
           <DropdownMenuItem className={MENU_ITEM} onSelect={() => onAction("copy", image)}><Copy aria-hidden /> Copy image ID</DropdownMenuItem>
           <DropdownMenuItem className={MENU_ITEM} onSelect={() => onAction("export", image)}>
-            <ImageDown aria-hidden /> Export thumbnail as JPG
+            <ImageDown aria-hidden /> {cropped ? "Export cropped image" : "Export thumbnail as JPG"}
           </DropdownMenuItem>
           <DropdownMenuItem className={MENU_ITEM} disabled={!canCreateArea || image.geometry?.type !== "Polygon"}
             onSelect={() => onAction("create-area", image)}>

@@ -11,6 +11,8 @@ export interface SceneItem {
   /** For example "Target". */
   role?: string;
   thumbnail: string | null;
+  /** Shows all of the thumbnail, because it's cropped to the AOI's outline. */
+  cropped?: boolean;
   date: string | null;
   satellite: string;
   size: string;
@@ -29,7 +31,7 @@ function Scene({ scene, shown }: { scene: SceneItem; shown: boolean }) {
         <span className="scene-thumb">
           {scene.thumbnail && !failed ? (
             // eslint-disable-next-line @next/next/no-img-element -- from the API or the image service
-            <img src={scene.thumbnail} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+            <img src={scene.thumbnail} data-cropped={scene.cropped} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
           ) : <span className="image-failed">No preview</span>}
         </span>
       </button>

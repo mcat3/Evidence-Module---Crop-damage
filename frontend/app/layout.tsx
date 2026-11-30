@@ -2,6 +2,7 @@ import "@fontsource-variable/inter";
 import type { Metadata, Viewport } from "next";
 
 import SiteHeader from "@/components/SiteHeader";
+import UpdateNotice from "@/components/UpdateNotice";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <TooltipProvider delayDuration={300}>
           <SiteHeader />
           <div id="content" tabIndex={-1}>{children}</div>
+          <UpdateNotice />
         </TooltipProvider>
       </body>
     </html>

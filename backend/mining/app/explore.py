@@ -2,23 +2,34 @@
 
 Searches use Microsoft's Planetary Computer catalogue, which needs no account. Only the area, dates, satellite and
 cloud limit are sent to it. Its public image service also draws the previews and map tiles, which browsers load directly.
+
+Once there is an area, images are cropped to its outline. Sentinel-2 is cropped on this machine (cropper.py). For the
+others, or if that fails, the outline and the image ID are sent to the image service.
+Saving an area stores the cropped images first, so a saved area never depends on full images.
 """
 from __future__ import annotations
 
+import hashlib
+import io
+import json
 import logging
+import math
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Annotated, Any, Literal
 from urllib.parse import quote, urlencode
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
+import requests
+from fastapi import APIRouter, HTTPException, Response
+from PIL import Image, UnidentifiedImageError
+from pydantic import BaseModel, Field, StringConstraints, ValidationError, field_validator, model_validator
 from pystac_client import Client
 from shapely import make_valid
 from shapely.geometry import shape
 from shapely.geometry.base import BaseGeometry
 
-from . import db
+from . import cropper, db, storage
 
 log = logging.getLogger("terraproof.explore")
 router = APIRouter(prefix="/api/explore", tags=["explore"])
@@ -30,8 +41,20 @@ MAX_IMAGES = 500
 # With a frequency, up to this many images are checked to choose one for each period. This takes about 10 seconds.
 MAX_CHECKED = 3000
 MAX_POINTS = 5000
+# Crops use the satellite's own detail, up to this many pixels on the longest side. Tiny ones are enlarged.
+MIN_CROP_PX, MAX_CROP_PX = 256, 2048
+MAX_CROP_BYTES = 32 * 1024 * 1024
+# A full Docker disk can crash the databases, so saved crops can't grow without limit.
+MAX_CROPS_BYTES = 1024 ** 3
+# Saving an area crops up to this many images that the page hasn't cropped already, so it can't take too long.
+MAX_CROPS_ON_SAVE = 24
+CROPS_AT_ONCE = 4
+# Part of every crop's key. Raise it if a change to cropping means old crops shouldn't be reused.
+CROP_VERSION = 1
+EARTH_RADIUS_M = 6378137
 
 Frequency = Literal["all", "daily", "weekly", "monthly", "custom"]
+CroppedBy = Literal["this machine", "image service"]
 SatelliteId = Literal["sentinel-2", "landsat-8-9", "modis-sr", "modis-nbar", "modis-lst", "sentinel-1"]
 
 # `render` says how to draw each collection. Landsat and MODIS use the Planetary Computer's own settings, and Sentinel-2
@@ -112,26 +135,27 @@ class Filters(BaseModel):
         return self
 
 
+def check_area(v: dict) -> dict:
+    if v.get("type") not in ("Polygon", "Point"):
+        raise ValueError("the area must be a GeoJSON Polygon or Point")
+    try:
+        geom = shape(v)
+        minx, miny, maxx, maxy = geom.bounds
+    except Exception as exc:
+        raise ValueError("the area's coordinates are not valid") from exc
+    if not (-180 <= minx <= maxx <= 180 and -90 <= miny <= maxy <= 90):
+        raise ValueError("coordinates must be WGS84 longitude/latitude")
+    if geom.geom_type == "Polygon" and sum(len(r.coords) for r in (geom.exterior, *geom.interiors)) > MAX_POINTS:
+        raise ValueError(f"the area has more than {MAX_POINTS} points")
+    if not geom.is_valid:
+        raise ValueError("the area crosses over itself")
+    return {"type": v["type"], "coordinates": v["coordinates"]}
+
+
 class AreaFilters(Filters):
     geometry: dict[str, Any] = Field(description="GeoJSON Polygon or Point in WGS84")
 
-    @field_validator("geometry")
-    @classmethod
-    def _geometry(cls, v: dict) -> dict:
-        if v.get("type") not in ("Polygon", "Point"):
-            raise ValueError("the area must be a GeoJSON Polygon or Point")
-        try:
-            geom = shape(v)
-            minx, miny, maxx, maxy = geom.bounds
-        except Exception as exc:
-            raise ValueError("the area's coordinates are not valid") from exc
-        if not (-180 <= minx <= maxx <= 180 and -90 <= miny <= maxy <= 90):
-            raise ValueError("coordinates must be WGS84 longitude/latitude")
-        if geom.geom_type == "Polygon" and sum(len(r.coords) for r in (geom.exterior, *geom.interiors)) > MAX_POINTS:
-            raise ValueError(f"the area has more than {MAX_POINTS} points")
-        if not geom.is_valid:
-            raise ValueError("the area crosses over itself")
-        return {"type": v["type"], "coordinates": v["coordinates"]}
+    _geometry = field_validator("geometry")(check_area)
 
 
 class SearchRequest(AreaFilters):
@@ -145,6 +169,26 @@ class AreaRequest(AreaFilters):
 
 class ImagesRequest(BaseModel):
     images: list[ImageRef] = Field(min_length=1, max_length=MAX_IMAGES)
+    geometry: dict[str, Any] | None = Field(default=None, description="Also look for each image's saved crop to this area")
+
+    @field_validator("geometry")
+    @classmethod
+    def _geometry(cls, v: dict | None) -> dict | None:
+        return v and check_area(v)
+
+
+class CropRequest(ImageRef):
+    geometry: dict[str, Any] = Field(description="GeoJSON Polygon in WGS84")
+
+    @field_validator("geometry")
+    @classmethod
+    def _geometry(cls, v: dict) -> dict:
+        area = check_area(v)
+        if area["type"] != "Polygon" or not shape(area).area:
+            raise ValueError("only an area with a size can be cropped to")
+        if max(abs(lat) for _, lat, *_ in area["coordinates"][0]) > 85:
+            raise ValueError("areas this close to the poles can't be cropped to")
+        return area
 
 
 def fetch_items(**search: Any) -> list[dict]:
@@ -172,14 +216,21 @@ def platform_name(platform: str | None) -> str | None:
     return " + ".join(part.strip().capitalize() for part in platform.split(","))
 
 
+def image_query(satellite: str, image_id: str, polarizations: list[str] | None) -> str:
+    """Tells the image service which image to draw, and how. Some radar images have HH instead of VV."""
+    sat = SATELLITES[satellite]
+    render = sat["render"]
+    if polarizations and "VV" not in polarizations:
+        render = [(key, "hh" if key == "assets" else value) for key, value in render]
+    return urlencode([("collection", sat["collection"]), ("item", image_id), *render], quote_via=quote)
+
+
 def image_summary(satellite: str, item: dict) -> dict:
     """What the page needs for one image. Values the catalogue doesn't have are null, never guessed."""
     sat, props = SATELLITES[satellite], item["properties"]
     zenith = props.get("s2:mean_solar_zenith")
-    render, polarizations = sat["render"], props.get("sar:polarizations")
-    if polarizations and "VV" not in polarizations:
-        render = [(key, "hh" if key == "assets" else value) for key, value in render]
-    query = urlencode([("collection", sat["collection"]), ("item", item["id"]), *render], quote_via=quote)
+    polarizations = props.get("sar:polarizations")
+    query = image_query(satellite, item["id"], polarizations)
     return {
         "id": item["id"],
         "satellite": satellite,
@@ -272,7 +323,155 @@ def get_images(req: ImagesRequest) -> dict:
         for item in _fetch(collections=[SATELLITES[satellite]["collection"]], ids=ids, max_items=len(ids)):
             found[satellite, item["id"]] = image_summary(satellite, item)
     keys = [(ref.satellite, ref.id) for ref in req.images]
+    if req.geometry and req.geometry["type"] == "Polygon":
+        for (satellite, image_id), image in found.items():
+            key = crop_key(satellite, image_id, req.geometry)
+            image["crop"] = key if _stored(storage.has_crop, key) else None
     return {"images": [found[k] for k in keys if k in found], "missing": [k[1] for k in keys if k not in found]}
+
+
+# ---------------------------------------------------------------- cropping
+
+def _stored(action, *args):
+    """Run a storage action, reporting problems without their details."""
+    try:
+        return action(*args)
+    except Exception as exc:
+        log.exception("crop storage failed")
+        raise HTTPException(503, "Image storage isn't available. Try again in a moment.") from exc
+
+
+def crop_key(satellite: str, image_id: str, geometry: dict) -> str:
+    """The same image and area always give the same key, so a crop is only made once."""
+    rings = [[[round(float(lon), 7), round(float(lat), 7)] for lon, lat, *_ in ring] for ring in geometry["coordinates"]]
+    return hashlib.sha256(json.dumps([CROP_VERSION, satellite, image_id, rings]).encode()).hexdigest()[:32]
+
+
+def crop_size(satellite: str, geometry: dict) -> tuple[int, int]:
+    """The crop's width and height in pixels. It uses the map's projection, so it lines up when drawn on the map."""
+    west, south, east, north = shape(geometry).bounds
+    mercator = lambda lat: math.log(math.tan(math.pi / 4 + math.radians(lat) / 2))  # noqa: E731
+    width, height = math.radians(east - west), mercator(north) - mercator(south)
+    longest = max(width, height)
+    metres = longest * EARTH_RADIUS_M * math.cos(math.radians((south + north) / 2))
+    pixels = min(max(math.ceil(metres / SATELLITES[satellite]["gsd"]), MIN_CROP_PX), MAX_CROP_PX)
+    return max(1, round(pixels * width / longest)), max(1, round(pixels * height / longest))
+
+
+def fetch_crop(url: str, feature: dict) -> requests.Response:
+    """Ask the image service for a crop. Tests replace this."""
+    return requests.post(url, json=feature, timeout=90)
+
+
+def make_crop(req: CropRequest) -> tuple[bytes, CroppedBy]:
+    """A PNG of the image inside the area, and where it was cropped. Everything outside the outline is transparent.
+
+    Sentinel-2 is cropped on this machine. If that fails, and for the other satellites, the image service does it.
+    """
+    width, height = crop_size(req.satellite, req.geometry)
+    if req.satellite == "sentinel-2":
+        try:
+            return cropper.crop_sentinel2(CATALOGUE_URL, req.id, req.geometry, width, height), "this machine"
+        except cropper.ImageNotFound as exc:
+            raise HTTPException(404, "This image is no longer in the catalogue.") from exc
+        except cropper.NoData as exc:
+            raise HTTPException(422, "This image has no data inside your AOI.") from exc
+        except Exception as exc:
+            # Only the type: the message can include a link with a temporary access key.
+            log.warning("couldn't crop %s on this machine (%s), so using the image service", req.id, type(exc).__name__)
+    return service_crop(req, width, height), "image service"
+
+
+def service_crop(req: CropRequest, width: int, height: int) -> bytes:
+    """Crop with the image service."""
+    polarizations = None
+    if req.satellite == "sentinel-1":
+        items = _fetch(collections=[SATELLITES[req.satellite]["collection"]], ids=[req.id], max_items=1)
+        if not items:
+            raise HTTPException(404, "This image is no longer in the catalogue.")
+        polarizations = items[0]["properties"].get("sar:polarizations")
+    url = f"{IMAGES_URL}/crop/{width}x{height}.png?{image_query(req.satellite, req.id, polarizations)}&dst_crs=epsg:3857"
+    failed = HTTPException(502, "The image service couldn't crop this image. Try again in a moment.")
+    try:
+        reply = fetch_crop(url, {"type": "Feature", "properties": {}, "geometry": req.geometry})
+    except requests.RequestException as exc:
+        log.warning("crop request failed: %s", type(exc).__name__)
+        raise failed from exc
+    if reply.status_code == 404:
+        raise HTTPException(404, "This image is no longer in the catalogue.")
+    if not reply.ok or len(reply.content) > MAX_CROP_BYTES:
+        log.warning("crop of %s failed: HTTP %s, %d bytes", req.id, reply.status_code, len(reply.content))
+        raise failed
+    try:
+        with Image.open(io.BytesIO(reply.content)) as image:
+            image.load()
+            usable = image.format == "PNG" and image.size == (width, height) and "A" in image.getbands()
+            has_data = usable and image.getchannel("A").getextrema()[1] > 0
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise failed from exc
+    if not usable:  # without transparency, the crop would show more than the area
+        raise failed
+    if not has_data:
+        raise HTTPException(422, "This image has no data inside your AOI.")
+    return reply.content
+
+
+def ensure_crops(req: AreaRequest) -> None:
+    """Make sure every image is cropped to the area and stored before the area is saved. Points can't be cropped to.
+
+    The page normally does this first, so it can show progress. This covers a tab opened before cropping was added, which
+    would otherwise have to be refreshed, losing unsaved work.
+    """
+    if req.geometry["type"] != "Polygon":
+        return
+    missing = [ref for ref in req.images if not _stored(storage.has_crop, crop_key(ref.satellite, ref.id, req.geometry))]
+    if len(missing) > MAX_CROPS_ON_SAVE:
+        raise HTTPException(409, f"{len(missing)} images still need cropping to your AOI, which is too many for this older "
+                                 "version of the page. Select fewer images, or refresh the page. Refreshing clears unsaved work.")
+
+    def crop(ref: ImageRef) -> str | None:
+        try:
+            store_crop(CropRequest(satellite=ref.satellite, id=ref.id, geometry=req.geometry))
+        except HTTPException as exc:
+            return f"{ref.id}: {exc.detail}"
+        except ValidationError as exc:  # for example, too close to a pole
+            return f"{ref.id}: {exc.errors()[0]['msg'].removeprefix('Value error, ')}"
+        return None
+
+    with ThreadPoolExecutor(CROPS_AT_ONCE) as pool:
+        failed = [problem for problem in pool.map(crop, missing) if problem]
+    if failed:
+        more = f" And {len(failed) - 3} more." if len(failed) > 3 else ""
+        raise HTTPException(422, f"The AOI wasn't saved, because {len(failed)} of its images couldn't be cropped. "
+                                 + " ".join(failed[:3]) + more)
+
+
+@router.post("/crops/preview")
+def preview_crop(req: CropRequest) -> Response:
+    """The crop that saving would store. This doesn't store anything."""
+    png, cropped_by = make_crop(req)
+    return Response(png, media_type="image/png", headers={"X-Cropped-By": cropped_by})
+
+
+@router.post("/crops")
+def store_crop(req: CropRequest) -> dict:
+    """Crop an image and store it. `cropped_by` is null if that was already done."""
+    cropped_by = None
+    key = crop_key(req.satellite, req.id, req.geometry)
+    if not _stored(storage.has_crop, key):
+        if _stored(storage.crops_size) >= MAX_CROPS_BYTES:
+            raise HTTPException(507, "Storage for cropped images is full (1 GB), so nothing more can be saved.")
+        png, cropped_by = make_crop(req)
+        _stored(storage.save_crop, key, png)
+    return {"crop": key, "cropped_by": cropped_by}
+
+
+@router.get("/crops/{key}")
+def read_crop(key: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]) -> Response:
+    if not _stored(storage.has_crop, key):
+        raise HTTPException(404, "cropped image not found")
+    return Response(_stored(storage.read_crop, key), media_type="image/png",
+                    headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 @router.get("/areas")
@@ -282,11 +481,13 @@ def list_areas() -> list[dict]:
 
 @router.post("/areas", status_code=201)
 def create_area(req: AreaRequest) -> dict:
+    ensure_crops(req)
     return db.save_area(None, req.model_dump(mode="json"))
 
 
 @router.post("/areas/{area_id}")
 def update_area(area_id: uuid.UUID, req: AreaRequest) -> dict:
+    ensure_crops(req)
     saved = db.save_area(area_id, req.model_dump(mode="json"))
     if saved is None:
         raise HTTPException(404, "saved area not found")

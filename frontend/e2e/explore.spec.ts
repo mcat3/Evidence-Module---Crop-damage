@@ -56,6 +56,8 @@ async function openExplore(page: Page, { reply = { images: FOUND, truncated: fal
     searches.push(route.request().postDataJSON());
     return route.fulfill({ json: reply });
   });
+  await page.route("**/api/mining/explore/crops/preview", (route) => route.fulfill({ body: PIXEL, contentType: "image/png" }));
+  await page.route("**/api/mining/explore/crops", (route) => route.fulfill({ json: { crop: "a".repeat(32) } }));
   await page.goto("/mining");
   await expect(page.locator(".tp-map.maplibregl-map")).toBeAttached(); // it loads behind the AOIs page
   await page.waitForTimeout(700);
@@ -288,7 +290,7 @@ test("images are selected, switched between All and Selected, and removed", asyn
   await expect(switcher(page, /^Selected \(2\)$/)).toBeVisible();
   await expect(sidebar(page).locator(".image-tick")).toHaveCount(2);
   await expect(save).toBeEnabled();
-  await expect.poll(async () => (await imagesOn(map(page))).join()).toContain("CLEAR");
+  await expect.poll(async () => (await imagesOn(map(page))).join()).toContain("blob:");
   expect(await layersOn(map(page))).toContain("explore-image");
   await expect(map(page).getByText("Stand-in credit")).toBeVisible();
 
@@ -501,6 +503,189 @@ test("images can be sorted, and each has a working menu", async ({ page, context
   await choose("Create AOI");
   await expect(areaActions(page)).toBeVisible();
   await expect.poll(() => searches.at(-1)!.geometry).toEqual(FOOTPRINT);
+});
+
+test("with an AOI, the map only shows the image cropped to it, with its credit", async ({ page }) => {
+  await openExplore(page);
+  const previews: { satellite: string; id: string; geometry: unknown }[] = [];
+  const fullTiles: string[] = [];
+  page.on("request", (request) => { if (request.url().includes("/tiles/") && request.url().includes("item=")) fullTiles.push(request.url()); });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/mining/explore/crops/preview", async (route) => {
+    previews.push(route.request().postDataJSON());
+    await held;
+    await route.fulfill({ body: PIXEL, contentType: "image/png" }).catch(() => undefined);
+  });
+  const hexagon = { type: "Polygon", coordinates: [[[82.5, 22.3], [82.6, 22.28], [82.65, 22.35], [82.6, 22.42], [82.5, 22.4], [82.5, 22.3]]] };
+  await page.getByTestId("aoi-file").setInputFiles({
+    name: "area.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(hexagon)),
+  });
+  await expect(switcher(page, /^All \(3\)$/)).toBeVisible();
+  await rows(page).first().click();
+  await expect(page.getByText("Cropping image…")).toBeVisible();
+  expect(await layersOn(map(page))).not.toContain("explore-image"); // never the full image first
+  expect(previews[0]).toEqual({ satellite: "sentinel-2", id: "NEWEST", geometry: hexagon });
+  release();
+  await expect.poll(() => layersOn(map(page))).toContain("explore-image");
+  await expect(page.getByText("Cropping image…")).toHaveCount(0);
+  expect((await imagesOn(map(page))).filter((url) => url.includes("item="))).toEqual([]);
+  expect(await footprints(page)).toBe(0);
+  await expect(map(page).getByText("Stand-in credit")).toBeVisible();
+  await page.waitForTimeout(800); // let the map finish moving
+  const [crop, area] = [(await boxOnMap(map(page), "explore-image"))!, (await boxOnMap(map(page), "explore-aoi"))!];
+  for (const side of ["x", "y", "width", "height"] as const) expect(crop[side]).toBeCloseTo(area[side], 1);
+  expect(fullTiles).toEqual([]);
+
+  await rows(page).first().click(); // deselects it
+  await expect.poll(() => layersOn(map(page))).not.toContain("explore-image");
+  await expect(map(page).getByText("Stand-in credit")).toHaveCount(0);
+});
+
+test("if an image can't be cropped, that's explained and the full image isn't shown instead", async ({ page }) => {
+  await openExplore(page);
+  await page.route("**/api/mining/explore/crops/preview", (route) => route.fulfill({
+    status: 422, json: { detail: "This image has no data inside your AOI." },
+  }));
+  await drawArea(page);
+  await rows(page).first().click();
+  await expect(sidebar(page).getByRole("alert")).toContainText("This image has no data inside your AOI.");
+  await expect(page.getByText("Cropping image…")).toHaveCount(0);
+  expect(await layersOn(map(page))).not.toContain("explore-image");
+});
+
+test("a slow crop of an earlier image is ignored", async ({ page }) => {
+  await openExplore(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/mining/explore/crops/preview", async (route) => {
+    if (route.request().postDataJSON().id === "NEWEST") await held;
+    await route.fulfill({ body: PIXEL, contentType: "image/png" }).catch(() => undefined);
+  });
+  await drawArea(page);
+  await rows(page).nth(0).click();
+  await expect(page.getByText("Cropping image…")).toBeVisible();
+  await rows(page).nth(1).click();
+  await expect.poll(() => layersOn(map(page))).toContain("explore-image");
+  const shown = await imagesOn(map(page));
+  release();
+  await page.waitForTimeout(600);
+  expect(await imagesOn(map(page))).toEqual(shown);
+});
+
+test("a point can't be cropped to, so its images are shown in full and saved without cropping", async ({ page }) => {
+  await openExplore(page);
+  const crops: string[] = [];
+  page.on("request", (request) => { if (request.url().includes("/explore/crops")) crops.push(request.url()); });
+  await page.route("**/api/mining/explore/areas", (route) => (route.request().method() === "POST"
+    ? route.fulfill({ status: 201, json: { ...route.request().postDataJSON(), id: "area-1", updated_at: "2026-11-30T00:00:00Z" } })
+    : route.fulfill({ json: [] })));
+  await chooseTool(page, "Point");
+  const box = (await map(page).boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.5);
+  await expect(switcher(page, /^All \(3\)$/)).toBeVisible();
+  await rows(page).first().click();
+  await expect.poll(async () => (await imagesOn(map(page))).join()).toContain("item=NEWEST");
+  await areaActions(page).getByRole("button", { name: "Save" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("A point has no outline to crop to");
+  await dialog.getByLabel("Name").fill("Point");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(sidebar(page).getByText("Saved “Point”.")).toBeVisible();
+  expect(crops).toEqual([]);
+});
+
+test("saving crops every image first, and only then saves the AOI", async ({ page }) => {
+  await openExplore(page);
+  const steps: string[] = [];
+  const outlines: unknown[] = [];
+  const waiting: (() => void)[] = [];
+  await page.route("**/api/mining/explore/crops", async (route) => {
+    const { id, geometry } = route.request().postDataJSON();
+    outlines.push(geometry);
+    await new Promise<void>((resolve) => { waiting.push(resolve); });
+    steps.push(`crop ${id}`);
+    await route.fulfill({ json: { crop: "a".repeat(32) } });
+  });
+  let saved: { geometry: unknown } | undefined;
+  await page.route("**/api/mining/explore/areas", (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: [] });
+    steps.push("save");
+    saved = route.request().postDataJSON();
+    return route.fulfill({ status: 201, json: { ...saved, id: "area-1", updated_at: "2026-11-30T00:00:00Z" } });
+  });
+  await drawArea(page);
+  for (const i of [0, 1, 2]) await rows(page).nth(i).click();
+  await areaActions(page).getByRole("button", { name: "Save" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Crops 3 selected images to your AOI");
+  await dialog.getByLabel("Name").fill("North pit");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => waiting.length).toBe(3);
+  await expect(dialog.getByRole("status")).toHaveText("Cropping 1 of 3…");
+  await page.keyboard.press("Escape"); // doesn't hide the progress
+  await expect(dialog).toBeVisible();
+  waiting[0]();
+  await expect(dialog.getByRole("status")).toHaveText("Cropping 2 of 3…");
+  expect(steps).toHaveLength(1);
+  waiting[1]();
+  waiting[2]();
+  await expect(sidebar(page).getByText("Saved “North pit”.")).toBeVisible();
+  expect(steps.slice(0, 3).sort()).toEqual(["crop CLEAR", "crop NEWEST", "crop OLDEST"]);
+  expect(steps.slice(3)).toEqual(["save"]);
+  for (const outline of outlines) expect(outline).toEqual(saved!.geometry);
+});
+
+test("if some images can't be cropped, nothing is saved until they're removed, and saving can be cancelled", async ({ page }) => {
+  await openExplore(page);
+  let saves = 0;
+  let hold = false;
+  await page.route("**/api/mining/explore/crops", async (route) => {
+    if (hold) return; // never answered
+    if (route.request().postDataJSON().id !== "CLEAR") return route.fulfill({ json: { crop: "a".repeat(32) } });
+    return route.fulfill({ status: 422, json: { detail: "This image has no data inside your AOI." } });
+  });
+  await page.route("**/api/mining/explore/areas", (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: [] });
+    saves += 1;
+    return route.fulfill({ status: 201, json: { ...route.request().postDataJSON(), id: "area-1", updated_at: "2026-11-30T00:00:00Z" } });
+  });
+  await drawArea(page);
+  for (const i of [0, 1, 2]) await rows(page).nth(i).click();
+  await areaActions(page).getByRole("button", { name: "Save" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill("North pit");
+
+  hold = true;
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog.getByRole("status")).toHaveCount(0);
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  expect(saves).toBe(0);
+
+  hold = false;
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("1 of 3 images couldn't be cropped, so the AOI wasn't saved.");
+  await expect(dialog.getByRole("alert")).toContainText("Oct 1, 2026: This image has no data inside your AOI.");
+  expect(saves).toBe(0);
+  await dialog.getByRole("button", { name: "Remove it" }).click();
+  await expect(dialog).toContainText("Crops 2 selected images");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(sidebar(page).getByText("Saved “North pit”.")).toBeVisible();
+  expect(saves).toBe(1);
+  await expect(switcher(page, /^Selected \(2\)$/)).toBeVisible();
+});
+
+test("with an AOI, exporting saves the cropped image", async ({ page }) => {
+  await openExplore(page);
+  await drawArea(page);
+  await rows(page).first().hover();
+  await sidebar(page).getByRole("button", { name: /^More for/ }).first().click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Export cropped image" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("NEWEST_cropped.png");
+  expect(await readFile(await file.path())).toEqual(PIXEL);
 });
 
 test("an AOI is saved, then updated", async ({ page }) => {

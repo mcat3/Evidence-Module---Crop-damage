@@ -62,7 +62,9 @@ Explore and New have a sidebar, which can be hidden. An open AOI has a full-size
 
 **Timeline** has one bar per image, oldest first. The bars are all the same width, and the line below them gives the real number of days since the first image. Hover to preview a date. To choose an image, click, drag, use the arrow keys or press **Play**. The heading always describes the image on the map: it doesn't change until the next image has loaded, and Play waits for it. Shapes found on an analysis's target date, such as new stockpiles, are hidden on the baseline image. An analysis only has its two dates, while an AOI saved in Explore has every image saved with it.
 
-Use **AOIs** at the top, or the browser's Back button, to return to the table. The **⋯** menu copies a link to the AOI. For an AOI saved in Explore, it can also open it there for editing. Opening one of these sends its image IDs to Microsoft's Planetary Computer, and your browser loads the images from there.
+If the site is updated while a tab is open, the tab shows **A new version of Solaris is available** within about a minute, or when you return to it. It never refreshes by itself. If refreshing would clear an unsaved AOI in Explore, or an area in New or Agri, it says so and asks first. **Later** hides the message for 15 minutes.
+
+Use **AOIs** at the top, or the browser's Back button, to return to the table. The **⋯** menu copies a link to the AOI. For an AOI saved in Explore, it can also open it there for editing. Opening one of these sends its image IDs to Microsoft's Planetary Computer to get their details. Its cropped images come from our own storage, but a point's images come from Microsoft.
 
 Analyses can't be renamed, because their sealed evidence includes the name. AOIs can't be deleted from the site yet. The map buttons change the background, zoom to the current area, and zoom in and out.
 
@@ -84,19 +86,24 @@ Explore finds public satellite images. It doesn't start analyses, and its AOI is
 1. Opening Explore searches the part of the map you can see. After you move the map, choose **Search this area** to search again. Click an image to see it on the map.
 2. Create an AOI by drawing a rectangle, circle, point or polygon, or by uploading a file. Its size is shown inside it on the map, or just above it if it's too small to fit. It is searched straight away, and again whenever you change the filters.
 3. Click images to select them, and click again to deselect them. The **All** and **Selected** tabs appear at the top of the sidebar once there is an AOI. **All** shows the search results, and **Selected** shows your choices, even if they came from another satellite. The map shows one image at a time.
-4. **Save** keeps the AOI, filters and selected image IDs, but not the images. Reopen it from **Saved areas**, which appears when there is no AOI, or from the AOIs page. **Download** saves the AOI as GeoJSON. **Discard** clears the AOI and selection without asking, but doesn't delete a saved area. Saved areas can't be deleted from the site yet.
+4. Once there is an AOI, the map shows each image **cropped to its outline**. **Save** crops every selected image and stores it as a PNG, then saves the AOI and its filters. The AOI isn't saved until every crop is stored. If an image can't be cropped, remove it or try again. A saved AOI's map, scenes, timeline and downloads all use its crops, and **Export cropped image** downloads one without saving it. A point has no outline to crop to, so its images are shown in full and only their IDs are saved. Reopen it from **Saved areas**, which appears when there is no AOI, or from the AOIs page. **Download** saves the AOI as GeoJSON. **Discard** clears the AOI and selection without asking, but doesn't delete a saved area. Saved areas can't be deleted from the site yet.
 
 To change the dates, choose the first and last day in the calendar, in either order. The default filters are Sentinel-2, the last 12 months, every image and up to 100% cloud. The other satellites are Landsat 8-9, MODIS SR 8-Day 250m, MODIS NBAR Daily, MODIS LST/E 8-Day and Sentinel-1 (RTC). Cloud cover is for the whole image, not just your AOI, and radar (Sentinel-1) has none. A search shows up to 500 of the newest images and says if there are more.
 
 **Frequency** can be All (every image), Daily, Weekly, Monthly or Custom (1 to 365 days). Except for All, it keeps up to one image per period: the one likely to show the most of the area clearly, or the newest if there's a tie. This is an estimate based on how much of the area the image covers and the cloud cover of the whole image. Days and months use UTC dates. Weekly and Custom periods are counted from the start date. Because only one image is kept, it may not cover all of a large area. These searches check up to the newest 3,000 images. If there are more, they leave out the oldest period they reached, because it may be incomplete, and say the search was cut short.
 
-**What is sent:** the mining API sends the area, dates, satellite and cloud limit to Microsoft's Planetary Computer. Your browser loads previews and map tiles from Microsoft directly. Nothing is sent until you open Explore, or an AOI saved there.
+**Crops:** Sentinel-2 crops take a few seconds each, or about 20 seconds for a very large AOI (70 × 70 km). Up to four run on this machine at once, and the rest wait. The API's `X-Cropped-By` header (for previews) and `cropped_by` value (when storing) say `this machine` or `image service`. If cropping on this machine fails, the API log says so. Crops use the satellite's own detail, up to 2,048 pixels on the longest side, so very large AOIs lose some detail. Anything outside the outline, and any gap in the image's data, is transparent. AOIs that reach beyond 85° north or south can't be cropped to. Crops are stored in MinIO's `rasters` bucket under `explore/crops/`, and the same image and AOI are only stored once. Saving stops when they reach about 1 GB in total, because a full Docker disk can crash the databases. Removing an image from a saved AOI doesn't delete its crop, and the site can't delete crops yet.
+
+**What is sent:** the mining API sends the area, dates, satellite and cloud limit to Microsoft's Planetary Computer. Sentinel-2 images are cropped on this machine, reading only the parts of the file it needs from Microsoft's storage. For the other satellites, or if that fails, the AOI's outline and the image ID are sent to Microsoft's image service, which crops the image. Your browser loads previews and map tiles from Microsoft directly. Nothing is sent until you open Explore, or an AOI saved there.
 
 | Endpoint | Purpose |
 |----------|---------|
 | `GET /api/explore/satellites` | Available satellites |
 | `POST /api/explore/search` | Find images by area, dates, satellite, cloud cover and frequency |
-| `POST /api/explore/images` | Look up saved images by ID |
+| `POST /api/explore/images` | Look up saved images by ID, and their crops if an area is given |
+| `POST /api/explore/crops` | Crop an image to an area and store it |
+| `POST /api/explore/crops/preview` | The same crop as a PNG, without storing it |
+| `GET /api/explore/crops/{key}` | A stored crop |
 | `GET` or `POST /api/explore/areas` | List or save AOIs |
 | `POST /api/explore/areas/{id}` | Update a saved AOI |
 

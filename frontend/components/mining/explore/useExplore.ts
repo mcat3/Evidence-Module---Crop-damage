@@ -8,6 +8,7 @@ import {
   type Area, type ExploreFilters, type ExploreImage, type ImageSort, type MapExtent, type SavedArea, type Satellite,
   type SearchRequest,
 } from "@/lib/mining/explore";
+import { useUnsavedWork } from "@/lib/unsaved";
 
 export type ExploreTab = "all" | "selected";
 export type ExploreDialog = { kind: "image"; image: ExploreImage } | { kind: "area" } | { kind: "save" } | null;
@@ -19,6 +20,20 @@ interface Outcome {
   /** How many images were found before the frequency was applied. */
   checked: number;
   error: string | null;
+}
+
+/** Everything that saving keeps, apart from the name and area. Used to tell if a saved AOI has been changed. */
+const contentsOf = (filters: ExploreFilters, images: ExploreImage[]) =>
+  JSON.stringify([filterRequest(filters), images.map(imageKey).sort()]);
+
+/** How many images are cropped at once when saving. */
+const CROPS_AT_ONCE = 4;
+
+/** Some images couldn't be cropped, so the AOI wasn't saved. */
+export class CropError extends Error {
+  constructor(public failed: { image: ExploreImage; reason: string }[], total: number) {
+    super(`${failed.length} of ${total} ${total === 1 ? "image" : "images"} couldn't be cropped, so the AOI wasn't saved.`);
+  }
 }
 
 /** Waits for changes to stop, such as while the cloud slider is moving. */
@@ -39,7 +54,7 @@ export function useExplore(active: boolean, listing: boolean) {
 
   const [area, setArea] = useState<Area | null>(null);
   /** The saved area being edited. Saving again updates it. */
-  const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
+  const [saved, setSaved] = useState<{ id: string; name: string; contents: string } | null>(null);
   const [selected, setSelected] = useState<ExploreImage[]>([]);
   /** The image shown on the map. */
   const [current, setCurrent] = useState<ExploreImage | null>(null);
@@ -86,6 +101,33 @@ export function useExplore(active: boolean, listing: boolean) {
     exploreApi.areas().then(setSavedAreas).catch(() => undefined);
   }, [needed, active]);
 
+  useUnsavedWork("your unsaved AOI in Explore", !!area && saved?.contents !== contentsOf(filters, selected));
+
+  // With an AOI, the map only shows images cropped to it, so you see what would be saved.
+  const croppable = area?.type === "Polygon";
+  const [crop, setCrop] = useState<{ image: ExploreImage; area: Area; url: string | null } | null>(null);
+  const cropReady = !!crop && crop.image === current && crop.area === area;
+  const cropping = active && croppable && !!current && !cropReady;
+  useEffect(() => {
+    if (!cropping || !current || !area) return;
+    const controller = new AbortController();
+    exploreApi.previewCrop(current, area, controller.signal).then(
+      (png) => { if (!controller.signal.aborted) setCrop({ image: current, area, url: URL.createObjectURL(png) }); },
+      (e: Error) => {
+        if (controller.signal.aborted) return;
+        setCrop({ image: current, area, url: null });
+        setNotice({ tone: "danger", text: e.message });
+      },
+    );
+    return () => controller.abort();
+  }, [cropping, current, area]);
+  useEffect(() => () => { if (crop?.url) URL.revokeObjectURL(crop.url); }, [crop]);
+  /** The image to draw. Never the full image when there is an AOI to crop it to. */
+  const mapImage = useMemo<ExploreImage | null>(() => {
+    if (!current || !croppable) return current;
+    return cropReady && crop?.url ? { ...current, cropUrl: crop.url } : null;
+  }, [current, croppable, cropReady, crop]);
+
   /** Replaces the area, clearing everything chosen for the previous one. */
   const replaceArea = (next: Area | null) => {
     version.current += 1;
@@ -123,10 +165,11 @@ export function useExplore(active: boolean, listing: boolean) {
     setFilters({ ...filters, ...change });
   };
 
-  const remove = (image: ExploreImage) => {
-    const rest = selected.filter((other) => imageKey(other) !== imageKey(image));
+  const remove = (...images: ExploreImage[]) => {
+    const removed = new Set(images.map(imageKey));
+    const rest = selected.filter((other) => !removed.has(imageKey(other)));
     setSelected(rest);
-    if (current && imageKey(current) === imageKey(image)) setCurrent(rest.at(-1) ?? null);
+    if (current && removed.has(imageKey(current))) setCurrent(rest.at(-1) ?? null);
   };
 
   /** With an area, adds or removes the image. Without one, shows it on the map, or hides it if already shown. */
@@ -143,16 +186,35 @@ export function useExplore(active: boolean, listing: boolean) {
     }
   };
 
-  /** Throws if saving fails, so the dialog can show why. */
-  const save = async (name: string) => {
+  /**
+   * Crops every selected image to the AOI and stores it, then saves the AOI. Points have nothing to crop to. Throws if
+   * any of that fails, so the dialog can show why. Aborting `signal` stops it before the AOI is saved.
+   */
+  const save = async (name: string, signal: AbortSignal, onProgress: (done: number) => void) => {
     if (!area) return;
     const started = version.current;
+    if (croppable) {
+      const failed: CropError["failed"] = [];
+      let next = 0;
+      let done = 0;
+      const work = async () => {
+        while (next < selected.length && !signal.aborted) {
+          const image = selected[next++];
+          await exploreApi.storeCrop(image, area, signal)
+            .catch((e: Error) => { failed.push({ image, reason: e.message }); });
+          if (!signal.aborted) onProgress(++done);
+        }
+      };
+      await Promise.all(Array.from({ length: CROPS_AT_ONCE }, work));
+      if (signal.aborted) return;
+      if (failed.length) throw new CropError(failed, selected.length);
+    }
     const reply = await exploreApi.saveArea(saved?.id ?? null, {
       name, geometry: area, ...filterRequest(filters), images: selected.map(({ satellite, id }) => ({ satellite, id })),
     });
     setSavedAreas((all) => [reply, ...all.filter((other) => other.id !== reply.id)]);
     if (version.current !== started) return;
-    setSaved({ id: reply.id, name: reply.name });
+    setSaved({ id: reply.id, name: reply.name, contents: contentsOf(filters, selected) });
     setDialog(null);
     setNotice({ tone: "success", text: `Saved “${reply.name}”.` });
   };
@@ -167,11 +229,12 @@ export function useExplore(active: boolean, listing: boolean) {
       const { images, missing } = await exploreApi.images(target.images);
       if (version.current !== started) return;
       createArea(target.geometry, true);
-      setFilters({
+      const savedFilters: ExploreFilters = {
         satellite: target.satellite, start: target.start_date, end: target.end_date, maxCloud: target.max_cloud,
         frequency: target.frequency, frequencyDays: target.frequency_days ?? DEFAULT_FREQUENCY_DAYS,
-      });
-      setSaved({ id: target.id, name: target.name });
+      };
+      setFilters(savedFilters);
+      setSaved({ id: target.id, name: target.name, contents: contentsOf(savedFilters, images) });
       setSelected(images);
       setCurrent(images.at(-1) ?? null);
       setTab("selected");
@@ -190,7 +253,8 @@ export function useExplore(active: boolean, listing: boolean) {
 
   return {
     satellites, savedAreas, filters, changeFilters, sort, setSort, tab, setTab, dialog, setDialog, notice, setNotice,
-    area, createArea, discard, saved, save, open, opening, selected, choose, remove, current, setCurrent, focus, setFocus,
+    area, createArea, discard, saved, save, open, opening, selected, choose, remove, current, setCurrent, mapImage, cropping, croppable,
+    focus, setFocus,
     images: found?.images ?? [], truncated: found?.truncated ?? false, checked: found?.checked ?? 0, error: found?.error ?? null, pending,
     retry: () => setAttempt((n) => n + 1),
     onView, searchView, moved: !area && !!view && !!searchedView && hasMoved(searchedView, view),

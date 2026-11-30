@@ -1,9 +1,16 @@
+import { randomUUID } from "node:crypto";
+
 import type { NextConfig } from "next";
+
+// A new ID for each build, so open tabs can tell when the site has been updated. The build can load this file more than
+// once, in separate processes. They inherit the environment, so they all use the same ID.
+process.env.SOLARIS_BUILD_ID ??= randomUUID();
 
 const nextConfig: NextConfig = {
   output: "standalone",
   reactStrictMode: true,
   poweredByHeader: false,
+  env: { NEXT_PUBLIC_BUILD_ID: process.env.SOLARIS_BUILD_ID },
   // API links from before the dashboards were merged. 307 keeps the method and body of a POST.
   async redirects() {
     return [

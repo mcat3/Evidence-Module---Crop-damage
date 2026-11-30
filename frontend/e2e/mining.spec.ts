@@ -530,6 +530,7 @@ async function standInAois(page: Page) {
     }],
   }));
   await page.route("**/api/mining/explore/search", (route) => route.fulfill({ json: { images: [], truncated: false, checked: 0 } }));
+  await page.route("**/api/mining/explore/crops/preview", (route) => route.fulfill({ body: PIXEL, contentType: "image/png" }));
   await page.route("**/api/mining/explore/images", (route) => route.fulfill({
     json: { images: [savedImage("NEW", "2026-11-25T05:00:00Z"), savedImage("OLD", "2026-01-05T05:00:00Z")], missing: ["GONE"] },
   }));
@@ -654,6 +655,45 @@ test("an AOI saved in Explore opens with its images, and can be edited there", a
   await expect(panel(page)).toContainText("area-1");
 });
 
+test("a saved AOI uses its cropped images on the map, in Scenes, on the timeline and for downloads", async ({ page }) => {
+  await standInAois(page);
+  const asked: { geometry?: unknown }[] = [];
+  const full: string[] = [];
+  const [newest, oldest] = ["a".repeat(32), "b".repeat(32)];
+  page.on("request", (request) => { if (request.url().includes("planetarycomputer")) full.push(request.url()); });
+  await page.route("**/api/mining/explore/crops/*", (route) => route.fulfill({ body: PIXEL, contentType: "image/png" }));
+  await page.route("**/api/mining/explore/images", (route) => {
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({ json: { missing: [], images: [
+      { ...savedImage("NEW", "2026-11-25T05:00:00Z"), crop: newest }, { ...savedImage("OLD", "2026-01-05T05:00:00Z"), crop: oldest },
+    ] } });
+  });
+  await page.goto("/mining?aoi=area-1");
+  const scenes = panel(page).locator(".scene-row");
+  await expect(scenes).toHaveCount(2);
+  expect(asked[0].geometry).toEqual(AREA);
+  await expect(scenes.nth(0).locator("img")).toHaveAttribute("src", `/api/mining/explore/crops/${newest}`);
+  await expect(scenes.nth(0).locator("img")).toHaveCSS("object-fit", "contain"); // all of it can be seen
+  await expect.poll(async () => (await imagesOn(map(page))).join()).toContain(newest);
+  await expect(map(page).getByText("Stand-in credit")).toBeVisible();
+  expect(await layersOn(map(page))).not.toContain("explore-footprint-0");
+  await page.waitForTimeout(800);
+  const [crop, area] = [(await boxOnMap(map(page), "explore-image"))!, (await boxOnMap(map(page), "explore-aoi"))!];
+  for (const side of ["x", "y", "width", "height"] as const) expect(crop[side]).toBeCloseTo(area[side], 1);
+
+  const download = page.waitForEvent("download");
+  await panel(page).getByRole("button", { name: "Download image shown" }).click();
+  expect((await download).suggestedFilename()).toBe("NEW_cropped.png");
+
+  await compare(page, "Timeline");
+  await expect(heading(page)).toHaveText("25 Nov 2026");
+  await slider(page).press("Home");
+  await expect(heading(page)).toHaveText("5 Jan 2026");
+  await expect.poll(() => visibleImages(page)).toEqual(["explore-image-sentinel-2/OLD"]);
+  expect((await imagesOn(map(page))).filter((url) => url.includes("item="))).toEqual([]);
+  expect(full).toEqual([]); // full images are never loaded
+});
+
 test("a saved AOI still opens if its images can't be loaded, and can be tried again", async ({ page }) => {
   await standInAois(page);
   await page.route("**/api/mining/explore/images", (route) => route.fulfill({ status: 502, json: { detail: "stand-in image error" } }));
@@ -677,7 +717,7 @@ const heading = (page: Page) => timeline(page).getByRole("heading", { level: 3 }
 const visibleImages = (page: Page) => map(page).evaluate((el) => {
   const view = (el as HTMLElement & { maplibre?: MapLibreMap }).maplibre!;
   return view.getStyle().layers.map(({ id }) => id)
-    .filter((id) => /^(image|explore-image)-/.test(id) && view.getPaintProperty(id, "raster-opacity") !== 0);
+    .filter((id) => /^(image|explore-image)-/.test(id) && !id.endsWith("-credit") && view.getPaintProperty(id, "raster-opacity") !== 0);
 });
 
 /** Opens the saved AOI's timeline, starting from its newest image. */

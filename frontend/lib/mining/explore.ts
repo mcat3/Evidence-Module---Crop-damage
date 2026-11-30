@@ -33,7 +33,11 @@ export interface ExploreImage {
   tiles: string;
   max_zoom: number;
   credit: string;
+  /** Where its crop to the AOI is. Missing if it hasn't been cropped. */
+  cropUrl?: string;
 }
+
+type ImageRef = SavedArea["images"][number];
 
 export type Frequency = "all" | "daily" | "weekly" | "monthly" | "custom";
 export const FREQUENCIES: Record<Frequency, string> = {
@@ -83,11 +87,32 @@ const post = <T>(path: string, body: unknown, signal?: AbortSignal) => request<T
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal,
 });
 
+const CROPS = "/api/mining/explore/crops";
+
 export const exploreApi = {
   satellites: () => request<Satellite[]>("/explore/satellites"),
   search: (search: SearchRequest, signal: AbortSignal) =>
     post<{ images: ExploreImage[]; truncated: boolean; checked: number }>("/search", search, signal),
-  images: (images: SavedArea["images"]) => post<{ images: ExploreImage[]; missing: string[] }>("/images", { images }),
+  /** With an area, each image also gets the link to its saved crop. */
+  images: async (images: ImageRef[], geometry?: Area) => {
+    const reply = await post<{ images: (ExploreImage & { crop?: string | null })[]; missing: string[] }>("/images", { images, geometry });
+    return {
+      missing: reply.missing,
+      images: reply.images.map(({ crop, ...image }): ExploreImage => (crop ? { ...image, cropUrl: `${CROPS}/${crop}` } : image)),
+    };
+  },
+  /** Crops an image to the area and stores the result, unless that's already been done. */
+  storeCrop: ({ satellite, id }: ImageRef, geometry: Area, signal: AbortSignal) =>
+    post<{ crop: string }>("/crops", { satellite, id, geometry }, signal),
+  /** The crop that saving would store, as a PNG. Nothing is stored. */
+  previewCrop: async ({ satellite, id }: ImageRef, geometry: Area, signal?: AbortSignal) => {
+    const reply = await fetch(`${CROPS}/preview`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ satellite, id, geometry }), signal,
+    });
+    if (reply.ok) return reply.blob();
+    const problem = await reply.json().catch(() => null) as { detail?: unknown } | null;
+    throw new Error(typeof problem?.detail === "string" ? problem.detail : "The image couldn't be cropped. Try again in a moment.");
+  },
   areas: () => request<SavedArea[]>("/explore/areas"),
   saveArea: (id: string | null, area: AreaRequest) => post<SavedArea>(id ? `/areas/${id}` : "/areas", area),
 };
@@ -179,8 +204,12 @@ export function saveFile(content: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export async function exportJpg(image: ExploreImage) {
-  const response = await fetch(image.export);
-  if (!response.ok) throw new Error("The image service didn't respond. Try again in a moment.");
-  saveFile(await response.blob(), `${image.id}.jpg`);
+/** Saves the crop as a PNG, because JPGs can't be transparent outside the outline. Without an area, saves a JPG preview. */
+export async function exportImage(image: ExploreImage, area: Area | null) {
+  if (area?.type === "Polygon" && !image.cropUrl) {
+    return saveFile(await exploreApi.previewCrop(image, area), `${image.id}_cropped.png`);
+  }
+  const response = await fetch(image.cropUrl ?? image.export);
+  if (!response.ok) throw new Error("The image couldn't be downloaded. Try again in a moment.");
+  saveFile(await response.blob(), image.cropUrl ? `${image.id}_cropped.png` : `${image.id}.jpg`);
 }

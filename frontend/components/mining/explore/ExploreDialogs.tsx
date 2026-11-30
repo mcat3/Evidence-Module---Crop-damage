@@ -1,12 +1,12 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { Button, Input, Note } from "@/components/common";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { areaCenter, areaGeoJSON, areaSize, imageDate, measure, type Area, type ExploreImage } from "@/lib/mining/explore";
-import type { Explore } from "./useExplore";
+import { areaCenter, areaGeoJSON, areaSize, imageDate, imageKey, measure, type Area, type ExploreImage } from "@/lib/mining/explore";
+import { CropError, type Explore } from "./useExplore";
 
 export function CopyButton({ text, label }: { text: string; label: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
@@ -69,46 +69,89 @@ function AreaInfo({ area }: { area: Area }) {
   );
 }
 
-function SaveForm({ explore }: { explore: Explore }) {
-  const { saved, selected, save } = explore;
+function SaveForm({ explore, onBusy }: { explore: Explore; onBusy: (busy: boolean) => void }) {
+  const { saved, selected, save, croppable } = explore;
   const [name, setName] = useState(saved?.name ?? "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /** How many images have been cropped. Null when not saving. */
+  const [done, setDone] = useState<number | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  const busy = done !== null;
+  const count = selected.length;
+  const images = count === 1 ? "image" : "images";
+
   const submit = async () => {
     if (busy) return;
-    setBusy(true);
+    const current = new AbortController();
+    controller.current = current;
+    setDone(0);
     setError(null);
+    onBusy(true);
     try {
-      await save(name.trim());
+      await save(name.trim(), current.signal, setDone);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e as Error);
     } finally {
-      setBusy(false);
+      setDone(null);
+      onBusy(false);
     }
   };
+
+  const failed = error instanceof CropError ? error.failed : [];
   return (
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-      <Input label="Name" value={name} maxLength={200} required autoFocus onChange={(e) => setName(e.target.value)} />
+      <Input label="Name" value={name} maxLength={200} required autoFocus disabled={busy} onChange={(e) => setName(e.target.value)} />
       <p className="text-xs text-muted-foreground">
-        Saves the AOI, filters and {selected.length} selected {selected.length === 1 ? "image" : "images"}. It doesn&apos;t
-        download the images or start an analysis.
+        {croppable
+          ? `Crops ${count} selected ${images} to your AOI, then saves the cropped ${images}, the AOI and its filters.`
+          : `Saves the AOI, its filters and which ${count} ${images} you selected. A point has no outline to crop to, so the ${images} won't be stored.`}
+        {" "}It doesn&apos;t start an analysis.
       </p>
-      {error && <Note tone="danger" role="alert">{error}</Note>}
-      <Button type="submit" loading={busy} disabled={!name.trim()}>{saved ? "Save changes" : "Save"}</Button>
+      {error && (
+        <Note tone="danger" role="alert" action={failed.length > 0 && (
+          <Button variant="outline" size="sm" onClick={() => {
+            explore.remove(...failed.map(({ image }) => image));
+            setError(null);
+          }}>
+            Remove {failed.length === 1 ? "it" : "them"}
+          </Button>
+        )}>
+          {error.message}
+          {failed.length > 0 && (
+            <ul className="grid gap-1">
+              {failed.slice(0, 5).map(({ image, reason }) => <li key={imageKey(image)}>{imageDate(image)}: {reason}</li>)}
+              {failed.length > 5 && <li>And {failed.length - 5} more.</li>}
+            </ul>
+          )}
+        </Note>
+      )}
+      {busy && croppable && (
+        <p className="text-xs" role="status">
+          {done < count ? `Cropping ${Math.min(done + 1, count)} of ${count}…` : "Saving the AOI…"}
+        </p>
+      )}
+      <div className="grid grid-flow-col auto-cols-fr gap-2">
+        {busy && croppable && done < count && (
+          <Button variant="outline" onClick={() => controller.current?.abort()}>Cancel</Button>
+        )}
+        <Button type="submit" loading={busy} disabled={!name.trim() || count === 0}>{saved ? "Save changes" : "Save"}</Button>
+      </div>
     </form>
   );
 }
 
 export default function ExploreDialogs({ explore }: { explore: Explore }) {
   const { area, saved, dialog, setDialog } = explore;
+  /** While saving, the dialog stays open, so its progress and any problems are seen. */
+  const [busy, setBusy] = useState(false);
   const title = dialog?.kind === "image" ? "Image info" : dialog?.kind === "area" ? "AOI Info" : saved ? "Save changes" : "Save AOI";
   return (
-    <Dialog open={!!dialog} onOpenChange={(open) => { if (!open) setDialog(null); }}>
+    <Dialog open={!!dialog} onOpenChange={(open) => { if (!open && !busy) setDialog(null); }}>
       <DialogContent aria-describedby={undefined} className="sm:max-w-md [&_[data-slot=dialog-close]_svg]:size-(--icon-lg)!">
         <DialogTitle className="text-sm font-medium tracking-[-0.084px]">{title}</DialogTitle>
         {dialog?.kind === "image" && <ImageInfo image={dialog.image} />}
         {dialog?.kind === "area" && area && <AreaInfo area={area} />}
-        {dialog?.kind === "save" && <SaveForm explore={explore} />}
+        {dialog?.kind === "save" && <SaveForm explore={explore} onBusy={setBusy} />}
       </DialogContent>
     </Dialog>
   );

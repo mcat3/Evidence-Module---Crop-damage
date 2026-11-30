@@ -1,8 +1,10 @@
+import io
 import mimetypes
 from functools import lru_cache
 from pathlib import Path
 
 from minio import Minio
+from minio.error import S3Error
 
 from .config import settings
 
@@ -50,3 +52,40 @@ def stat_object(key: str):
 def delete_prefix(job_id) -> None:
     for obj in client().list_objects(settings.evidence_bucket, prefix=f"jobs/{job_id}/", recursive=True):
         client().remove_object(settings.evidence_bucket, obj.object_name)
+
+
+# ---------------------------------------------------------------- Explore's cropped images
+
+CROPS_BUCKET, CROPS_PREFIX = "rasters", "explore/crops/"
+
+
+def crop_name(key: str) -> str:
+    return f"{CROPS_PREFIX}{key}.png"
+
+
+def has_crop(key: str) -> bool:
+    try:
+        client().stat_object(CROPS_BUCKET, crop_name(key))
+    except S3Error as exc:
+        if exc.code in ("NoSuchKey", "NoSuchObject"):
+            return False
+        raise
+    return True
+
+
+def save_crop(key: str, png: bytes) -> None:
+    client().put_object(CROPS_BUCKET, crop_name(key), io.BytesIO(png), len(png), content_type="image/png")
+
+
+def read_crop(key: str) -> bytes:
+    obj = client().get_object(CROPS_BUCKET, crop_name(key))
+    try:
+        return obj.read()
+    finally:
+        obj.close()
+        obj.release_conn()
+
+
+def crops_size() -> int:
+    """Total size in bytes of every saved crop."""
+    return sum(obj.size for obj in client().list_objects(CROPS_BUCKET, prefix=CROPS_PREFIX, recursive=True))

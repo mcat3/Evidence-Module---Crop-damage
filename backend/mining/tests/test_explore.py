@@ -1,11 +1,15 @@
 """Explore API tests (offline: the catalogue and database are replaced). Run as in test_pdf_report.py."""
+import io
 import uuid
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+import requests
+from PIL import Image
 from fastapi.testclient import TestClient
 
-from backend.mining.app import db, explore
+from backend.mining.app import cropper, db, explore, storage
 from backend.mining.app.main import app
 
 client = TestClient(app)  # not used as a context manager, so start-up (database and storage) doesn't run
@@ -229,7 +233,208 @@ def test_saved_images_keep_their_order_and_missing_ones_are_listed(catalogue):
 AREA = {**SEARCH, "name": "  North pit ", "max_cloud": 30, "images": [{"satellite": "sentinel-2", "id": "S2B_X"}]}
 
 
-def test_areas_are_saved_and_updated(monkeypatch):
+@pytest.fixture
+def crops(monkeypatch):
+    """Keeps crops in memory, and stands in for the image service. Set `reply` to change its answer."""
+    class Crops(dict):
+        requests: list = []
+        reply = staticmethod(lambda url: png_reply(url))
+
+    stored = Crops()
+    stored.requests = []
+    monkeypatch.setattr(storage, "has_crop", stored.__contains__)
+    monkeypatch.setattr(storage, "save_crop", stored.__setitem__)
+    monkeypatch.setattr(storage, "read_crop", stored.__getitem__)
+    monkeypatch.setattr(storage, "crops_size", lambda: sum(map(len, stored.values())))
+
+    def fetch(url, feature):
+        stored.requests.append((url, feature))
+        return stored.reply(url)
+
+    def not_here(*_):
+        raise OSError("no local cropping in these tests")
+
+    monkeypatch.setattr(explore, "fetch_crop", fetch)
+    monkeypatch.setattr(cropper, "crop_sentinel2", not_here)  # so these tests use the image service
+    return stored
+
+
+def png_reply(url, mode="RGBA", color=(10, 20, 30, 255), size=None, status=200):
+    width, height = size or map(int, urlsplit(url).path.rsplit("/", 1)[1].removesuffix(".png").split("x"))
+    out = io.BytesIO()
+    Image.new(mode, (width, height), color).save(out, "PNG")
+    return SimpleNamespace(status_code=status, ok=status < 400, content=out.getvalue())
+
+
+CROP = {"satellite": "sentinel-2", "id": "S2B_X", "geometry": SQUARE}
+
+
+def test_a_crop_uses_the_exact_outline_and_the_maps_projection_and_is_made_once(crops):
+    first = client.post("/api/explore/crops", json=CROP)
+    assert first.status_code == 200
+    url, feature = crops.requests[0]
+    assert url.startswith(f"{explore.IMAGES_URL}/crop/")
+    query = parse_qs(urlsplit(url).query)
+    assert query["item"] == ["S2B_X"] and query["collection"] == ["sentinel-2-l2a"] and query["dst_crs"] == ["epsg:3857"]
+    assert feature["geometry"] == SQUARE
+    assert first.json()["cropped_by"] == "image service"
+    assert client.post("/api/explore/crops", json=CROP).json() == {"crop": first.json()["crop"], "cropped_by": None}
+    assert len(crops.requests) == 1 and len(crops) == 1
+
+    saved = client.get(f"/api/explore/crops/{first.json()['crop']}")
+    assert saved.headers["content-type"] == "image/png" and saved.content == next(iter(crops.values()))
+
+
+def test_a_preview_is_the_same_image_but_isnt_stored(crops):
+    preview = client.post("/api/explore/crops/preview", json=CROP)
+    assert preview.status_code == 200 and preview.headers["content-type"] == "image/png"
+    assert not crops
+    client.post("/api/explore/crops", json=CROP)
+    assert next(iter(crops.values())) == preview.content
+
+
+def test_crop_keys_depend_on_the_image_and_area_but_not_on_how_numbers_are_written():
+    key = explore.crop_key("sentinel-2", "A", SQUARE)
+    whole = {"type": "Polygon", "coordinates": [[[82, 22], [83, 22], [83, 23], [82, 22]]]}
+    decimal = {"type": "Polygon", "coordinates": [[[82.0, 22.0], [83.0, 22.0], [83.0, 23.0], [82.0, 22.0]]]}
+    assert explore.crop_key("sentinel-2", "A", whole) == explore.crop_key("sentinel-2", "A", decimal)
+    assert len({key, explore.crop_key("sentinel-2", "B", SQUARE), explore.crop_key("landsat-8-9", "A", SQUARE),
+                explore.crop_key("sentinel-2", "A", whole)}) == 4
+
+
+def box(width, height, lat=0.0):
+    return {"type": "Polygon", "coordinates": [[[0, lat], [width, lat], [width, lat + height], [0, lat + height], [0, lat]]]}
+
+
+def test_crop_sizes_match_the_satellites_detail_within_limits():
+    width, height = explore.crop_size("sentinel-2", box(0.09, 0.045))  # about 10 by 5 km, at 10 m
+    assert width == pytest.approx(1002, abs=2) and height == pytest.approx(501, abs=2)
+    assert max(explore.crop_size("sentinel-2", box(5, 5))) == explore.MAX_CROP_PX
+    assert max(explore.crop_size("modis-lst", box(0.05, 0.05))) == explore.MIN_CROP_PX
+    assert min(explore.crop_size("sentinel-2", box(5, 0.0001))) == 1
+    width, height = explore.crop_size("sentinel-2", box(0.06, 0.06, lat=60))
+    assert height / width == pytest.approx(2, abs=0.01)  # this far north, the map stretches north-south
+
+
+@pytest.mark.parametrize("reply, status, message", [
+    (lambda url: png_reply(url, color=(0, 0, 0, 0)), 422, "no data inside your AOI"),
+    (lambda url: png_reply(url, mode="RGB", color=(1, 2, 3)), 502, "couldn't crop"),  # could show more than the area
+    (lambda url: png_reply(url, size=(5, 5)), 502, "couldn't crop"),
+    (lambda url: png_reply(url, status=404), 404, "no longer in the catalogue"),
+    (lambda url: png_reply(url, status=500), 502, "couldn't crop"),
+    (lambda url: SimpleNamespace(status_code=200, ok=True, content=b"not an image"), 502, "couldn't crop"),
+    (lambda url: SimpleNamespace(status_code=200, ok=True, content=b"x" * (explore.MAX_CROP_BYTES + 1)), 502, "couldn't crop"),
+])
+def test_unusable_crops_are_explained_and_never_stored(crops, reply, status, message):
+    crops.reply = reply
+    for path in ("crops", "crops/preview"):
+        response = client.post(f"/api/explore/{path}", json=CROP)
+        assert response.status_code == status and message in response.json()["detail"]
+    assert not crops
+
+
+def test_crop_connection_errors_are_reported_without_their_details(crops):
+    def fail(url):
+        raise requests.ConnectionError("internal address 10.0.0.1")
+
+    crops.reply = fail
+    response = client.post("/api/explore/crops", json=CROP)
+    assert response.status_code == 502 and "10.0.0.1" not in response.text
+
+
+def test_radar_crops_use_the_bands_the_image_has(crops, catalogue):
+    catalogue.items = [item("R", **{"sar:polarizations": ["HH", "HV"]})]
+    client.post("/api/explore/crops", json={**CROP, "satellite": "sentinel-1", "id": "R"})
+    assert parse_qs(urlsplit(crops.requests[0][0]).query)["assets"] == ["hh"]
+    catalogue.items = []
+    assert client.post("/api/explore/crops", json={**CROP, "satellite": "sentinel-1", "id": "GONE"}).status_code == 404
+
+
+@pytest.mark.parametrize("geometry", [
+    {"type": "Point", "coordinates": [82.5, 22.3]},
+    {"type": "Polygon", "coordinates": [[[0, 86], [1, 86], [1, 87], [0, 86]]]},
+    {"type": "Polygon", "coordinates": [[[0, 0], [1, 1], [1, 0], [0, 1], [0, 0]]]},
+])
+def test_areas_that_cant_be_cropped_to_are_rejected(crops, geometry):
+    assert client.post("/api/explore/crops", json={**CROP, "geometry": geometry}).status_code == 422
+    assert crops.requests == []
+
+
+def test_saving_crops_stops_when_storage_is_full(crops, monkeypatch):
+    client.post("/api/explore/crops", json=CROP)
+    monkeypatch.setattr(explore, "MAX_CROPS_BYTES", 1)
+    assert client.post("/api/explore/crops", json=CROP).status_code == 200  # already stored
+    response = client.post("/api/explore/crops", json={**CROP, "id": "ANOTHER"})
+    assert response.status_code == 507 and "full" in response.json()["detail"]
+    assert len(crops.requests) == 1 and len(crops) == 1
+
+
+def test_crop_links_are_checked(crops):
+    assert client.get(f"/api/explore/crops/{'0' * 32}").status_code == 404
+    assert client.get("/api/explore/crops/not-a-key").status_code == 422
+
+
+def test_storage_errors_are_reported_without_their_details(crops, monkeypatch):
+    def fail(_):
+        raise RuntimeError("secret-key")
+
+    monkeypatch.setattr(storage, "has_crop", fail)
+    response = client.post("/api/explore/crops", json=CROP)
+    assert response.status_code == 503 and "secret-key" not in response.text
+
+
+def test_images_include_their_crop_if_it_is_saved(crops, catalogue):
+    catalogue.items = [item("S2B_X"), item("OTHER")]
+    key = client.post("/api/explore/crops", json=CROP).json()["crop"]
+    refs = [{"satellite": "sentinel-2", "id": i} for i in ("S2B_X", "OTHER")]
+    images = client.post("/api/explore/images", json={"images": refs, "geometry": SQUARE}).json()["images"]
+    assert [image["crop"] for image in images] == [key, None]
+    assert "crop" not in client.post("/api/explore/images", json={"images": refs}).json()["images"][0]
+
+
+def test_saving_an_area_first_crops_any_image_the_page_hasnt(crops, monkeypatch):
+    """For example, when the page was opened before cropping was added."""
+    stored_when_saved = []
+    monkeypatch.setattr(db, "save_area", lambda area_id, area: stored_when_saved.append(len(crops)) or {"id": "saved"})
+    two = {**AREA, "images": [*AREA["images"], {"satellite": "sentinel-2", "id": "SECOND"}]}
+    client.post("/api/explore/crops", json=CROP)
+    assert client.post("/api/explore/areas", json=two).status_code == 201
+    assert stored_when_saved == [2]  # both were stored before the area was saved
+    assert len(crops.requests) == 2  # the first one wasn't cropped again
+    assert all(feature["geometry"] == SQUARE for _, feature in crops.requests)
+
+    assert client.post(f"/api/explore/areas/{uuid.uuid4()}", json={**two, "geometry": box(0.1, 0.1)}).status_code == 200
+    assert stored_when_saved == [2, 4]  # a different area needs its own crops
+    point = {**AREA, "geometry": {"type": "Point", "coordinates": [82.5, 22.3]}}
+    assert client.post("/api/explore/areas", json=point).status_code == 201
+    assert len(crops) == 4
+
+
+def test_an_area_isnt_saved_if_any_image_cant_be_cropped(crops, monkeypatch):
+    monkeypatch.setattr(db, "save_area", lambda *_: pytest.fail("should not be saved"))
+    crops.reply = lambda url: png_reply(url, color=(0, 0, 0, 0) if "item=EMPTY" in url else (1, 2, 3, 255))
+    images = [{"satellite": "sentinel-2", "id": i} for i in ("GOOD", "EMPTY")]
+    for path in ("areas", f"areas/{uuid.uuid4()}"):
+        response = client.post(f"/api/explore/{path}", json={**AREA, "images": images})
+        assert response.status_code == 422
+        assert "wasn't saved, because 1 of its images" in response.json()["detail"]
+        assert "EMPTY: This image has no data inside your AOI." in response.json()["detail"]
+        assert "GOOD" not in response.json()["detail"]
+    polar = {"type": "Polygon", "coordinates": [[[0, 86], [1, 86], [1, 87], [0, 86]]]}
+    response = client.post("/api/explore/areas", json={**AREA, "geometry": polar})
+    assert response.status_code == 422 and "close to the poles" in response.json()["detail"]
+
+
+def test_too_many_uncropped_images_are_refused_with_advice(crops, monkeypatch):
+    monkeypatch.setattr(db, "save_area", lambda *_: pytest.fail("should not be saved"))
+    images = [{"satellite": "sentinel-2", "id": f"I{n}"} for n in range(explore.MAX_CROPS_ON_SAVE + 1)]
+    response = client.post("/api/explore/areas", json={**AREA, "images": images})
+    assert response.status_code == 409 and "refresh the page" in response.json()["detail"]
+    assert crops.requests == []
+
+
+def test_areas_are_saved_and_updated(monkeypatch, crops):
+    client.post("/api/explore/crops", json=CROP)
     calls = []
     monkeypatch.setattr(db, "save_area", lambda area_id, area: calls.append((area_id, area)) or {"id": "saved"})
     assert client.post("/api/explore/areas", json=AREA).status_code == 201
@@ -240,7 +445,8 @@ def test_areas_are_saved_and_updated(monkeypatch):
     assert calls[0][1]["images"] == AREA["images"]
 
 
-def test_updating_an_unknown_area_is_a_404(monkeypatch):
+def test_updating_an_unknown_area_is_a_404(monkeypatch, crops):
+    client.post("/api/explore/crops", json=CROP)
     monkeypatch.setattr(db, "save_area", lambda *_: None)
     assert client.post(f"/api/explore/areas/{uuid.uuid4()}", json=AREA).status_code == 404
 
@@ -251,3 +457,39 @@ def test_updating_an_unknown_area_is_a_404(monkeypatch):
 def test_invalid_areas_are_not_saved(monkeypatch, change):
     monkeypatch.setattr(db, "save_area", lambda *_: pytest.fail("should not be saved"))
     assert client.post("/api/explore/areas", json={**AREA, **change}).status_code == 422
+
+
+def test_sentinel_2_is_cropped_on_this_machine_and_other_satellites_by_the_image_service(crops, monkeypatch):
+    calls = []
+    monkeypatch.setattr(cropper, "crop_sentinel2", lambda *args: calls.append(args) or b"local png")
+    preview = client.post("/api/explore/crops/preview", json=CROP)
+    assert preview.content == b"local png" and preview.headers["x-cropped-by"] == "this machine"
+    assert calls == [(explore.CATALOGUE_URL, "S2B_X", SQUARE, *explore.crop_size("sentinel-2", SQUARE))]
+    stored = client.post("/api/explore/crops", json=CROP).json()
+    assert stored["cropped_by"] == "this machine" and crops[stored["crop"]] == b"local png"
+    assert crops.requests == []
+    for satellite in set(explore.SATELLITES) - {"sentinel-2", "sentinel-1"}:
+        reply = client.post("/api/explore/crops/preview", json={**CROP, "satellite": satellite})
+        assert reply.headers["x-cropped-by"] == "image service"
+    assert len(calls) == 2
+
+
+def test_the_image_service_takes_over_if_cropping_here_fails_and_access_keys_are_never_logged(crops, monkeypatch, caplog):
+    def fail(*_):
+        raise RuntimeError("https://x.blob.core.windows.net/a.tif?sig=SECRET")
+
+    monkeypatch.setattr(cropper, "crop_sentinel2", fail)
+    reply = client.post("/api/explore/crops/preview", json=CROP)
+    assert reply.status_code == 200 and reply.headers["x-cropped-by"] == "image service"
+    assert "RuntimeError" in caplog.text
+    assert "SECRET" not in caplog.text and "SECRET" not in reply.text
+
+
+@pytest.mark.parametrize("error, status", [(cropper.NoData, 422), (cropper.ImageNotFound, 404)])
+def test_a_missing_or_empty_image_isnt_tried_again_with_the_image_service(crops, monkeypatch, error, status):
+    def fail(*_):
+        raise error
+
+    monkeypatch.setattr(cropper, "crop_sentinel2", fail)
+    assert client.post("/api/explore/crops", json=CROP).status_code == status
+    assert crops.requests == [] and not crops

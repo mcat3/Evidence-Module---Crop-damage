@@ -17,11 +17,12 @@ import {
 } from "@/lib/mining/aois";
 import { api, artifactUrl, type Job, type JobSummary, type Scene } from "@/lib/mining/api";
 import {
-  IMAGE_SORTS, areaSize, exploreApi, exportJpg, imageKey, type ExploreImage, type ImageSort, type SavedArea,
+  IMAGE_SORTS, areaSize, exploreApi, exportImage, imageKey, type ExploreImage, type ImageSort, type SavedArea,
 } from "@/lib/mining/explore";
 import { fixed } from "@/lib/mining/format";
 import type { RasterLayer, Role, VectorLayer } from "@/lib/mining/layers";
 import { MAX_UPLOAD_BYTES, parseAoi } from "@/lib/mining/upload";
+import { useUnsavedWork } from "@/lib/unsaved";
 import AoiDetail from "./aois/AoiDetail";
 import AoiMenu, { type AoiActions } from "./aois/AoiMenu";
 import AoiTable from "./aois/AoiTable";
@@ -154,6 +155,7 @@ export default function Dashboard() {
   /** A new object puts this area on the map, replacing any drawn one. */
   const [uploadedAoi, setUploadedAoi] = useState<{ geometry: Polygon } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  useUnsavedWork("your area in New", !!drawnAoi);
 
   const [filters, setFilters] = useState(NO_FILTERS);
   const [search, setSearch] = useState("");
@@ -244,7 +246,7 @@ export default function Dashboard() {
   const openSaved = useCallback((id: string, options: Visit = {}) => load("Loading AOI…", async () => {
     const area = (await exploreApi.areas()).find((other) => other.id === id);
     if (!area) throw new Error("This saved AOI doesn't exist.");
-    const found = await exploreApi.images(area.images).catch((e: Error) => ({ images: [], missing: [], error: e.message }));
+    const found = await exploreApi.images(area.images, area.geometry).catch((e: Error) => ({ images: [], missing: [], error: e.message }));
     return { area, error: null, ...found };
   }, (next: OpenArea) => {
     if (openedId.current !== id) setMode("single");
@@ -513,7 +515,7 @@ export default function Dashboard() {
           <Note tone="warning">No longer in the catalogue: {openArea.missing.join(", ")}.</Note>
         )}
         <Scenes shownKey={imageShown && imageKey(imageShown)} scenes={openArea.images.map((image) => ({
-          key: imageKey(image), thumbnail: image.thumbnail, date: image.date, satellite: image.platform,
+          key: imageKey(image), thumbnail: image.cropUrl ?? image.thumbnail, cropped: !!image.cropUrl, date: image.date, satellite: image.platform,
           size: areaSize(openArea.area.geometry), cloud: image.cloud,
           onShow: () => setAreaImage(image), onInfo: () => explore.setDialog({ kind: "image", image }),
         }))} />
@@ -524,11 +526,11 @@ export default function Dashboard() {
   const title = showing === "analysis" ? job?.site_name : showing === "saved" ? openArea?.area.name : null;
   const openId = showing === "saved" ? openArea?.area.id : job?.id;
   const download = showing === "saved"
-    ? imageShown && (() => void exportJpg(imageShown).catch((e: Error) => fail(e.message)))
+    ? imageShown && (() => void exportImage(imageShown, openArea!.area.geometry).catch((e: Error) => fail(e.message)))
     : job && shownFile ? () => window.location.assign(artifactUrl(job.id, shownFile, true)) : null;
 
   const exploreMap = exploring
-    ? { area: explore.area, image: explore.current, onArea: explore.createArea, onView: explore.onView, nearby: null, onShown: ignore }
+    ? { area: explore.area, image: explore.mapImage, onArea: explore.createArea, onView: explore.onView, nearby: null, onShown: ignore }
     : showing === "saved" && openArea
       ? {
         area: openArea.area.geometry, image: areaImage, onArea: ignore, onView: ignore, onShown: setFrameShown,
@@ -649,6 +651,7 @@ export default function Dashboard() {
             </div>
           )}
         </div>
+        {exploring && explore.cropping && <div className="map-toast" role="status"><Spinner /> Cropping image…</div>}
         {loading && <div className="map-toast" role="status"><Spinner /> {loading}</div>}
       </div>
       <ExploreDialogs explore={explore} />
