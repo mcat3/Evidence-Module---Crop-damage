@@ -14,10 +14,11 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input as UiInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Slider as UiSlider } from "@/components/ui/slider";
 import { Table as UiTable } from "@/components/ui/table";
 
 export function Spinner() {
-  return <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden />;
+  return <LoaderCircle className="size-3 shrink-0 animate-spin" aria-hidden />;
 }
 
 interface ButtonLook {
@@ -28,8 +29,11 @@ interface ButtonLook {
   icon?: ReactNode;
 }
 
+/** Menu items with smaller text and icons than shadcn's defaults. */
+export const MENU_ITEM = "text-xs [&_svg:not([class*='size-'])]:size-[13px]";
+
 const buttonClass = ({ size = "default", block }: ButtonLook, className?: string) => cn(
-  "text-xs shadow-none", size === "sm" ? "h-7 px-2.5 has-[>svg]:px-2 gap-1.5" : "h-8 px-3",
+  "text-xs shadow-none [&_svg:not([class*='size-'])]:size-[13px]", size === "sm" ? "h-7 px-2.5 has-[>svg]:px-2 gap-1.5" : "h-8 px-3",
   block && "h-auto min-h-8 w-full py-1.5 text-balance whitespace-normal", className,
 );
 
@@ -133,10 +137,11 @@ function Field({ id, label, hideLabel, children }: { id: string; label: string; 
   );
 }
 
-export function Input({ label, className, ...rest }: { label: string } & ComponentProps<"input">) {
+export function Input({ label, hideLabel, className, ...rest }:
+  { label: string; hideLabel?: boolean } & ComponentProps<"input">) {
   const id = useId();
   return (
-    <Field id={id} label={label}>
+    <Field id={id} label={label} hideLabel={hideLabel}>
       <UiInput {...rest} id={id} className={cn("h-8 rounded-md bg-background px-2 text-xs shadow-none md:text-xs", className)} />
     </Field>
   );
@@ -147,7 +152,7 @@ export function Select({ label, hideLabel, className, children, ...rest }:
   const id = useId();
   return (
     <Field id={id} label={label} hideLabel={hideLabel}>
-      <div className="*:w-full">
+      <div className="*:w-full [&_svg]:size-3.5">
         <NativeSelect {...rest} id={id} size="sm"
           className={cn("rounded-md bg-background px-2 pr-8 text-xs text-ellipsis shadow-none", className)}>
           {children}
@@ -157,13 +162,22 @@ export function Select({ label, hideLabel, className, children, ...rest }:
   );
 }
 
+/** Thinner and paler than shadcn's slider. */
+export function Slider({ className, ...rest }: ComponentProps<typeof UiSlider>) {
+  return (
+    <UiSlider {...rest} className={cn(
+      "[&_[data-slot=slider-track]]:h-1! [&_[data-slot=slider-track]]:bg-accent [&_[data-slot=slider-range]]:bg-primary/40",
+      "[&_[data-slot=slider-thumb]]:size-3.5 [&_[data-slot=slider-thumb]]:border-primary/60", className)} />
+  );
+}
+
 export function Checkbox({ checked, onChange, children }: {
   checked: boolean; onChange: (checked: boolean) => void; children: ReactNode;
 }) {
   const id = useId();
   return (
     <div className="flex items-center gap-2">
-      <UiCheckbox id={id} checked={checked} onCheckedChange={(next) => onChange(next === true)} className="shadow-none" />
+      <UiCheckbox id={id} checked={checked} onCheckedChange={(next) => onChange(next === true)} className="shadow-none [&_svg]:size-3" />
       <Label htmlFor={id} className="text-xs font-normal">{children}</Label>
     </div>
   );

@@ -111,7 +111,6 @@ export function useExplore(active: boolean) {
   }, []);
 
   const searchView = () => {
-    setTab("all");
     setCurrent(null);
     setSearchedView(view);
   };

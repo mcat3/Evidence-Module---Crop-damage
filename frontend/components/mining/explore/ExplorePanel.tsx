@@ -110,7 +110,7 @@ export default function ExplorePanel({ explore, tool, onTool, onUpload }: {
       ) : (
         <>
           <p className="job-count" role="status">
-            {tab === "selected" ? (!area ? "Create an AOI to select images." : selected.length === 0 && "No images selected. Choose some in All.")
+            {tab === "selected" ? (selected.length === 0 && "No images selected. Choose some in All.")
               : problem ? "Fix the dates in Filters to see images."
                 : truncated ? `Too many results to display. Showing the newest ${images.length}. ${area ? "Adjust your filters" : "Zoom in or adjust your filters"} to see the rest.`
                   : images.length === 0 ? "No images found. Try different dates, another satellite or more cloud."

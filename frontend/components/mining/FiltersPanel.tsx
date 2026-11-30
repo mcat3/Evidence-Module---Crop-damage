@@ -1,7 +1,6 @@
 import { X } from "lucide-react";
 
-import { Button, Input, Select } from "@/components/common";
-import { Slider } from "@/components/ui/slider";
+import { Button, Input, Select, Slider } from "@/components/common";
 import { NO_FILTERS, hasFilters, type JobFilters, type StatusFilter } from "@/lib/mining/jobs";
 import IconButton from "./IconButton";
 

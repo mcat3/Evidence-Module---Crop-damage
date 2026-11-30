@@ -1,6 +1,6 @@
 import { ChevronDown, SquareDashedMousePointer, Upload } from "lucide-react";
 
-import { Button } from "@/components/common";
+import { Button, MENU_ITEM } from "@/components/common";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import AreaActions, { EXPLORE_TOOLS } from "./explore/AreaActions";
 import type { Explore } from "./explore/useExplore";
@@ -30,7 +30,7 @@ export default function TopBar({ title, explore, onDraw, onUpload }: {
           {/* Keep focus off the button afterwards, so the next click goes to the map. */}
           <DropdownMenuContent align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
             {(explore ? EXPLORE_TOOLS : ANALYSIS_TOOLS).map(({ id, label, Icon }) => (
-              <DropdownMenuItem key={id} className="text-xs" onSelect={() => onDraw(id)}>
+              <DropdownMenuItem key={id} className={MENU_ITEM} onSelect={() => onDraw(id)}>
                 <Icon aria-hidden /> {label}
               </DropdownMenuItem>
             ))}

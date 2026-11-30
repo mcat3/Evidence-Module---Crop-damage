@@ -3,6 +3,7 @@
 import { Calendar, Check, Cloud, Copy, EllipsisVertical, ImageDown, Info, Satellite, SquareDashed, X } from "lucide-react";
 import { memo, useState } from "react";
 
+import { MENU_ITEM } from "@/components/common";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { imageDate, measure, type ExploreImage } from "@/lib/mining/explore";
 import { Fact } from "../JobList";
@@ -49,15 +50,15 @@ export default memo(function ImageRow({ image, marked, ticked, removable, canCre
           <EllipsisVertical aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem className="text-xs" onSelect={() => onAction("copy", image)}><Copy aria-hidden /> Copy image ID</DropdownMenuItem>
-          <DropdownMenuItem className="text-xs" onSelect={() => onAction("export", image)}>
+          <DropdownMenuItem className={MENU_ITEM} onSelect={() => onAction("copy", image)}><Copy aria-hidden /> Copy image ID</DropdownMenuItem>
+          <DropdownMenuItem className={MENU_ITEM} onSelect={() => onAction("export", image)}>
             <ImageDown aria-hidden /> Export thumbnail as JPG
           </DropdownMenuItem>
-          <DropdownMenuItem className="text-xs" disabled={!canCreateArea || image.geometry?.type !== "Polygon"}
+          <DropdownMenuItem className={MENU_ITEM} disabled={!canCreateArea || image.geometry?.type !== "Polygon"}
             onSelect={() => onAction("create-area", image)}>
             <SquareDashed aria-hidden /> Create AOI
           </DropdownMenuItem>
-          <DropdownMenuItem className="text-xs" onSelect={() => onAction("info", image)}><Info aria-hidden /> View more information</DropdownMenuItem>
+          <DropdownMenuItem className={MENU_ITEM} onSelect={() => onAction("info", image)}><Info aria-hidden /> View more information</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </li>

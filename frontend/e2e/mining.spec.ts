@@ -143,6 +143,22 @@ test("the top bar names the open section", async ({ page }) => {
   }
 });
 
+test("icons are small, their buttons stay easy to click, and the icon strip has no divider", async ({ page }) => {
+  await page.goto("/mining");
+  for (const name of ["Analyses", "New", "Layers", "Report"]) {
+    await tab(page, name).click();
+    const widths = await page.locator(".mining-app svg.lucide:visible").evaluateAll((all) => all.map((i) => i.getBoundingClientRect().width));
+    expect(widths.length).toBeGreaterThan(0);
+    expect(Math.max(...widths), name).toBeLessThanOrEqual(15);
+  }
+  expect((await tab(page, "Analyses").boundingBox())!.width).toBe(32);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const borders = await page.locator(".rail-apps").evaluate((el) => [getComputedStyle(el).borderTopWidth, getComputedStyle(el).borderLeftWidth]);
+    expect(borders, `${width}px wide`).toEqual(["0px", "0px"]);
+  }
+});
+
 test("the sections work with a keyboard", async ({ page }) => {
   await page.goto("/mining");
   await tab(page, "Analyses").focus();

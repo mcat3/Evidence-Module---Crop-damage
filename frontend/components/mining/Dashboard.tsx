@@ -265,7 +265,7 @@ export default function Dashboard() {
       <div id="mining-sidebar" className="sidebar" hidden={!sidebarOpen}>
         {(exploring || section === "analyses") && (
         <div className="sidebar-head">
-          {exploring && <ImageTabs explore={explore} />}
+          {exploring && explore.area && <ImageTabs explore={explore} />}
           {exploring && (
             <div className="sidebar-tools">
               <SortMenu<ImageSort> value={explore.sort} options={IMAGE_SORTS} onChange={explore.setSort} />

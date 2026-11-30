@@ -13,6 +13,7 @@ const rows = (page: Page) => sidebar(page).locator(".image-item");
 const topBar = (page: Page) => page.getByRole("group", { name: "AOI", exact: true });
 const switcher = (page: Page, name: RegExp) => sidebar(page).getByRole("radio", { name });
 const filters = (page: Page) => page.getByRole("region", { name: "Image filters" });
+const satellite = (page: Page) => filters(page).getByLabel("Satellites", { exact: true });
 const drawnArea = (page: Page) => map(page).locator("path.explore-aoi");
 
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
@@ -79,19 +80,29 @@ test("Explore is the first button, and opening it searches the map view over the
   if (!today.endsWith("02-29")) expect(searches[0].start_date).toBe(lastYear);
   await expect(filters(page).getByLabel("Start date")).toHaveValue(searches[0].start_date);
   await expect(filters(page).getByLabel("End date")).toHaveValue(today);
-  await expect(filters(page).getByRole("radio")).toHaveCount(6);
-  await expect(filters(page).getByRole("radio", { name: "Sentinel-2", exact: true })).toBeChecked();
+  await expect(satellite(page).getByRole("option")).toHaveText(SATELLITES.map(({ name }) => name));
+  await expect(satellite(page)).toHaveValue("sentinel-2");
   await expect(rows(page)).toHaveCount(3);
 
-  // The top bar names the section, and the tabs sit beside the sort and filter buttons.
+  // The top bar names the section. Like the AOI, the tabs come later.
   await expect(page.locator(".topbar").getByRole("heading", { level: 2, name: "Explore" })).toBeVisible();
   const head = page.locator(".sidebar-head");
   await expect(head).not.toContainText(/Explore|Online/);
+  await expect(head.getByRole("radio")).toHaveCount(0);
+  const filterButton = head.getByRole("button", { name: "Filters" });
+  const before = (await filterButton.boundingBox())!.x;
+
+  // With an AOI, the tabs sit beside the sort and filter buttons, which stay where they were.
+  await drawArea(page);
   await expect(head.getByRole("radio", { name: "All (3)" })).toBeChecked();
+  await expect(head.getByRole("radio", { name: "Selected (0)" })).toBeVisible();
+  expect((await filterButton.boundingBox())!.x).toBe(before);
   await head.getByRole("radio", { name: "Selected (0)" }).click();
-  await expect(sidebar(page).getByText("Create an AOI to select images.", { exact: true })).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
-  await head.getByRole("radio", { name: "All (3)" }).click();
+
+  // Discarding the AOI while Selected is open hides the tabs and goes back to the search results.
+  await topBar(page).getByRole("button", { name: "Discard" }).click();
+  await expect(head.getByRole("radio")).toHaveCount(0);
   await expect(rows(page)).toHaveCount(3);
 });
 
@@ -103,7 +114,7 @@ test("creating an AOI searches it, and changing the filters searches it again", 
   expect(geometry).not.toEqual(searches[0].geometry);
   expect(geometry.coordinates[0]).toHaveLength(5);
 
-  await filters(page).getByRole("radio", { name: "Landsat 8-9" }).check();
+  await satellite(page).selectOption({ label: "Landsat 8-9" });
   await expect.poll(() => searches.at(-1)).toMatchObject({ satellite: "landsat-8-9", geometry });
   await filters(page).getByLabel("Start date").fill("2026-06-01");
   await expect.poll(() => searches.at(-1)).toMatchObject({ start_date: "2026-06-01", geometry });
@@ -111,7 +122,7 @@ test("creating an AOI searches it, and changing the filters searches it again", 
   await page.keyboard.press("Home");
   await expect.poll(() => searches.at(-1)).toMatchObject({ max_cloud: 0, geometry });
 
-  await filters(page).getByRole("radio", { name: "Sentinel-1 (RTC)" }).check();
+  await satellite(page).selectOption({ label: "Sentinel-1 (RTC)" });
   await expect(filters(page).getByRole("slider")).toHaveAttribute("data-disabled");
   await expect.poll(() => searches.at(-1)?.satellite).toBe("sentinel-1");
 
@@ -122,6 +133,19 @@ test("creating an AOI searches it, and changing the filters searches it again", 
   expect(searches).toHaveLength(sent); // incomplete dates are never sent
   await filters(page).getByRole("button", { name: "Reset filters" }).click();
   await expect.poll(() => searches.at(-1)).toMatchObject({ satellite: "sentinel-2", max_cloud: 100, geometry });
+});
+
+test("the satellite list shows details of the chosen satellite, and the date labels are only for screen readers", async ({ page }) => {
+  await openExplore(page);
+  for (const { id, about } of SATELLITES) {
+    await satellite(page).selectOption(id);
+    await expect(filters(page).locator("#satellite-about")).toHaveText(about);
+    await expect(satellite(page)).toHaveAccessibleDescription(about);
+  }
+  for (const name of ["Start date", "End date"]) {
+    await expect(filters(page).getByLabel(name)).toBeVisible(); // the field still has a name
+    expect((await filters(page).getByText(name, { exact: true }).boundingBox())!.width).toBeLessThanOrEqual(1);
+  }
 });
 
 test("images are selected, switched between All and Selected, and removed", async ({ page }) => {
@@ -152,7 +176,7 @@ test("images are selected, switched between All and Selected, and removed", asyn
   await expect(rows(page)).toHaveCount(1);
 
   // A different satellite's results don't change the selection.
-  await filters(page).getByRole("radio", { name: "Landsat 8-9" }).check();
+  await satellite(page).selectOption({ label: "Landsat 8-9" });
   await expect(switcher(page, /^Selected \(1\)$/)).toBeVisible();
   await sidebar(page).getByRole("button", { name: /^Remove/ }).click();
   await expect(sidebar(page).getByText("No images selected")).toBeVisible();
@@ -351,7 +375,7 @@ test("a saved area reopens with its filters and images, and missing images are e
   await expect.poll(() => searches.at(-1)).toEqual({
     geometry: FOOTPRINT, satellite: "landsat-8-9", start_date: "2025-01-01", end_date: "2025-06-30", max_cloud: 30,
   });
-  await expect(filters(page).getByRole("radio", { name: "Landsat 8-9" })).toBeChecked();
+  await expect(satellite(page)).toHaveValue("landsat-8-9");
 });
 
 test("loading, errors, no results and too many results are explained", async ({ page }) => {
@@ -364,7 +388,7 @@ test("loading, errors, no results and too many results are explained", async ({ 
     await held;
     await route.fulfill({ status: 502, json: { detail: "stand-in search error" } });
   });
-  await filters(page).getByRole("radio", { name: "Landsat 8-9" }).check();
+  await satellite(page).selectOption({ label: "Landsat 8-9" });
   await expect(sidebar(page).locator(".image-skeleton")).toHaveCount(6);
   release();
   await expect(sidebar(page).getByRole("alert")).toContainText("stand-in search error");
@@ -387,9 +411,9 @@ test("a slow reply for an earlier search is ignored", async ({ page }) => {
     }
     return route.fulfill({ json: { images: [image("FRESH", "2026-11-28T00:00:00Z", 1)], truncated: false } });
   });
-  await filters(page).getByRole("radio", { name: "Landsat 8-9" }).check();
+  await satellite(page).selectOption({ label: "Landsat 8-9" });
   await expect.poll(() => waiting).toBe(true);
-  await filters(page).getByRole("radio", { name: "Sentinel-1 (RTC)" }).check();
+  await satellite(page).selectOption({ label: "Sentinel-1 (RTC)" });
   await expect(rows(page)).toHaveAttribute("title", "FRESH");
   release();
   await page.waitForTimeout(500);
