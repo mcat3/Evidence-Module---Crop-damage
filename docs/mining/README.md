@@ -47,7 +47,7 @@ The icon strip switches between three sections and links to the home page and Ag
 | Section | Contents |
 |---------|----------|
 | **Explore** | Create an AOI and find satellite images of it. See [Explore](#explore) |
-| **AOIs** (opens first) | A table of every analysis, and every AOI saved in Explore. Search, filter, order or group it, and choose its columns. Click a row to open that AOI |
+| **AOIs** (opens first) | A table of every analysis, and every AOI saved in Explore. Search or filter it, and click **Name**, **Dates**, **Cloud cover** or **Created On** to sort it. Click a row to open that AOI |
 | **New** | Draw or upload an area, set the dates and start an analysis |
 
 Explore and New have a sidebar, which can be hidden. An open AOI has a full-size map, with tools on the right. Choose a tool again to close its panel.
@@ -69,7 +69,7 @@ Use **AOIs** at the top, or the browser's Back button, to return to the table. T
 Analyses can't be renamed, because their sealed evidence includes the name. AOIs can't be deleted from the site yet. The map buttons change the background, zoom to the current area, and zoom in and out.
 
 - **Upload:** in **Explore**, the area is searched straight away. **Draw AOI** and **Upload AOI** on the AOIs page open **New**, which can also upload files. Choose a GeoJSON file (up to 1 MB) with exactly one polygon in longitude and latitude (WGS84). The browser checks the file, and only the area's outline is added to the map. Outside Explore, nothing is sent until you start an analysis.
-- **Load demo** on the AOIs page opens the Gevra Mine showcase (2021 vs 2024). Links: `/mining?demo=1` for the demo, `/mining?job=<id>` for an analysis, and `/mining?aoi=<id>` for an AOI saved in Explore. Add `&tool=overview`, `scenes`, `layers` or `report` to choose the panel. The default is scenes, and saved AOIs only have the first two.
+- **Gevra Open-Cast Coal Mine** on the AOIs page is the showcase (2021 vs 2024). Links: `/mining?demo=1` for the showcase, `/mining?job=<id>` for an analysis, and `/mining?aoi=<id>` for an AOI saved in Explore. Add `&tool=overview`, `scenes`, `layers` or `report` to choose the panel. The default is scenes, and saved AOIs only have the first two.
 - **Split-screen swipe:** choose **Swipe** in Compare to compare baseline and target imagery. In Layers, turn on True-color RGB, False-color SWIR, NDVI or the ML classification raster, then drag the divider. ML land-classification polygons swipe with the comparison. Mineral tags, new stockpiles and low-confidence zones are target-date products, so they show on the target side only.
 - **Basemaps:** Esri World Imagery, and OpenFreeMap's Positron style (OpenStreetMap data). Neither needs an API key. Maps need a browser with WebGL 2.
 - **Raster placement:** the pipeline renders rasters on a UTM grid, which is rotated relative to lon/lat. The dashboard places each raster through its true corner coordinates (`image_corners_wgs84`) with an affine transform, so imagery and vector polygons stay registered.

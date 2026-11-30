@@ -1,10 +1,11 @@
-import { CircleCheck, CircleX, LoaderCircle } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ChevronsUpDown, CircleCheck, CircleX, LoaderCircle } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Badge } from "@/components/common";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  COLUMNS, KIND_LABELS, STATUS_LABELS, groupAois, showDay, sortAois, statusOf, type AoiRow, type Column, type Display,
+  COLUMNS, KIND_LABELS, STATUS_LABELS, isSortKey, nextSort, showDay, sortAois, statusOf,
+  type AoiRow, type Column, type Sort, type SortKey,
 } from "@/lib/mining/aois";
 import AoiMenu, { type AoiActions } from "./AoiMenu";
 
@@ -32,50 +33,58 @@ const CELLS: Record<Column, (row: AoiRow) => ReactNode> = {
   created: (row) => showDay(row.created),
 };
 
-/** Every AOI, one per row. `rows` is already filtered. Clicking anywhere on a row opens it. */
-export default function AoiTable({ rows, total, display, actions }: {
-  rows: AoiRow[]; total: number; display: Display; actions: AoiActions;
+/** A heading that sorts its column. The arrow shows the current order. */
+function SortableHead({ column, sort, onSort, children }: {
+  column: SortKey; sort: Sort; onSort: (sort: Sort) => void; children: ReactNode;
 }) {
-  const columns = (Object.keys(COLUMNS) as Column[]).filter((column) => display.columns.includes(column));
+  const sorted = sort.by === column;
+  const Icon = !sorted ? ChevronsUpDown : sort.descending ? ArrowDown : ArrowUp;
+  return (
+    <TableHead aria-sort={sorted ? (sort.descending ? "descending" : "ascending") : undefined}>
+      <button type="button" className="aoi-sort" onClick={() => onSort(nextSort(sort, column))}>
+        {children} <Icon aria-hidden />
+      </button>
+    </TableHead>
+  );
+}
+
+/** Every AOI, one per row. `rows` is already filtered. Clicking anywhere on a row opens it. */
+export default function AoiTable({ rows, total, sort, onSort, actions }: {
+  rows: AoiRow[]; total: number; sort: Sort; onSort: (sort: Sort) => void; actions: AoiActions;
+}) {
+  const columns = Object.keys(COLUMNS) as Column[];
   return (
     <>
       <Table className="aoi-table">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead>Name</TableHead>
-            {columns.map((column) => <TableHead key={column}>{COLUMNS[column]}</TableHead>)}
+            <SortableHead column="name" sort={sort} onSort={onSort}>Name</SortableHead>
+            {columns.map((column) => (isSortKey(column)
+              ? <SortableHead key={column} column={column} sort={sort} onSort={onSort}>{COLUMNS[column]}</SortableHead>
+              : <TableHead key={column}>{COLUMNS[column]}</TableHead>))}
             <TableHead className="w-12"><span className="sr-only">More</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {groupAois(sortAois(rows, display), display.grouping).map((group) => (
-            <Fragment key={group.title ?? "all"}>
-              {group.title && (
-                <TableRow className="aoi-group hover:bg-muted">
-                  <th scope="rowgroup" colSpan={columns.length + 2}>{group.title} <span>{group.rows.length}</span></th>
-                </TableRow>
-              )}
-              {group.rows.map((row) => (
-                <TableRow key={`${row.kind}/${row.id}`} className="aoi-row">
-                  <TableCell>
-                    <button type="button" className="aoi-open" onClick={() => actions.onOpen(row.kind, row.id)}>
-                      <Status row={row} />
-                      <span className="aoi-name">{row.name}</span>
-                      {row.isDemo && <Badge tone="primary">Demo</Badge>}
-                    </button>
-                  </TableCell>
-                  {columns.map((column) => <TableCell key={column} data-column={column}>{CELLS[column](row)}</TableCell>)}
-                  <TableCell className="aoi-more">
-                    <AoiMenu kind={row.kind} id={row.id} name={row.name} inTable actions={actions} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </Fragment>
+          {sortAois(rows, sort).map((row) => (
+            <TableRow key={`${row.kind}/${row.id}`} className="aoi-row">
+              <TableCell>
+                <button type="button" className="aoi-open" onClick={() => actions.onOpen(row.kind, row.id)}>
+                  <Status row={row} />
+                  <span className="aoi-name">{row.name}</span>
+                  {row.isDemo && <Badge tone="primary">Demo</Badge>}
+                </button>
+              </TableCell>
+              {columns.map((column) => <TableCell key={column} data-column={column}>{CELLS[column](row)}</TableCell>)}
+              <TableCell className="aoi-more">
+                <AoiMenu kind={row.kind} id={row.id} name={row.name} inTable actions={actions} />
+              </TableCell>
+            </TableRow>
           ))}
         </TableBody>
       </Table>
       <p className="aoi-count" role="status">
-        {total === 0 ? "No AOIs yet. Draw or upload one to start an analysis, or load the demo."
+        {total === 0 ? "No AOIs yet. Draw or upload one to start an analysis."
           : rows.length === 0 ? "No AOIs match your search or filters."
             : rows.length < total && `Showing ${rows.length} of ${total} AOIs.`}
       </p>

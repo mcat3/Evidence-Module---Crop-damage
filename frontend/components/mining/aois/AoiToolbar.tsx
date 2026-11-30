@@ -1,13 +1,11 @@
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, CircleHelp, ListFilter, Mountain, SlidersHorizontal } from "lucide-react";
+import { CircleHelp, ListFilter } from "lucide-react";
 
 import { Button, Select, Slider } from "@/components/common";
 import DatePicker from "@/components/DatePicker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
-  COLUMNS, DEFAULT_DISPLAY, GROUPINGS, KIND_LABELS, NO_FILTERS, ORDERINGS, STATUS_LABELS, hasFilters, startsDescending,
-  type AoiFilters, type Column, type Display, type Grouping, type Ordering, type StatusFilter,
+  KIND_LABELS, NO_FILTERS, STATUS_LABELS, hasFilters, type AoiFilters, type StatusFilter,
 } from "@/lib/mining/aois";
-import IconButton from "../IconButton";
 
 const options = <T extends string>(labels: Record<T, string>) => Object.entries(labels) as [T, string][];
 
@@ -47,53 +45,9 @@ function Filter({ filters, onChange }: { filters: AoiFilters; onChange: (filters
   );
 }
 
-function DisplayMenu({ display, onChange }: { display: Display; onChange: (display: Display) => void }) {
-  const set = (change: Partial<Display>) => onChange({ ...display, ...change });
-  const { ordering, descending, grouping, columns } = display;
-  const toggle = (column: Column) =>
-    set({ columns: columns.includes(column) ? columns.filter((other) => other !== column) : [...columns, column] });
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" icon={<SlidersHorizontal aria-hidden />}>Display</Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 p-0" aria-label="Display">
-        <div className="grid gap-3 border-b p-4">
-          <div className="flex items-end gap-2">
-            <div className="flex-1">
-              <Select<Ordering> label="Ordering" value={ordering} options={options(ORDERINGS)}
-                onChange={(next) => set({ ordering: next, descending: startsDescending(next) })} />
-            </div>
-            <IconButton label={descending ? "Descending" : "Ascending"} className="mb-1" onClick={() => set({ descending: !descending })}>
-              {descending ? <ArrowDownWideNarrow aria-hidden /> : <ArrowUpNarrowWide aria-hidden />}
-            </IconButton>
-          </div>
-          <Select<Grouping> label="Grouping" value={grouping} options={options(GROUPINGS)} onChange={(next) => set({ grouping: next })} />
-        </div>
-        <div className="grid gap-2 border-b p-4">
-          <span className="text-xs font-medium">Display properties</span>
-          <div className="flex flex-wrap gap-1.5">
-            {(Object.keys(COLUMNS) as Column[]).map((column) => (
-              <Button key={column} variant="outline" size="sm" className="px-1.5" aria-pressed={columns.includes(column)}
-                onClick={() => toggle(column)}>
-                {COLUMNS[column]}
-              </Button>
-            ))}
-          </div>
-        </div>
-        <div className="flex justify-end p-2">
-          <Button variant="ghost" size="sm" onClick={() => onChange(DEFAULT_DISPLAY)}>Reset to default</Button>
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 /** The row above the table. */
-export default function AoiToolbar({ filters, onFilters, display, onDisplay, onDemo, loading }: {
+export default function AoiToolbar({ filters, onFilters }: {
   filters: AoiFilters; onFilters: (filters: AoiFilters) => void;
-  display: Display; onDisplay: (display: Display) => void;
-  onDemo: () => void; loading: boolean;
 }) {
   return (
     <div className="aoi-toolbar">
@@ -116,8 +70,6 @@ export default function AoiToolbar({ filters, onFilters, display, onDisplay, onD
             </ol>
           </PopoverContent>
         </Popover>
-        <Button variant="ghost" size="sm" loading={loading} icon={<Mountain aria-hidden />} onClick={onDemo}>Load demo</Button>
-        <DisplayMenu display={display} onChange={onDisplay} />
       </div>
     </div>
   );

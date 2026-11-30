@@ -7,9 +7,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Solaris", template: "%s · Solaris" },
+  title: "PSR", // the browser tab's name on every page
   description: "Satellite evidence for crop loss and mining activity.",
-  icons: { icon: "/favicon.svg" },
+  icons: { icon: "/sputnik.svg" },
 };
 
 export const viewport: Viewport = { themeColor: "#fcfcfc", colorScheme: "light" };

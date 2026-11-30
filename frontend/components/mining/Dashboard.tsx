@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { Basemap } from "@/lib/map/basemaps";
 import {
-  DEFAULT_DISPLAY, NO_FILTERS, aoiRows, filterAois, isTool, satelliteName, satelliteNames, showDay,
+  DEFAULT_SORT, NO_FILTERS, aoiRows, filterAois, isTool, satelliteName, satelliteNames, showDay,
   type AoiKind, type CompareMode, type Frame, type Tool,
 } from "@/lib/mining/aois";
 import { api, artifactUrl, type Job, type JobSummary, type Scene } from "@/lib/mining/api";
@@ -163,7 +163,7 @@ export default function Dashboard() {
 
   const [filters, setFilters] = useState(NO_FILTERS);
   const [search, setSearch] = useState("");
-  const [display, setDisplay] = useState(DEFAULT_DISPLAY);
+  const [sort, setSort] = useState(DEFAULT_SORT);
   const [run, setRun] = useState<Job | null>(null);
 
   const [basemap, setBasemap] = useState<Basemap>("streets");
@@ -242,6 +242,7 @@ export default function Dashboard() {
     }
   }, [fail]);
 
+  /** Only for links with `?demo`. There's no button for it. */
   const loadDemo = useCallback((options?: Visit) => load("Loading Gevra case study…", api.demo, (demo) => {
     setRaster("rgb");
     setIndex(null);
@@ -685,10 +686,9 @@ export default function Dashboard() {
           className={opened ? "aoi-view" : "aoi-page"}>
           {listing && (
             <>
-              <AoiToolbar filters={filters} onFilters={setFilters} display={display} onDisplay={setDisplay}
-                onDemo={() => void loadDemo()} loading={!!loading} />
+              <AoiToolbar filters={filters} onFilters={setFilters} />
               <div className="aoi-messages">{messages}</div>
-              <AoiTable rows={filterAois(rows, filters, search)} total={rows.length} display={display} actions={actions} />
+              <AoiTable rows={filterAois(rows, filters, search)} total={rows.length} sort={sort} onSort={setSort} actions={actions} />
             </>
           )}
           {showing && (

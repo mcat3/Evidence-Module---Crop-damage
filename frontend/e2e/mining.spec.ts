@@ -18,7 +18,7 @@ const rows = (page: Page) => page.locator(".aoi-row");
 /** Opens the demo, which shows Scenes. */
 async function loadGevra(page: Page) {
   await page.goto("/mining");
-  await page.getByRole("button", { name: "Load demo" }).click();
+  await page.locator(".aoi-open", { hasText: "Gevra" }).click();
   await expect(page.getByRole("heading", { level: 2, name: /Gevra/ })).toBeVisible();
   await expect(panel(page).locator(".scene-row")).toHaveCount(2);
 }
@@ -92,7 +92,7 @@ test("the home button is white, black on hover, and the same size as the other i
 
 test("every control can be found", async ({ page }) => {
   await page.goto("/mining");
-  for (const name of ["Draw AOI", "Upload AOI", "Filter", "How it works", "Load demo", "Display"]) {
+  for (const name of ["Draw AOI", "Upload AOI", "Filter", "How it works"]) {
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   }
   await expect(page.getByRole("button", { name: "Hide sidebar" })).toHaveCount(0); // there is no sidebar here
@@ -276,7 +276,7 @@ test("borders are light and thin, but switches and checkboxes are still easy to 
     expect(await border(".aoi-row")).toBe(`0.5px ${divider}`);
     expect(await border(".aoi-search")).toBe(`0.5px ${field}`);
     expect(await border('button:has-text("Draw AOI")')).toBe(`0.5px ${field}`);
-    await page.getByRole("button", { name: "Display" }).click();
+    await page.getByRole("button", { name: "Filter" }).click();
     expect(await border('[data-slot="popover-content"]')).toBe(`0.5px ${divider}`);
     expect(await border('[data-slot="popover-content"] [data-slot="select-trigger"]:not(:focus)')).toBe(`0.5px ${field}`);
     await page.keyboard.press("Escape");
@@ -419,12 +419,12 @@ test("errors are shown, and a slow reply is ignored after going somewhere else",
     await held;
     return route.continue();
   });
-  await page.goto("/mining");
-  await page.getByRole("button", { name: "Load demo" }).click();
+  await page.goto("/mining?demo=1");
   await expect(page.getByRole("alert").filter({ hasText: "stand-in demo error" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Load demo" })).toHaveCount(0);
 
   fail = false;
-  await page.getByRole("button", { name: "Load demo" }).click();
+  await page.goto("/mining?demo=1");
   await expect(page.getByText("Loading Gevra case study…")).toBeVisible();
   await tab(page, "New").click();
   await expect(page.getByText("Loading Gevra case study…")).toHaveCount(0);
@@ -581,34 +581,52 @@ test("the table shows each analysis's real details", async ({ page }) => {
   }
 });
 
-test("AOIs can be ordered and grouped, and columns can be hidden", async ({ page }) => {
+test("AOIs are sorted by clicking the column headings", async ({ page }) => {
   await standInAois(page);
+  const heading = (name: string) => page.getByRole("columnheader", { name, exact: true });
+  const sortBy = (name: string) => heading(name).getByRole("button").click();
+  /** Which heading says it's sorted, and how. There must only be one. */
+  const sorted = () => page.locator(".aoi-table [aria-sort]").evaluateAll((all) => all.map((el) => `${el.textContent!.trim()} ${el.getAttribute("aria-sort")}`));
+
   expect(await listed(page)).toEqual(["Running", "Cloudy", "Hazy", "Clear", "Failed", "North pit"]);
-  await page.getByRole("button", { name: "Display" }).click();
-  const menu = page.getByRole("dialog", { name: "Display" });
-  const order = menu.getByRole("combobox", { name: "Ordering" });
-  await choose(page, order, "Name");
+  expect(await sorted()).toEqual(["Created On descending"]);
+  await sortBy("Created On");
+  expect(await listed(page)).toEqual(["North pit", "Failed", "Clear", "Hazy", "Cloudy", "Running"]);
+  expect(await sorted()).toEqual(["Created On ascending"]);
+
+  await sortBy("Name");
   expect(await listed(page)).toEqual(["Clear", "Cloudy", "Failed", "Hazy", "North pit", "Running"]);
-  await menu.getByRole("button", { name: "Ascending" }).click();
+  expect(await sorted()).toEqual(["Name ascending"]);
+  await sortBy("Name");
   expect(await listed(page)).toEqual(["Running", "North pit", "Hazy", "Failed", "Cloudy", "Clear"]);
-  await choose(page, order, "End date");
+  await sortBy("Dates"); // by end date, newest first
   expect(await listed(page)).toEqual(["North pit", "Running", "Cloudy", "Clear", "Hazy", "Failed"]);
-  await choose(page, order, "Cloud cover");
+  await sortBy("Cloud cover");
   expect((await listed(page)).slice(0, 3)).toEqual(["Clear", "Hazy", "Cloudy"]);
-  await menu.getByRole("button", { name: "Ascending" }).click();
+  await heading("Cloud cover").getByRole("button").press("Enter");
   expect((await listed(page)).slice(0, 3)).toEqual(["Cloudy", "Hazy", "Clear"]); // AOIs with no value stay last
+  expect(await sorted()).toEqual(["Cloud cover descending"]);
 
-  await choose(page, menu.getByRole("combobox", { name: "Grouping" }), "Status");
-  await expect(page.locator(".aoi-group")).toHaveText(["Finished 4", "In progress 1", "Failed 1"]);
-  await choose(page, menu.getByRole("combobox", { name: "Grouping" }), "Type");
-  await expect(page.locator(".aoi-group")).toHaveText(["Analysis 5", "Saved in Explore 1"]);
+  await page.getByRole("searchbox", { name: "Search AOIs" }).fill("a"); // searching keeps the order
+  expect((await listed(page)).slice(0, 2)).toEqual(["Hazy", "Clear"]);
+  for (const name of ["Type", "Satellite"]) await expect(heading(name).getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Display" })).toHaveCount(0);
+});
 
-  await menu.getByRole("button", { name: "Satellite" }).click();
-  await expect(page.locator(".aoi-table thead th")).toHaveText(["Name", "Type", "Dates", "Cloud cover", "Created On", "More"]);
-  await menu.getByRole("button", { name: "Reset to default" }).click();
-  await expect(page.locator(".aoi-table thead th")).toHaveCount(7);
-  await expect(page.locator(".aoi-group")).toHaveCount(0);
+test("headings don't move when the sorting changes, and can be used on a phone", async ({ page }) => {
+  await standInAois(page);
+  const widths = () => page.locator(".aoi-table thead th").evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().width)));
+  const title = await page.locator(".topbar h2").evaluate((el) => el.getBoundingClientRect().left);
+  expect(await page.locator(".aoi-sort").first().evaluate((el) => el.getBoundingClientRect().left)).toBe(title);
+  const before = await widths();
+  for (const name of ["Name", "Dates", "Cloud cover", "Cloud cover"]) {
+    await page.locator(".aoi-sort", { hasText: name }).click();
+    expect(await widths()).toEqual(before);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".aoi-sort", { hasText: "Created On" }).click(); // it scrolls into view inside the table
   expect((await listed(page))[0]).toBe("Running");
+  expect(await overflowsSideways(page)).toBe(false);
 });
 
 test("AOIs can be searched and filtered", async ({ page }) => {

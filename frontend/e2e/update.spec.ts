@@ -29,7 +29,7 @@ async function standInExplore(page: Page) {
   const image = {
     id: "IMAGE", satellite: "sentinel-2", date: "2026-11-25T05:00:00Z", cloud: 5, geometry: AREA, collection: "Sentinel-2",
     platform: "Sentinel-2B", gsd: 10, bands: 12, sun_azimuth: null, sun_elevation: null, off_nadir: null, max_zoom: 14,
-    credit: "Credit", thumbnail: "/favicon.svg", export: "/favicon.svg", tiles: "/favicon.svg?{z}/{x}/{y}",
+    credit: "Credit", thumbnail: "/sputnik.svg", export: "/sputnik.svg", tiles: "/sputnik.svg?{z}/{x}/{y}",
   };
   await page.route("**/api/mining/explore/search", (route) => route.fulfill({ json: { images: [image], truncated: false, checked: 1 } }));
   await page.route("**/api/mining/explore/crops/preview", (route) => route.fulfill({ status: 422, json: { detail: "stand-in" } }));

@@ -77,54 +77,41 @@ export function filterAois(rows: AoiRow[], f: AoiFilters, search: string): AoiRo
     && (f.maxCloud >= 100 || (row.cloud !== null && row.cloud <= f.maxCloud)));
 }
 
-// ---------------------------------------------------------------- display
+// ---------------------------------------------------------------- columns and sorting
 
-export type Ordering = "created" | "name" | "date" | "cloud";
-export const ORDERINGS: Record<Ordering, string> = {
-  created: "Created On", name: "Name", date: "End date", cloud: "Cloud cover",
-};
-export type Grouping = "none" | "kind" | "status";
-export const GROUPINGS: Record<Grouping, string> = { none: "No grouping", kind: "Type", status: "Status" };
 export type Column = "kind" | "satellite" | "dates" | "cloud" | "created";
+/** The columns after the name. */
 export const COLUMNS: Record<Column, string> = {
   kind: "Type", satellite: "Satellite", dates: "Dates", cloud: "Cloud cover", created: "Created On",
 };
 
-export interface Display {
-  ordering: Ordering;
+/** The columns that can be sorted. "dates" sorts by end date. */
+export type SortKey = "name" | "dates" | "cloud" | "created";
+const SORT_KEYS: string[] = ["name", "dates", "cloud", "created"] satisfies SortKey[];
+export const isSortKey = (column: string): column is SortKey => SORT_KEYS.includes(column);
+
+export interface Sort {
+  by: SortKey;
   descending: boolean;
-  grouping: Grouping;
-  columns: Column[];
 }
 
-/** Newest first, or A to Z, or clearest first. */
-export const startsDescending = (ordering: Ordering) => ordering === "created" || ordering === "date";
+export const DEFAULT_SORT: Sort = { by: "created", descending: true };
 
-export const DEFAULT_DISPLAY: Display = {
-  ordering: "created", descending: true, grouping: "none", columns: Object.keys(COLUMNS) as Column[],
-};
+/** Choosing a column sorts it newest first, A to Z or clearest first. Choosing it again reverses it. */
+export const nextSort = (sort: Sort, by: SortKey): Sort =>
+  ({ by, descending: sort.by === by ? !sort.descending : by === "created" || by === "dates" });
 
 /** AOIs with no cloud value always go last. Ties are shown newest first. */
-export function sortAois(rows: AoiRow[], { ordering, descending }: Display): AoiRow[] {
+export function sortAois(rows: AoiRow[], { by, descending }: Sort): AoiRow[] {
   const compare = (a: AoiRow, b: AoiRow) => {
-    if (ordering === "cloud") {
+    if (by === "cloud") {
       if (a.cloud === null || b.cloud === null) return Number(a.cloud === null) - Number(b.cloud === null);
       return (a.cloud - b.cloud) * (descending ? -1 : 1);
     }
-    const value = (row: AoiRow) => ({ created: row.created, name: row.name, date: row.to })[ordering];
+    const value = (row: AoiRow) => ({ created: row.created, name: row.name, dates: row.to })[by];
     return value(a).localeCompare(value(b)) * (descending ? -1 : 1);
   };
   return [...rows].sort((a, b) => compare(a, b) || b.created.localeCompare(a.created));
-}
-
-/** Groups in a fixed order, without empty ones. The title is null when there is no grouping. */
-export function groupAois(rows: AoiRow[], grouping: Grouping): { title: string | null; rows: AoiRow[] }[] {
-  if (grouping === "none") return [{ title: null, rows }];
-  const labels: Record<string, string> = grouping === "kind" ? KIND_LABELS : STATUS_LABELS;
-  const groupOf = (row: AoiRow) => (grouping === "kind" ? row.kind : statusOf(row.status));
-  return Object.entries(labels)
-    .map(([id, title]) => ({ title, rows: rows.filter((row) => groupOf(row) === id) }))
-    .filter((group) => group.rows.length > 0);
 }
 
 // ---------------------------------------------------------------- comparing images

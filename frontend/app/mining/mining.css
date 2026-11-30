@@ -91,8 +91,10 @@
   .aoi-status { flex: none; }
   .aoi-status svg { width: var(--icon-lg); height: var(--icon-lg); }
   .aoi-more .tool-button { position: relative; z-index: 1; display: inline-grid; }
-  .aoi-group th { background: var(--muted); text-align: left; }
-  .aoi-group th span { margin-left: 4px; color: var(--muted-foreground); font-weight: 400; }
+  .aoi-sort { display: inline-flex; align-items: center; gap: 4px; height: 24px; border-radius: 4px; color: inherit; font: inherit; }
+  .aoi-sort svg { width: var(--icon-sm); height: var(--icon-sm); opacity: 0.6; }
+  .aoi-sort:hover, [aria-sort] .aoi-sort { color: var(--foreground); }
+  [aria-sort] .aoi-sort svg { opacity: 1; }
   .aoi-count { padding: 16px 24px; color: var(--muted-foreground); }
   .aoi-count:empty { display: none; }
 
@@ -491,7 +493,6 @@
 .mining-app .aoi-table tbody tr:not(:last-child), .mining-app .aoi-table thead tr { border-bottom-width: var(--hairline); }
 .mining-app .aoi-table thead th { height: 33px; padding: 0 8px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--muted-foreground); }
 .mining-app .aoi-table td { height: 56px; padding: 0 8px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
-.mining-app .aoi-table .aoi-group th { height: 33px; padding: 0 24px; font-weight: 500; }
 .mining-app .aoi-table tr > :first-child { padding-left: 24px; }
 .mining-app .aoi-table .aoi-more { padding-right: 16px; text-align: right; }
 

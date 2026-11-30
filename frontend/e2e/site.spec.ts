@@ -46,6 +46,17 @@ test("the API proxy rejects paths that climb out of the API", async ({ request }
   }
 });
 
+test("every browser tab is named PSR and shows the black Sputnik icon", async ({ page }) => {
+  for (const path of ["/", "/agri", "/mining"]) {
+    await page.goto(path);
+    await expect(page).toHaveTitle("PSR");
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /^\/sputnik\.svg/);
+  }
+  const icon = await page.request.get("/sputnik.svg");
+  expect(icon.headers()["content-type"]).toContain("image/svg+xml");
+  expect(await icon.text()).toContain('stroke="#000"');
+});
+
 test("links from before the merge still work", async ({ page, request }) => {
   await page.goto("/?demo=1");
   await expect(page).toHaveURL(/\/mining\?/);
