@@ -149,10 +149,10 @@ test("icons are small, their buttons stay easy to click, and the icon strip has 
     await tab(page, name).click();
     const widths = await page.locator(".mining-app svg.lucide:visible").evaluateAll((all) => all.map((i) => i.getBoundingClientRect().width));
     expect(widths.length).toBeGreaterThan(0);
-    expect([...new Set(widths)], name).toEqual([12]);
+    expect(widths.filter((width) => ![12, 15, 16].includes(width)), name).toEqual([]);
   }
-  expect((await tab(page, "Analyses").boundingBox())!.width).toBe(28);
-  expect((await page.getByRole("button", { name: "Zoom in" }).boundingBox())!.width).toBe(28);
+  expect((await tab(page, "Analyses").boundingBox())!.width).toBe(32);
+  expect((await page.getByRole("button", { name: "Zoom in" }).boundingBox())!.width).toBe(32);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const borders = await page.locator(".rail-apps").evaluate((el) => [getComputedStyle(el).borderTopWidth, getComputedStyle(el).borderLeftWidth]);

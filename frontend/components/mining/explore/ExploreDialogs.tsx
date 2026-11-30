@@ -21,7 +21,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 
 function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2.5 text-xs">
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2.5 text-xs font-medium">
       {rows.map(([name, value]) => (
         <div key={name} className="contents">
           <dt className="text-muted-foreground">{name}</dt>
@@ -60,10 +60,10 @@ function AreaInfo({ area }: { area: Area }) {
         ["Type", area.type],
       ]} />
       <div className="grid gap-1.5">
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
           GeoJSON <CopyButton text={geojson} label="Copy GeoJSON" />
         </div>
-        <pre className="max-h-60 overflow-auto rounded-md bg-muted p-3 text-[11px]" tabIndex={0}>{geojson}</pre>
+        <pre className="max-h-60 overflow-auto rounded-md bg-muted p-3 text-[11px]/[1.15]" tabIndex={0}>{geojson}</pre>
       </div>
     </>
   );
@@ -104,8 +104,8 @@ export default function ExploreDialogs({ explore }: { explore: Explore }) {
   const title = dialog?.kind === "image" ? "Image info" : dialog?.kind === "area" ? "AOI Info" : saved ? "Save changes" : "Save AOI";
   return (
     <Dialog open={!!dialog} onOpenChange={(open) => { if (!open) setDialog(null); }}>
-      <DialogContent aria-describedby={undefined} className="sm:max-w-md [&_[data-slot=dialog-close]_svg]:size-(--icon)!">
-        <DialogTitle className="text-sm">{title}</DialogTitle>
+      <DialogContent aria-describedby={undefined} className="sm:max-w-md [&_[data-slot=dialog-close]_svg]:size-(--icon-lg)!">
+        <DialogTitle className="text-sm font-medium tracking-[-0.084px]">{title}</DialogTitle>
         {dialog?.kind === "image" && <ImageInfo image={dialog.image} />}
         {dialog?.kind === "area" && area && <AreaInfo area={area} />}
         {dialog?.kind === "save" && <SaveForm explore={explore} />}

@@ -8,8 +8,10 @@
 :root {
   color-scheme: light;
   --radius: 0.375rem;
-  /* Every icon, except the small ticks on images. */
-  --icon: 12px;
+  /* Icon sizes: beside details, in buttons and menus, and in the icon strip, map buttons and close buttons. */
+  --icon-sm: 12px;
+  --icon: 15px;
+  --icon-lg: 16px;
 
   --background: oklch(0.991 0 0);
   --foreground: oklch(0.243 0 0);

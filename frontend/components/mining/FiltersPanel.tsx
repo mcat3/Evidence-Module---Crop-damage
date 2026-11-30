@@ -13,7 +13,7 @@ export default function FiltersPanel({ filters, onChange, onClose }: {
     <section id="job-filters" className="filters" aria-label="Filters">
       <header>
         <h2>Filters</h2>
-        <IconButton label="Close filters" onClick={onClose}><X aria-hidden /></IconButton>
+        <IconButton label="Close filters" onClick={onClose}><X className="size-(--icon-lg)" aria-hidden /></IconButton>
       </header>
       <div className="filters-body">
         <fieldset className="grid gap-2">
@@ -34,7 +34,7 @@ export default function FiltersPanel({ filters, onChange, onClose }: {
         <div className="grid gap-3">
           <div className="flex justify-between text-xs font-medium">
             <span>Cloud coverage</span>
-            <span className="tabular-nums">{filters.maxCloud < 100 ? `Up to ${filters.maxCloud}%` : "Any"}</span>
+            <span className="text-[10px]/[12px] tabular-nums">{filters.maxCloud < 100 ? `Up to ${filters.maxCloud}%` : "Any"}</span>
           </div>
           <Slider aria-label="Highest cloud coverage" value={[filters.maxCloud]} min={0} max={100} step={5}
             onValueChange={([maxCloud]) => set({ maxCloud })} />

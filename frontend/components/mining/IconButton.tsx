@@ -11,7 +11,7 @@ export default function IconButton({ label, side = "bottom", className, ...rest 
     <Tooltip>
       <TooltipTrigger asChild>
         <Button {...rest} type="button" variant="ghost" size="icon-sm" aria-label={label}
-          className={cn("size-7 text-muted-foreground aria-expanded:bg-accent [&_svg:not([class*='size-'])]:size-(--icon)", className)} />
+          className={cn("size-6 text-muted-foreground aria-expanded:bg-accent [&_svg:not([class*='size-'])]:size-(--icon)", className)} />
       </TooltipTrigger>
       <TooltipContent side={side} sideOffset={4}>{label}</TooltipContent>
     </Tooltip>

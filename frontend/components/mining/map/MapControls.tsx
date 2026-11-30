@@ -9,7 +9,7 @@ import { BASEMAPS, type Basemap } from "@/lib/mining/layers";
 import IconButton from "../IconButton";
 
 /** Keeps the map from showing through a disabled button. */
-const BUTTON = "map-button text-foreground disabled:text-muted-foreground disabled:opacity-100";
+const BUTTON = "map-button size-8 [&_svg:not([class*='size-'])]:size-(--icon-lg) text-foreground disabled:text-muted-foreground disabled:opacity-100";
 
 const LABELS: Record<Basemap, string> = { streets: "Streets", satellite: "Satellite" };
 

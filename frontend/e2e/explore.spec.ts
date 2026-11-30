@@ -111,7 +111,7 @@ test("Explore is the first button, and opening it searches the map view over the
   await expect(head.getByRole("radio", { name: "Selected (0)" })).toBeVisible();
   expect((await filterButton.boundingBox())!.x).toBe(before);
   const heights = await head.locator('[data-slot="toggle-group"], button.tool-button').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height));
-  expect(heights).toEqual([28, 28, 28]); // the tabs match the buttons
+  expect(heights).toEqual([24, 24, 24]); // the tabs match the buttons
   await head.getByRole("radio", { name: "Selected (0)" }).click();
   await expect(rows(page)).toHaveCount(0);
 
@@ -172,6 +172,47 @@ for (const timezoneId of ["America/Los_Angeles", "Asia/Kolkata"]) {
     });
   });
 }
+
+test("text and icon sizes follow the chosen scale", async ({ page }) => {
+  await openExplore(page);
+  await drawArea(page);
+  const text = (selector: string) => page.locator(selector).first().evaluate((el) => {
+    const s = getComputedStyle(el);
+    return `${s.fontSize}/${s.lineHeight}/${s.fontWeight}`;
+  });
+  const icon = (selector: string) => page.locator(selector).first().evaluate((el) => (el as HTMLElement).getBoundingClientRect().width);
+  expect(await text(".topbar h2")).toBe("12px/16px/500");
+  expect(await text("#explore-filters h2")).toBe("14px/20px/500");
+  expect(await text("#explore-filters label")).toBe("12px/16px/500");
+  expect(await text("#explore-filters select")).toBe("12px/16px/500");
+  expect(await text('#explore-filters button[aria-label^="Date range"]')).toBe("12px/16px/500");
+  expect(await text('#explore-filters button:has-text("Reset")')).toBe("11px/14px/500");
+  expect(await text('.sidebar-head [role="radio"]')).toBe("12px/16px/500");
+  expect(await text(".job-fact")).toBe("12px/16px/400");
+  expect(await icon(".rail-item svg")).toBe(16);
+  expect(await icon('.sidebar-head [aria-label^="Sort"] svg')).toBe(15);
+  expect(await icon('.sidebar-head [aria-label="Filters"] svg')).toBe(16);
+  expect(await icon('.explore-area [aria-label="Info"] svg')).toBe(15);
+  expect(await icon('#explore-filters [aria-label="Close filters"] svg')).toBe(16);
+  expect(await icon('#explore-filters [aria-label^="Date range"] svg')).toBe(15);
+  expect(await icon(".job-fact svg")).toBe(12);
+  expect(await icon('[aria-label="Background map"] svg')).toBe(16);
+  expect(await icon('[aria-label="Zoom in"] svg')).toBe(16);
+
+  await rows(page).first().hover();
+  await sidebar(page).getByRole("button", { name: /^More for/ }).first().click();
+  await page.waitForTimeout(400); // let the menu finish opening
+  expect(await text('[role="menuitem"]')).toBe("12px/16px/400");
+  expect(await icon('[role="menuitem"] svg')).toBe(15);
+  await page.keyboard.press("Escape");
+  await dates(page).click();
+  await page.waitForTimeout(400);
+  expect(await text(".rdp-caption_label")).toBe("11px/14px/500");
+  expect(await text(".rdp-weekday")).toBe("10px/12px/500");
+  expect(await text("button[data-day]")).toBe("12px/16px/500");
+  expect(await icon(".rdp-caption_label svg")).toBe(15);
+  expect(await icon(".explore-calendar nav svg")).toBe(16);
+});
 
 test("future dates can't be chosen", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-15T12:00:00Z"));

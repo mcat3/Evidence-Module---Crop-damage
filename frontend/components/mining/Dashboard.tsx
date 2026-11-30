@@ -266,7 +266,7 @@ export default function Dashboard() {
               <SortMenu<ImageSort> value={explore.sort} options={IMAGE_SORTS} onChange={explore.setSort} />
               <IconButton className="tool-button" label="Filters" aria-expanded={imageFiltersOpen}
                 aria-controls="explore-filters" onClick={() => setImageFilters(!imageFiltersOpen)}>
-                <ListFilter aria-hidden />
+                <ListFilter className="size-(--icon-lg)" aria-hidden />
               </IconButton>
             </div>
           )}
@@ -275,7 +275,7 @@ export default function Dashboard() {
               <SortMenu<SortOrder> value={sort} options={SORT_LABELS} onChange={setSort} />
               <IconButton className="tool-button" label={hasFilters(filters) ? "Filters (on)" : "Filters"}
                 aria-expanded={filtersOpen} aria-controls="job-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
-                <ListFilter aria-hidden />
+                <ListFilter className="size-(--icon-lg)" aria-hidden />
                 {hasFilters(filters) && <span className="tool-dot" aria-hidden />}
               </IconButton>
             </div>
@@ -372,7 +372,7 @@ export default function Dashboard() {
 
         {exploring && explore.moved && drawTool === "off" && (
           <div className="map-search">
-            <Button size="sm" variant="outline" icon={<Search aria-hidden />} onClick={explore.searchView}>Search this area</Button>
+            <Button variant="outline" className="text-xs tracking-normal" icon={<Search className="size-(--icon-lg)" aria-hidden />} onClick={explore.searchView}>Search this area</Button>
           </div>
         )}
         {imageFiltersOpen && sidebarOpen && (

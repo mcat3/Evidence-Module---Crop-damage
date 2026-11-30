@@ -18,7 +18,7 @@ import { Slider as UiSlider } from "@/components/ui/slider";
 import { Table as UiTable } from "@/components/ui/table";
 
 export function Spinner() {
-  return <LoaderCircle className="size-(--icon) shrink-0 animate-spin" aria-hidden />;
+  return <LoaderCircle className="size-(--icon-sm) shrink-0 animate-spin" aria-hidden />;
 }
 
 interface ButtonLook {
@@ -33,7 +33,7 @@ interface ButtonLook {
 export const MENU_ITEM = "text-xs [&_svg:not([class*='size-'])]:size-(--icon)";
 
 const buttonClass = ({ size = "default", block }: ButtonLook, className?: string) => cn(
-  "text-xs shadow-none [&_svg:not([class*='size-'])]:size-(--icon)", size === "sm" ? "h-7 px-2.5 has-[>svg]:px-2 gap-1.5" : "h-8 px-3",
+  "text-[11px]/[14px] tracking-[0.055px] shadow-none [&_svg:not([class*='size-'])]:size-(--icon)", size === "sm" ? "h-6 px-2.5 has-[>svg]:px-2 gap-1.5" : "h-8 px-3",
   block && "h-auto min-h-8 w-full py-1.5 text-balance whitespace-normal", className,
 );
 
@@ -131,7 +131,7 @@ export function Note({ tone = "neutral", action, role, className, children, ...r
 function Field({ id, label, hideLabel, children }: { id: string; label: string; hideLabel?: boolean; children: ReactNode }) {
   return (
     <div className="grid min-w-0 gap-1.5">
-      <Label htmlFor={id} className={hideLabel ? "sr-only" : "text-xs"}>{label}</Label>
+      <Label htmlFor={id} className={hideLabel ? "sr-only" : "text-xs leading-4"}>{label}</Label>
       {children}
     </div>
   );
@@ -152,7 +152,7 @@ export function Select({ label, hideLabel, className, children, ...rest }:
   const id = useId();
   return (
     <Field id={id} label={label} hideLabel={hideLabel}>
-      <div className="*:w-full [&_svg]:size-(--icon)">
+      <div className="*:w-full [&_svg]:size-(--icon-lg)">
         <NativeSelect {...rest} id={id} size="sm"
           className={cn("rounded-md bg-background px-2 pr-8 text-xs text-ellipsis shadow-none", className)}>
           {children}
@@ -177,7 +177,7 @@ export function Checkbox({ checked, onChange, children }: {
   const id = useId();
   return (
     <div className="flex items-center gap-2">
-      <UiCheckbox id={id} checked={checked} onCheckedChange={(next) => onChange(next === true)} className="shadow-none [&_svg]:size-(--icon)" />
+      <UiCheckbox id={id} checked={checked} onCheckedChange={(next) => onChange(next === true)} className="shadow-none [&_svg]:size-(--icon-sm)" />
       <Label htmlFor={id} className="text-xs font-normal">{children}</Label>
     </div>
   );

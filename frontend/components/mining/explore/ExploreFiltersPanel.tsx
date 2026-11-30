@@ -15,7 +15,7 @@ export default function ExploreFiltersPanel({ explore, onClose }: { explore: Exp
     <section id="explore-filters" className="filters" aria-label="Image filters">
       <header>
         <h2>Filters</h2>
-        <IconButton label="Close filters" onClick={onClose}><X aria-hidden /></IconButton>
+        <IconButton label="Close filters" onClick={onClose}><X className="size-(--icon-lg)" aria-hidden /></IconButton>
       </header>
       <div className="filters-body">
         <div className="grid gap-2">
@@ -24,7 +24,7 @@ export default function ExploreFiltersPanel({ explore, onClose }: { explore: Exp
         </div>
 
         <div className="grid gap-2">
-          <Select label="Satellites" value={filters.satellite} disabled={!satellite} aria-describedby="satellite-about"
+          <Select label="Satellites" className="font-medium" value={filters.satellite} disabled={!satellite} aria-describedby="satellite-about"
             onChange={(e) => changeFilters({ satellite: e.target.value })}>
             {!satellite && <option value={filters.satellite}>Loading satellites…</option>}
             {satellites.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
@@ -35,7 +35,7 @@ export default function ExploreFiltersPanel({ explore, onClose }: { explore: Exp
         <div className="grid gap-3">
           <div className="flex justify-between text-xs font-medium">
             <span>Cloud coverage</span>
-            <span className="tabular-nums">{hasCloud ? `0–${filters.maxCloud}%` : "Not used"}</span>
+            <span className="text-[10px]/[12px] tabular-nums">{hasCloud ? `0–${filters.maxCloud}%` : "Not used"}</span>
           </div>
           <Slider aria-label="Highest cloud coverage" value={[filters.maxCloud]} min={0} max={100} step={1}
             disabled={!hasCloud} onValueChange={([maxCloud]) => changeFilters({ maxCloud })} />

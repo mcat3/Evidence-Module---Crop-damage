@@ -41,7 +41,7 @@ export default function DateRangePicker({ start, end, onChange }: {
   return (
     <Popover open={open} onOpenChange={(next) => { setOpen(next); setFirst(null); }}>
       <PopoverTrigger asChild>
-        <Button variant="outline" className="w-full justify-between font-normal tabular-nums" aria-label={`Date range: ${text}`}>
+        <Button variant="outline" className="w-full justify-between text-xs tracking-normal tabular-nums" aria-label={`Date range: ${text}`}>
           {text} <CalendarIcon className="text-muted-foreground" aria-hidden />
         </Button>
       </PopoverTrigger>
@@ -50,7 +50,7 @@ export default function DateRangePicker({ start, end, onChange }: {
           defaultMonth={new Date(last.getFullYear(), last.getMonth() - (months - 1))}
           startMonth={new Date(2000, 0)} endMonth={today} disabled={{ after: today }}
           selected={selected} onSelect={(_, day) => pick(day)}
-          className="text-xs [--cell-size:--spacing(7)] [&_button]:text-xs [&_svg]:size-(--icon)!" />
+          className="explore-calendar [--cell-size:--spacing(7)]" />
         <p className="border-t px-3 py-2 text-[11px] text-muted-foreground" aria-live="polite">
           {first ? `From ${format(first, "d MMM yyyy")}. Now choose the other date.` : "Choose the first date."}
         </p>
