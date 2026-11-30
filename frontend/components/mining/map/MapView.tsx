@@ -11,8 +11,9 @@ import { GeoJSON, MapContainer, ScaleControl, TileLayer, useMap } from "react-le
 
 import { artifactUrl, fetchGeoJSON, type Job } from "@/lib/mining/api";
 import type { Area } from "@/lib/mining/explore";
-import { fixed, km2, polygonAreaKm2 } from "@/lib/mining/format";
+import { fixed, polygonAreaKm2 } from "@/lib/mining/format";
 import { BASEMAPS, SATELLITE_LABELS_URL, mineralColor, type Basemap, type RasterLayer, type Role, type VectorLayer } from "@/lib/mining/layers";
+import AreaLabel, { areaLabel, placeAreaLabel } from "./AreaLabel";
 import { CornerImageOverlay } from "./CornerImageOverlay";
 import ExploreLayers, { type ExploreMap } from "./ExploreLayers";
 import MapControls from "./MapControls";
@@ -203,30 +204,34 @@ function toArea(layer: L.Layer, shape: string): Area | null {
   return geometry.type === "Polygon" && polygonAreaKm2(geometry) > 0 ? geometry : null;
 }
 
-/** Size in km² of the shape being drawn, with the pointer as its next corner. */
-function drawingSize(layer: L.Layer, pointer: L.LatLng): number {
-  if (layer instanceof L.Circle) return (Math.PI * layer.getRadius() ** 2) / 1e6;
-  if (layer instanceof L.Rectangle) return polygonAreaKm2(layer.toGeoJSON().geometry as Polygon);
-  if (!(layer instanceof L.Polyline)) return 0;
-  const corners = [...(layer.getLatLngs() as L.LatLng[]), pointer];
-  if (corners.length < 3) return 0;
-  return polygonAreaKm2({ type: "Polygon", coordinates: [[...corners, corners[0]].map(({ lng, lat }) => [lng, lat])] });
+/** The shape being drawn, with the pointer as its next corner. Null until it has a size. */
+function drawnSoFar(layer: L.Layer, pointer: L.LatLng): Polygon | null {
+  let shape: Polygon | null = null;
+  if (layer instanceof L.Circle) {
+    if (layer.getRadius() > 0) shape = L.PM.Utils.circleToPolygon(layer, 64).toGeoJSON().geometry as Polygon;
+  } else if (layer instanceof L.Rectangle) {
+    shape = layer.toGeoJSON().geometry as Polygon;
+  } else if (layer instanceof L.Polyline) {
+    const corners = [...(layer.getLatLngs() as L.LatLng[]), pointer];
+    if (corners.length > 2) shape = { type: "Polygon", coordinates: [[...corners, corners[0]].map(({ lng, lat }) => [lng, lat])] };
+  }
+  return shape && polygonAreaKm2(shape) > 0 ? shape : null;
 }
 
-/** Shows the size beside the pointer while drawing. */
+/** Shows the size inside the shape while it is being drawn. */
 function DrawingSize() {
   const map = useMap();
   useEffect(() => {
     let layer: L.Layer | null = null;
-    const label = L.tooltip({ direction: "right", offset: [14, 0], className: "drawing-size" });
+    const label = areaLabel("drawing-size");
     const onStart = (e: { workingLayer: L.Layer }) => { layer = e.workingLayer; };
     const onEnd = () => {
       layer = null;
       label.remove();
     };
     const onMove = ({ latlng }: L.LeafletMouseEvent) => {
-      const size = layer ? drawingSize(layer, latlng) : 0;
-      if (size > 0) label.setLatLng(latlng).setContent(km2(size)).addTo(map);
+      const shape = layer && drawnSoFar(layer, latlng);
+      if (shape) placeAreaLabel(map, label, shape);
       else label.remove();
     };
     map.on("pm:drawstart", onStart);
@@ -432,6 +437,7 @@ export default function MapView(props: MapViewProps) {
     return job?.aoi_geojson ? L.geoJSON(job.aoi_geojson).getBounds() : null;
   };
   const bounds = fitBounds();
+  const shownArea = explore ? explore.area : props.drawnAoi;
 
   return (
     <>
@@ -467,6 +473,7 @@ export default function MapView(props: MapViewProps) {
       <DrawControl tool={props.drawTool} aoi={props.drawnAoi} uploaded={props.uploadedAoi} exploring={!!explore}
         onAoiDrawn={props.onAoiDrawn} onExploreArea={explore?.onArea} onToolChange={props.onDrawToolChange} />
       <DrawingSize />
+      <AreaLabel area={shownArea?.type === "Polygon" ? shownArea : null} />
       <ResizeWatcher />
       <ScaleControl position="bottomleft" imperial={false} />
     </MapContainer>

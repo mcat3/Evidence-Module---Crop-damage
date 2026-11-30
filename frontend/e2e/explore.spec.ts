@@ -226,6 +226,61 @@ test("every AOI tool works and shows the size while drawing", async ({ page }) =
   await expect(drawnArea(page)).toHaveCount(1);
 });
 
+/** Where the size label is compared with the AOI's outline on screen. */
+async function labelPosition(page: Page) {
+  const label = (await page.locator(".aoi-size").boundingBox())!;
+  const area = (await drawnArea(page).boundingBox())!;
+  return {
+    inside: label.x >= area.x && label.y >= area.y && label.x + label.width <= area.x + area.width && label.y + label.height <= area.y + area.height,
+    above: label.y + label.height <= area.y + 1,
+  };
+}
+
+test("the AOI's size is shown inside it, or above it when it's too small on screen", async ({ page }) => {
+  await openExplore(page);
+  await chooseTool(page, "Rectangle");
+  const box = (await map(page).boundingBox())!;
+  const at = (x: number, y: number) => [box.x + box.width * x, box.y + box.height * y] as const;
+  await page.mouse.move(...at(0.5, 0.4));
+  await page.mouse.click(...at(0.5, 0.4));
+  await page.mouse.move(...at(0.7, 0.65), { steps: 8 });
+  const drawing = (await page.locator(".drawing-size").boundingBox())!; // inside the box, not beside the pointer
+  expect(drawing.x).toBeGreaterThan(at(0.5, 0.4)[0]);
+  expect(drawing.x + drawing.width).toBeLessThan(at(0.7, 0.65)[0] - 20);
+  await page.mouse.click(...at(0.7, 0.65));
+
+  const label = page.locator(".aoi-size");
+  await expect(label).toHaveCount(1); // stays after drawing
+  await expect(label).toHaveText((await page.getByTestId("explore-area-size").textContent())!);
+  expect((await labelPosition(page)).inside).toBe(true);
+
+  for (let i = 0; i < 6; i++) {
+    await page.getByRole("button", { name: "Zoom out" }).click();
+    await page.waitForTimeout(500); // Leaflet ignores clicks while it is zooming
+  }
+  expect((await labelPosition(page)).above).toBe(true);
+  await page.getByRole("button", { name: "Zoom to area" }).click();
+  await expect.poll(async () => (await labelPosition(page)).inside).toBe(true);
+
+  await topBar(page).getByRole("button", { name: "Discard" }).click();
+  await expect(label).toHaveCount(0);
+});
+
+test("the size stays inside a U-shaped AOI, whose centre is outside it", async ({ page }) => {
+  await openExplore(page);
+  const u = [[82, 22], [83, 22], [83, 23], [82.7, 23], [82.7, 22.2], [82.2, 22.2], [82.2, 23], [82, 23], [82, 22]];
+  await page.getByTestId("aoi-file").setInputFiles({
+    name: "u.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ type: "Polygon", coordinates: [u] })),
+  });
+  await expect(page.locator(".aoi-size")).toHaveCount(1);
+  await page.waitForTimeout(1000); // let the map finish moving
+  const label = (await page.locator(".aoi-size").boundingBox())!;
+  const area = (await drawnArea(page).boundingBox())!;
+  const middle = (label.x + label.width / 2 - area.x) / area.width;
+  expect(middle).toBeGreaterThan(0.8); // the middle of the wider arm, which spans 0.7 to 1
+  expect(middle).toBeLessThan(0.9);
+});
+
 test("AOI info, download and discard work, and every action is also in the sidebar", async ({ page }) => {
   const searches = await openExplore(page);
   for (const name of ["Rectangle", "Circle", "Point", "Polygon", "Upload"]) {

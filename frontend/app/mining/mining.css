@@ -355,6 +355,11 @@
 }
 
 /* Leaflet's stylesheet is not in a layer, so this can't be either. */
+.mining-app .aoi-size {
+  padding: 1px 6px; border: 0; border-radius: 4px; background: var(--primary); color: var(--primary-foreground);
+  box-shadow: var(--shadow-control); font: 500 11px/16px var(--font-sans, inherit); font-variant-numeric: tabular-nums;
+}
+.mining-app .aoi-size::before { display: none; }
 @media (max-width: 860px) {
   .mining-app .leaflet-bottom.leaflet-left { bottom: 34px; }
 }

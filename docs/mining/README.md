@@ -71,7 +71,7 @@ The top bar shows the open section's name, with shortcuts for **Draw AOI** and *
 Explore finds public satellite images. It doesn't start analyses, and its AOI is separate from the one in **New**.
 
 1. Opening Explore searches the part of the map you can see. After you move the map, choose **Search this area** to search again. Click an image to see it on the map.
-2. Create an AOI by drawing a rectangle, circle, point or polygon, or by uploading a file. It is searched straight away, and again whenever you change the filters.
+2. Create an AOI by drawing a rectangle, circle, point or polygon, or by uploading a file. Its size is shown inside it on the map, or just above it if it's too small to fit. It is searched straight away, and again whenever you change the filters.
 3. Click images to select them, and click again to deselect them. The **All** and **Selected** tabs appear at the top of the sidebar once there is an AOI. **All** shows the search results, and **Selected** shows your choices, even if they came from another satellite. The map shows one image at a time.
 4. **Save** keeps the AOI, filters and selected image IDs, but not the images. Reopen it from **Saved areas**, which appears when there is no AOI. **Download** saves the AOI as GeoJSON. **Discard** clears the AOI and selection without asking, but doesn't delete a saved area. Saved areas can't be deleted from the site yet.
 
