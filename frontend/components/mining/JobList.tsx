@@ -28,7 +28,7 @@ function Thumbnail({ job }: { job: JobSummary }) {
   );
 }
 
-function Fact({ Icon, label, children }: { Icon: LucideIcon; label: string; children: ReactNode }) {
+export function Fact({ Icon, label, children }: { Icon: LucideIcon; label: string; children: ReactNode }) {
   return (
     <span className="job-fact">
       <Icon aria-hidden />

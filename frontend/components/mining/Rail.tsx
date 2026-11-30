@@ -1,14 +1,15 @@
 "use client";
 
-import { FileText, Images, Layers, PanelLeftClose, PanelLeftOpen, Pickaxe, SquareDashedMousePointer, Sprout, type LucideIcon } from "lucide-react";
+import { Compass, FileText, Images, Layers, PanelLeftClose, PanelLeftOpen, Pickaxe, SquareDashedMousePointer, Sprout, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-export type Section = "analyses" | "new" | "layers" | "report";
+export type Section = "explore" | "analyses" | "new" | "layers" | "report";
 
 export const SECTIONS: { id: Section; label: string; Icon: LucideIcon }[] = [
+  { id: "explore", label: "Explore", Icon: Compass },
   { id: "analyses", label: "Analyses", Icon: Images },
   { id: "new", label: "New", Icon: SquareDashedMousePointer },
   { id: "layers", label: "Layers", Icon: Layers },

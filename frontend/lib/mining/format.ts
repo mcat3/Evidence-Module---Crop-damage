@@ -12,6 +12,10 @@ export function fixed(value: number, digits = 1): string {
   return value.toFixed(digits);
 }
 
+/** "46,103.11 km²" */
+export const km2 = (value: number) =>
+  `${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km²`;
+
 export function bytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 ** 2) return `${(n / 1024).toFixed(0)} KB`;

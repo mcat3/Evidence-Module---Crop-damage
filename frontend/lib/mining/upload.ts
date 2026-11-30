@@ -53,7 +53,7 @@ export function parseAoi(text: string): Polygon {
     throw new Error("it is not valid JSON");
   }
   const found = polygons(json);
-  if (found.length !== 1) throw new Error(`it has ${found.length} polygons, and an analysis needs exactly one`);
+  if (found.length !== 1) throw new Error(`it has ${found.length} polygons, and exactly one is needed`);
   const rings = found[0];
   if (!Array.isArray(rings) || rings.length === 0) throw new Error("its coordinates are missing");
   return { type: "Polygon", coordinates: rings.map(ring) };

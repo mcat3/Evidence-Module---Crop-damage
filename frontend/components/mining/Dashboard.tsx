@@ -1,7 +1,7 @@
 "use client";
 
 import type { Polygon } from "geojson";
-import { ArrowUpDown, ListFilter } from "lucide-react";
+import { ArrowUpDown, ListFilter, Search } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -11,10 +11,15 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { api, type Job, type JobSummary } from "@/lib/mining/api";
+import { IMAGE_SORTS, type ImageSort } from "@/lib/mining/explore";
 import { NO_FILTERS, SORT_LABELS, filterJobs, hasFilters, sortJobs, type SortOrder } from "@/lib/mining/jobs";
 import type { Basemap, RasterLayer, Role, VectorLayer } from "@/lib/mining/layers";
 import { MAX_UPLOAD_BYTES, parseAoi } from "@/lib/mining/upload";
 import CustomAoiPanel, { RunProgress } from "./CustomAoiPanel";
+import ExploreDialogs from "./explore/ExploreDialogs";
+import ExploreFiltersPanel from "./explore/ExploreFiltersPanel";
+import ExplorePanel from "./explore/ExplorePanel";
+import { useExplore } from "./explore/useExplore";
 import FiltersPanel from "./FiltersPanel";
 import IconButton from "./IconButton";
 import JobList from "./JobList";
@@ -35,6 +40,28 @@ const RASTER_NAMES: Record<RasterLayer, string> = {
   rgb: "True-color RGB", false_color: "False-color SWIR", ndvi: "NDVI", landcover: "ML classification", none: "",
 };
 
+function SortMenu<T extends string>({ value, options, onChange }: {
+  value: T; options: Record<T, string>; onChange: (value: T) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="tool-button" aria-label={`Sort: ${options[value]}`} title="Sort">
+          <ArrowUpDown aria-hidden />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel className="text-xs">Sort by</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as T)}>
+          {Object.entries<string>(options).map(([id, label]) => (
+            <DropdownMenuRadioItem key={id} value={id} className="text-xs">{label}</DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function setUrlJob(id: string | null) {
   const url = new URL(window.location.href);
   if (id) url.searchParams.set("job", id);
@@ -52,6 +79,11 @@ export default function Dashboard() {
 
   const [section, setSection] = useState<Section>("analyses");
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const exploring = section === "explore";
+  const explore = useExplore(exploring);
+  /** Null until changed: open at first, except on phones, where it would cover the map. */
+  const [imageFilters, setImageFilters] = useState<boolean | null>(null);
+  const imageFiltersOpen = exploring && (imageFilters ?? !window.matchMedia("(max-width: 860px)").matches);
   const sidebarBody = useRef<HTMLDivElement>(null);
 
   /** Changes after each submission, which resets the new-analysis form. */
@@ -173,23 +205,29 @@ export default function Dashboard() {
     });
 
   const draw = (tool: DrawTool) => {
-    goTo("new");
+    if (!exploring) goTo("new");
     setDrawTool(tool);
   };
 
   const startDraw = () => {
     if (section === "new" && sidebarOpen) return;
-    draw(drawnAoi ? "off" : "rectangle");
+    goTo("new");
+    setDrawTool(drawnAoi ? "off" : "rectangle");
   };
 
   const chooseFile = () => fileInput.current?.click();
 
-  /** Reads the file here in the browser. Nothing is sent until an analysis is started. */
+  /** Reads the file here in the browser. Only its outline is used: Explore searches it straight away, and New sends it when an analysis starts. */
   const upload = async (file: File) => {
     try {
       if (file.size > MAX_UPLOAD_BYTES) throw new Error("it is larger than 1 MB");
       const geometry = parseAoi(await file.text());
       setError(null);
+      if (exploring) {
+        setDrawTool("off");
+        explore.createArea(geometry, true);
+        return;
+      }
       setDrawnAoi(geometry);
       setUploadedAoi({ geometry });
       goTo("new");
@@ -212,10 +250,10 @@ export default function Dashboard() {
 
   return (
     <main className="mining-app" data-sidebar={sidebarOpen ? "open" : "closed"}
-      data-size={section === "analyses" ? "list" : "wide"}>
+      data-size={section === "analyses" || exploring ? "list" : "wide"}>
       <Rail section={section} open={sidebarOpen} onSelect={(id) => (id === "new" ? startDraw() : goTo(id))}
         onToggle={toggleSidebar} />
-      <TopBar onDraw={draw} onUpload={chooseFile} />
+      <TopBar explore={exploring ? explore : null} onDraw={draw} onUpload={chooseFile} />
       <input ref={fileInput} type="file" accept=".geojson,.json,application/geo+json,application/json" hidden
         data-testid="aoi-file" onChange={(e) => {
           const file = e.target.files?.[0];
@@ -227,23 +265,18 @@ export default function Dashboard() {
         <div className="sidebar-head">
           <h2>{SECTIONS.find((s) => s.id === section)?.label}</h2>
           <ServiceStatusDot status={status} />
+          {exploring && (
+            <div className="sidebar-tools">
+              <SortMenu<ImageSort> value={explore.sort} options={IMAGE_SORTS} onChange={explore.setSort} />
+              <IconButton className="tool-button" label="Filters" aria-expanded={imageFiltersOpen}
+                aria-controls="explore-filters" onClick={() => setImageFilters(!imageFiltersOpen)}>
+                <ListFilter aria-hidden />
+              </IconButton>
+            </div>
+          )}
           {section === "analyses" && (
             <div className="sidebar-tools">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button type="button" className="tool-button" aria-label={`Sort: ${SORT_LABELS[sort]}`} title="Sort">
-                    <ArrowUpDown aria-hidden />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel className="text-xs">Sort by</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup value={sort} onValueChange={(value) => setSort(value as SortOrder)}>
-                    {Object.entries(SORT_LABELS).map(([id, label]) => (
-                      <DropdownMenuRadioItem key={id} value={id} className="text-xs">{label}</DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <SortMenu<SortOrder> value={sort} options={SORT_LABELS} onChange={setSort} />
               <IconButton className="tool-button" label={hasFilters(filters) ? "Filters (on)" : "Filters"}
                 aria-expanded={filtersOpen} aria-controls="job-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
                 <ListFilter aria-hidden />
@@ -273,6 +306,10 @@ export default function Dashboard() {
           )}
 
           {/* Hidden sections stay mounted, so the form and the integrity result survive switching. */}
+          <div {...panel("explore")}>
+            <ExplorePanel explore={explore} tool={drawTool} onTool={setDrawTool} onUpload={chooseFile} />
+          </div>
+
           <div {...panel("analyses")}>
             <Button block onClick={loadDemo} loading={!!loading}>Load Pre-Computed Demo (Gevra Mine 2021 vs 2024)</Button>
             <Button block variant="outline" onClick={startDraw}>Draw a custom AOI for a live run</Button>
@@ -330,11 +367,22 @@ export default function Dashboard() {
       </div>
 
       <div className="map-area">
-        <MapView job={job} basemap={basemap} onBasemap={setBasemap} raster={raster} vectors={vectors} opacity={opacity}
+        <MapView job={exploring ? null : job} basemap={basemap} onBasemap={setBasemap} raster={raster} vectors={vectors} opacity={opacity}
           swipe={swipe} singleRole={singleRole} swipeRatio={ratio} uploadedAoi={uploadedAoi}
-          drawTool={drawTool} drawnAoi={drawnAoi} onAoiDrawn={setDrawnAoi} onDrawToolChange={setDrawTool} />
+          drawTool={drawTool} drawnAoi={drawnAoi} onAoiDrawn={setDrawnAoi} onDrawToolChange={setDrawTool} focus={explore.focus}
+          explore={exploring
+            ? { area: explore.area, image: explore.current, onArea: explore.createArea, onView: explore.onView } : null} />
 
-        {result && swipe && (raster !== "none" || vectors.has("landcover_polygons")) && (
+        {exploring && explore.moved && drawTool === "off" && (
+          <div className="map-search">
+            <Button size="sm" variant="outline" icon={<Search aria-hidden />} onClick={explore.searchView}>Search this area</Button>
+          </div>
+        )}
+        {imageFiltersOpen && sidebarOpen && (
+          <ExploreFiltersPanel explore={explore} onClose={() => setImageFilters(false)} />
+        )}
+
+        {!exploring && result && swipe && (raster !== "none" || vectors.has("landcover_polygons")) && (
           <SwipeHandle ratio={ratio} onChange={setRatio}
             leftLabel={`Baseline · ${scenes?.baseline?.acquired.slice(0, 10) ?? job?.baseline_date}`}
             rightLabel={`Target · ${scenes?.target.acquired.slice(0, 10) ?? job?.target_date}`} />
@@ -344,7 +392,7 @@ export default function Dashboard() {
           <FiltersPanel filters={filters} onChange={setFilters} onClose={() => setFiltersOpen(false)} />
         )}
 
-        {result && (
+        {!exploring && result && (
           <div className="map-caption">
             {raster !== "none" ? RASTER_NAMES[raster] : "Basemap only"}
             {swipe ? " · drag the divider to compare dates" : ` · ${singleRole === "baseline" ? "baseline" : "target"} date`}
@@ -352,6 +400,7 @@ export default function Dashboard() {
         )}
         {loading && <div className="map-toast" role="status"><Spinner /> {loading}</div>}
       </div>
+      <ExploreDialogs explore={explore} />
     </main>
   );
 }

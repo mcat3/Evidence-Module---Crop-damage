@@ -5,17 +5,24 @@ import "@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css";
 import L from "@/lib/leaflet-global";
 import "@geoman-io/leaflet-geoman-free";
 
-import type { Feature, FeatureCollection, Polygon } from "geojson";
+import type { Feature, FeatureCollection, Geometry, Polygon } from "geojson";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GeoJSON, MapContainer, ScaleControl, TileLayer, useMap } from "react-leaflet";
 
 import { artifactUrl, fetchGeoJSON, type Job } from "@/lib/mining/api";
-import { fixed } from "@/lib/mining/format";
+import type { Area } from "@/lib/mining/explore";
+import { fixed, km2, polygonAreaKm2 } from "@/lib/mining/format";
 import { BASEMAPS, SATELLITE_LABELS_URL, mineralColor, type Basemap, type RasterLayer, type Role, type VectorLayer } from "@/lib/mining/layers";
 import { CornerImageOverlay } from "./CornerImageOverlay";
+import ExploreLayers, { type ExploreMap } from "./ExploreLayers";
 import MapControls from "./MapControls";
 
-export type DrawTool = "off" | "rectangle" | "polygon";
+/** Circles and points are only for Explore. */
+export type DrawTool = "off" | "rectangle" | "polygon" | "circle" | "point";
+
+const SHAPES: Record<Exclude<DrawTool, "off">, string> = {
+  rectangle: "Rectangle", polygon: "Polygon", circle: "Circle", point: "CircleMarker",
+};
 
 export interface MapViewProps {
   job: Job | null;
@@ -32,6 +39,10 @@ export interface MapViewProps {
   uploadedAoi: { geometry: Polygon } | null;
   onAoiDrawn: (aoi: Polygon | null) => void;
   onDrawToolChange: (tool: DrawTool) => void;
+  /** Null outside Explore. In Explore, the analysis area is hidden but kept. */
+  explore: ExploreMap | null;
+  /** A new object moves the map to this place. */
+  focus: { geometry: Geometry } | null;
 }
 
 const PANES: Record<string, { zIndex: number; side: "before" | "after" }> = {
@@ -173,17 +184,73 @@ function FitToAoi({ job }: { job: Job | null }) {
   return null;
 }
 
+function FitToFocus({ focus }: { focus: { geometry: Geometry } | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (focus) map.fitBounds(L.geoJSON(focus.geometry).getBounds(), { padding: [56, 56], maxZoom: 14 });
+  }, [map, focus]);
+  return null;
+}
+
 const AREA_COLOR = "#3b5bdb";
 const DRAW_STYLE: L.PathOptions = { color: AREA_COLOR, weight: 2.5, fillColor: AREA_COLOR, fillOpacity: 0.12 };
 
-function DrawControl({ tool, aoi, uploaded, onAoiDrawn, onToolChange }: {
+/** Turns a drawn shape into an Explore area. Returns null if it has no size, such as after two clicks in one place. */
+function toArea(layer: L.Layer, shape: string): Area | null {
+  const outline = shape === "Circle" ? L.PM.Utils.circleToPolygon(layer as L.Circle, 64) : layer as L.Polygon | L.CircleMarker;
+  const { geometry } = outline.toGeoJSON();
+  if (geometry.type === "Point") return geometry;
+  return geometry.type === "Polygon" && polygonAreaKm2(geometry) > 0 ? geometry : null;
+}
+
+/** Size in km² of the shape being drawn, with the pointer as its next corner. */
+function drawingSize(layer: L.Layer, pointer: L.LatLng): number {
+  if (layer instanceof L.Circle) return (Math.PI * layer.getRadius() ** 2) / 1e6;
+  if (layer instanceof L.Rectangle) return polygonAreaKm2(layer.toGeoJSON().geometry as Polygon);
+  if (!(layer instanceof L.Polyline)) return 0;
+  const corners = [...(layer.getLatLngs() as L.LatLng[]), pointer];
+  if (corners.length < 3) return 0;
+  return polygonAreaKm2({ type: "Polygon", coordinates: [[...corners, corners[0]].map(({ lng, lat }) => [lng, lat])] });
+}
+
+/** Shows the size beside the pointer while drawing. */
+function DrawingSize() {
+  const map = useMap();
+  useEffect(() => {
+    let layer: L.Layer | null = null;
+    const label = L.tooltip({ direction: "right", offset: [14, 0], className: "drawing-size" });
+    const onStart = (e: { workingLayer: L.Layer }) => { layer = e.workingLayer; };
+    const onEnd = () => {
+      layer = null;
+      label.remove();
+    };
+    const onMove = ({ latlng }: L.LeafletMouseEvent) => {
+      const size = layer ? drawingSize(layer, latlng) : 0;
+      if (size > 0) label.setLatLng(latlng).setContent(km2(size)).addTo(map);
+      else label.remove();
+    };
+    map.on("pm:drawstart", onStart);
+    map.on("pm:drawend", onEnd);
+    map.on("mousemove", onMove);
+    return () => {
+      map.off("pm:drawstart", onStart);
+      map.off("pm:drawend", onEnd);
+      map.off("mousemove", onMove);
+      label.remove();
+    };
+  }, [map]);
+  return null;
+}
+
+function DrawControl({ tool, aoi, uploaded, exploring, onAoiDrawn, onExploreArea, onToolChange }: {
   tool: DrawTool; aoi: Polygon | null; uploaded: { geometry: Polygon } | null;
-  onAoiDrawn: (aoi: Polygon | null) => void; onToolChange: (t: DrawTool) => void;
+  exploring: boolean; onAoiDrawn: (aoi: Polygon | null) => void; onExploreArea?: (area: Area) => void;
+  onToolChange: (t: DrawTool) => void;
 }) {
   const map = useMap();
   const drawn = useRef<L.Polygon | null>(null);
-  const callbacks = useRef({ onAoiDrawn, onToolChange });
-  callbacks.current = { onAoiDrawn, onToolChange };
+  const callbacks = useRef({ onAoiDrawn, onExploreArea, onToolChange });
+  callbacks.current = { onAoiDrawn, onExploreArea, onToolChange };
 
   /** Makes a drawn or uploaded shape the current, editable area. */
   const adopt = useCallback((layer: L.Polygon) => {
@@ -200,13 +267,20 @@ function DrawControl({ tool, aoi, uploaded, onAoiDrawn, onToolChange }: {
 
   useEffect(() => {
     map.pm.setGlobalOptions({ pathOptions: DRAW_STYLE, templineStyle: DRAW_STYLE, hintlineStyle: { ...DRAW_STYLE, dashArray: "4 4" }, allowSelfIntersection: false } as L.PM.GlobalOptions);
-    const onCreate = (e: { layer: L.Layer }) => {
-      adopt(e.layer as L.Polygon);
+    const onCreate = (e: { layer: L.Layer; shape: string }) => {
+      const { onExploreArea: onArea } = callbacks.current;
+      if (onArea) {
+        const area = toArea(e.layer, e.shape);
+        e.layer.remove(); // ExploreLayers draws it instead
+        if (area) onArea(area);
+      } else {
+        adopt(e.layer as L.Polygon);
+      }
       callbacks.current.onToolChange("off");
     };
-    map.on("pm:create", onCreate as L.LeafletEventHandlerFn);
+    map.on("pm:create", onCreate);
     return () => {
-      map.off("pm:create", onCreate as L.LeafletEventHandlerFn);
+      map.off("pm:create", onCreate);
     };
   }, [map, adopt]);
 
@@ -220,8 +294,20 @@ function DrawControl({ tool, aoi, uploaded, onAoiDrawn, onToolChange }: {
 
   useEffect(() => {
     if (tool === "off") map.pm.disableDraw();
-    else map.pm.enableDraw(tool === "rectangle" ? "Rectangle" : "Polygon", { snappable: false });
+    else map.pm.enableDraw(SHAPES[tool], { snappable: false });
   }, [map, tool]);
+
+  // Explore has its own area, so the analysis area is taken off the map while Explore is open.
+  useEffect(() => {
+    const layer = drawn.current;
+    if (!layer) return;
+    if (exploring) {
+      layer.remove();
+    } else {
+      layer.addTo(map);
+      layer.pm.enable({ allowSelfIntersection: false });
+    }
+  }, [map, exploring]);
 
   useEffect(() => {
     if (!aoi && drawn.current) {
@@ -321,7 +407,7 @@ function VectorOverlays({ job, vectors, pane }: { job: Job; vectors: Set<VectorL
 
 export default function MapView(props: MapViewProps) {
   const [map, setMap] = useState<L.Map | null>(null);
-  const { job, basemap, raster, vectors, opacity, swipe, singleRole, swipeRatio } = props;
+  const { job, basemap, raster, vectors, opacity, swipe, singleRole, swipeRatio, explore } = props;
   const result = job?.status === "SUCCESS" ? job.result : null;
   const shownJob = result ? job : null;
   const roles: Role[] = swipe ? ["baseline", "target"] : [singleRole];
@@ -335,8 +421,12 @@ export default function MapView(props: MapViewProps) {
   }, [result, raster]);
   const base = BASEMAPS[basemap];
 
-  /** The area being drawn or uploaded, otherwise the open job. */
+  /** In Explore, its area or image. Otherwise the analysis area, then the open job. */
   const fitBounds = (): L.LatLngBounds | null => {
+    if (explore) {
+      const geometry = explore.area ?? explore.image?.geometry;
+      return geometry ? L.geoJSON(geometry).getBounds() : null;
+    }
     if (props.drawnAoi) return L.geoJSON(props.drawnAoi).getBounds();
     if (result) return L.latLngBounds(result.image_bounds_wgs84);
     return job?.aoi_geojson ? L.geoJSON(job.aoi_geojson).getBounds() : null;
@@ -372,13 +462,16 @@ export default function MapView(props: MapViewProps) {
       )}
       <FitToJob job={shownJob} />
       <FitToAoi job={job} />
-      <DrawControl tool={props.drawTool} aoi={props.drawnAoi} uploaded={props.uploadedAoi} onAoiDrawn={props.onAoiDrawn}
-        onToolChange={props.onDrawToolChange} />
+      {explore && <ExploreLayers explore={explore} color={AREA_COLOR} />}
+      <FitToFocus focus={props.focus} />
+      <DrawControl tool={props.drawTool} aoi={props.drawnAoi} uploaded={props.uploadedAoi} exploring={!!explore}
+        onAoiDrawn={props.onAoiDrawn} onExploreArea={explore?.onArea} onToolChange={props.onDrawToolChange} />
+      <DrawingSize />
       <ResizeWatcher />
       <ScaleControl position="bottomleft" imperial={false} />
     </MapContainer>
     <MapControls map={map} basemap={basemap} onBasemap={props.onBasemap}
-      onFit={bounds && (() => { map?.flyToBounds(bounds, { padding: [56, 56], duration: 0.8 }); })} />
+      onFit={bounds && (() => { map?.flyToBounds(bounds, { padding: [56, 56], maxZoom: 16, duration: 0.8 }); })} />
     </>
   );
 }

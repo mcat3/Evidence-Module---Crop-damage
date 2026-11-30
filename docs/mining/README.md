@@ -42,10 +42,11 @@ Change ports and credentials with the `MINING_*` values in `.env` (see `.env.exa
 
 ## Dashboard
 
-Every control is in the left sidebar. The icon strip switches between four sections, links to the home page and AgriProof, and hides the sidebar to give the map more room. Job progress and errors show in every section. Switching sections keeps the area you drew, the form and the integrity result.
+Every control is in the left sidebar. The icon strip switches between five sections, links to the home page and AgriProof, and hides the sidebar to give the map more room. Job progress and errors show in every section. Switching sections keeps the area you drew, the form and the integrity result.
 
 | Section | Contents |
 |---------|----------|
+| **Explore** | Create an AOI and find satellite images of it. See [Explore](#explore) |
 | **Analyses** | Demo button and saved jobs. Finished jobs show an image, the satellite and the cloud cover. Sort them, or filter by target date, status and cloud cover |
 | **New** | Draw or upload an area, set the dates and start a job |
 | **Layers** | Basemap, swipe or single date, imagery, opacity, overlays and legends |
@@ -53,7 +54,7 @@ Every control is in the left sidebar. The icon strip switches between four secti
 
 The top bar has shortcuts for **Draw AOI** and **Upload AOI**. The map buttons change the background, zoom to the current area, and zoom in and out.
 
-- **Upload AOI:** choose a GeoJSON file (up to 1 MB) with exactly one polygon in longitude and latitude (WGS84). The browser checks the file, and only the area's outline is added to the map. Nothing is sent until you start an analysis.
+- **Upload AOI:** in Explore, the area is searched straight away. In other sections, it opens in **New**. Choose a GeoJSON file (up to 1 MB) with exactly one polygon in longitude and latitude (WGS84). The browser checks the file, and only the area's outline is added to the map. Outside Explore, nothing is sent until you start an analysis.
 - **Load Pre-Computed Demo (Gevra Mine 2021 vs 2024)** in Analyses opens the showcase instantly. Use `/mining?demo=1` to deep-link to it, or `/mining?job=<id>` for any job.
 - **Saved jobs:** Analyses lists the demo, completed jobs, and jobs that are running or failed.
 - **Split-screen swipe:** compares baseline and target imagery. In Layers, turn on True-color RGB, False-color SWIR, NDVI or the ML classification raster, then drag the divider. ML land-classification polygons swipe with the comparison. Mineral tags, new stockpiles and low-confidence zones are target-date products, so they show on the target side only.
@@ -64,6 +65,27 @@ The top bar has shortcuts for **Draw AOI** and **Upload AOI**. The map buttons c
   - **Verify Cryptographic Integrity**, which re-hashes every artifact stored in MinIO
   - PDF dossier and evidence JSON downloads
 - **Custom AOI:** in New, draw a rectangle or polygon (Leaflet-Geoman), choose the dates and run a live job. A stage tracker follows the Celery worker, and the results open automatically when it finishes (usually a few minutes, mostly spent downloading imagery).
+
+## Explore
+
+Explore finds public satellite images. It doesn't start analyses, and its AOI is separate from the one in **New**.
+
+1. Opening Explore searches the part of the map you can see. After you move the map, choose **Search this area** to search again. Click an image to see it on the map.
+2. Create an AOI by drawing a rectangle, circle, point or polygon, or by uploading a file. It is searched straight away, and again whenever you change the filters.
+3. Click images to select them, and click again to deselect them. **All** shows the search results, and **Selected** shows your choices, even if they came from another satellite. The map shows one image at a time.
+4. **Save** keeps the AOI, filters and selected image IDs, but not the images. Reopen it from **Saved areas**, which appears when there is no AOI. **Download** saves the AOI as GeoJSON. **Discard** clears the AOI and selection without asking, but doesn't delete a saved area. Saved areas can't be deleted from the site yet.
+
+The default filters are Sentinel-2, the last 12 months and up to 100% cloud. The other satellites are Landsat 8-9, MODIS SR 8-Day 250m, MODIS NBAR Daily, MODIS LST/E 8-Day and Sentinel-1 (RTC). Cloud cover is for the whole image, not just your AOI, and radar (Sentinel-1) has none. A search shows up to 500 of the newest images and says if there are more.
+
+**What is sent:** the mining API sends the area, dates, satellite and cloud limit to Microsoft's Planetary Computer. Your browser loads previews and map tiles from Microsoft directly. Nothing is sent until you open Explore.
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /api/explore/satellites` | Available satellites |
+| `POST /api/explore/search` | Find images by area, dates, satellite and cloud cover |
+| `POST /api/explore/images` | Look up saved images by ID |
+| `GET` or `POST /api/explore/areas` | List or save AOIs |
+| `POST /api/explore/areas/{id}` | Update a saved AOI |
 
 ## Local development
 

@@ -33,7 +33,22 @@ CREATE TABLE IF NOT EXISTS analysis_jobs (
 ALTER TABLE analysis_jobs ADD COLUMN IF NOT EXISTS stage TEXT;
 ALTER TABLE analysis_jobs ADD COLUMN IF NOT EXISTS error TEXT;
 CREATE INDEX IF NOT EXISTS analysis_jobs_aoi_idx ON analysis_jobs (aoi_id);
+CREATE TABLE IF NOT EXISTS explore_areas (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name        TEXT NOT NULL,
+    geom        GEOMETRY(Geometry, 4326) NOT NULL,
+    satellite   TEXT NOT NULL,
+    start_date  DATE NOT NULL,
+    end_date    DATE NOT NULL,
+    max_cloud   INTEGER NOT NULL,
+    images      JSONB NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 """
+
+AREA_COLUMNS = ("id, name, ST_AsGeoJSON(geom, 15)::json AS geometry, satellite, start_date, end_date, max_cloud, "
+                "images, created_at, updated_at")
 
 JOB_COLUMNS = """
     j.id, j.status, j.stage, j.error, j.is_demo, j.target_date, j.baseline_date, j.evidence_sha256,
@@ -111,3 +126,24 @@ def list_jobs(limit: int = 50) -> list[dict]:
 def delete_job(job_id) -> None:
     with connect() as conn:
         conn.execute("DELETE FROM aois WHERE id = (SELECT aoi_id FROM analysis_jobs WHERE id = %s)", (job_id,))
+
+
+def list_areas(limit: int = 200) -> list[dict]:
+    with connect() as conn:
+        return conn.execute(f"SELECT {AREA_COLUMNS} FROM explore_areas ORDER BY updated_at DESC LIMIT %s", (limit,)).fetchall()
+
+
+def save_area(area_id: uuid.UUID | None, area: dict) -> dict | None:
+    """Create an area, or update the one with this ID. Returns None if that ID doesn't exist."""
+    values = (area["name"], json.dumps(area["geometry"]), area["satellite"], area["start_date"], area["end_date"],
+              area["max_cloud"], Jsonb(area["images"]))
+    with connect() as conn:
+        if area_id is None:
+            return conn.execute(
+                "INSERT INTO explore_areas (name, geom, satellite, start_date, end_date, max_cloud, images) "
+                "VALUES (%s, ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), %s, %s, %s, %s, %s) "
+                f"RETURNING {AREA_COLUMNS}", values).fetchone()
+        return conn.execute(
+            "UPDATE explore_areas SET name = %s, geom = ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), satellite = %s, "
+            "start_date = %s, end_date = %s, max_cloud = %s, images = %s, updated_at = now() "
+            f"WHERE id = %s RETURNING {AREA_COLUMNS}", (*values, area_id)).fetchone()
