@@ -4,7 +4,8 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ServiceStatusDot, useServiceStatus } from "@/components/AppStatus";
-import { Badge, Button, Checkbox, Input, Note, Select, Spinner, type Tone } from "@/components/common";
+import DatePicker from "@/components/DatePicker";
+import { Badge, Button, Checkbox, Note, Select, Spinner, type Tone } from "@/components/common";
 import {
   api, errorMessage, type Aoi, type AssessRequest, type CropType, type DemoCase, type Envelope, type JobRow, type JobState,
   type PendingBody,
@@ -30,6 +31,8 @@ const DEMOS: Record<DemoName, { caseId: string; label: string }> = {
 const CROPS: [CropType, string][] = [
   ["soybean", "Soybean (Kharif)"], ["cotton", "Cotton (Kharif)"], ["sugarcane", "Sugarcane"], ["wheat", "Wheat (Rabi)"],
 ];
+/** The API doesn't accept a baseline before this. */
+const S2_START = "2017-04-01";
 const STATE_BADGE: Record<JobState, Tone> = { PENDING: "primary", RUNNING: "primary", COMPLETED: "success", FAILED: "danger" };
 const POLL_MS = 3000;
 const MAX_FAILED_POLLS = 10;
@@ -245,11 +248,8 @@ export default function AgriDashboard() {
             onClick={() => assessed && testDuplicate(assessed, duplicateMode)}>
             Test Duplicate AOI Detection
           </Button>
-          <Select label="Duplicate test mode" hideLabel value={duplicateMode}
-            onChange={(e) => setDuplicateMode(e.target.value as DuplicateMode)}>
-            <option value="shift15">shift 15 m east</option>
-            <option value="exact">exact resubmit</option>
-          </Select>
+          <Select<DuplicateMode> label="Duplicate test mode" hideLabel value={duplicateMode}
+            options={[["shift15", "shift 15 m east"], ["exact", "exact resubmit"]]} onChange={setDuplicateMode} />
         </div>
         <ServiceStatusDot status={service} />
       </div>
@@ -265,13 +265,9 @@ export default function AgriDashboard() {
               "Assessment request");
           }}>
             <div className="form-grid">
-              <Select label="Crop" value={crop} onChange={(e) => setCrop(e.target.value as CropType)}>
-                {CROPS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </Select>
-              <Input label="Baseline date" type="date" required value={baseline}
-                onChange={(e) => setBaseline(e.target.value)} />
-              <Input label="Target date" type="date" required value={target}
-                onChange={(e) => setTarget(e.target.value)} />
+              <Select label="Crop" value={crop} options={CROPS} onChange={setCrop} />
+              <DatePicker label="Baseline date" value={baseline} min={S2_START} onChange={setBaseline} />
+              <DatePicker label="Target date" value={target} min={S2_START} onChange={setTarget} />
             </div>
             <div className="form-actions">
               <Checkbox checked={force} onChange={setForce}>Force recompute (bypass dedup)</Checkbox>

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
-import { boxOnMap, drawRectangle, expect, layersOn, test } from "./helpers";
+import { boxOnMap, choose, chooseDate, drawRectangle, expect, layersOn, test } from "./helpers";
 
 const evidence = (page: Page) => page.getByTestId("evidence");
 const response = (page: Page) => page.getByTestId("response");
@@ -79,7 +79,7 @@ test("duplicate detection works for shifted and exact copies", async ({ page }) 
   await button.click();
   await expect(response(page)).toContainText("AOI shifted 15 m east");
   await expect(response(page)).toContainText("SPATIOTEMPORAL_OVERLAP");
-  await page.getByLabel("Duplicate test mode").selectOption("exact");
+  await choose(page, page.getByRole("combobox", { name: "Duplicate test mode" }), "exact resubmit");
   await button.click();
   await expect(response(page)).toContainText("exact resubmission");
   await expect(response(page)).toContainText("EXACT_FINGERPRINT");
@@ -94,14 +94,15 @@ test("a drawn area is submitted with the form values", async ({ page }) => {
   await page.getByRole("button", { name: "Draw rectangle" }).click();
   await drawRectangle(page, page.locator(".agri-map"), [0.45, 0.4], [0.6, 0.6]);
   await expect(page.getByTestId("aoi-hint")).toContainText("Parcel ready");
-  await page.getByLabel("Crop").selectOption("cotton");
+  await choose(page, page.getByRole("combobox", { name: "Crop" }), "Cotton (Kharif)");
+  await chooseDate(page, page, "Baseline date", "2023-08-01");
   await page.getByLabel("Force recompute").check();
   await run(page).click();
   await expect(response(page)).toContainText("422 REQUEST FAILED");
   await expect(response(page)).toContainText("aoi: stand-in reply");
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({
-    crop_type: "cotton", baseline_date: "2023-07-15", target_date: "2023-09-15", force_recompute: true, aoi: { type: "Polygon" },
+    crop_type: "cotton", baseline_date: "2023-08-01", target_date: "2023-09-15", force_recompute: true, aoi: { type: "Polygon" },
   });
   expect(sent[0].aoi.coordinates[0]).toHaveLength(5);
 });

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import type { Page } from "@playwright/test";
 
-import { boxOnMap, drawRectangle, expect, imagesOn, layersOn, overflowsSideways, test } from "./helpers";
+import { boxOnMap, choose, drawRectangle, expect, imagesOn, layersOn, optionsIn, overflowsSideways, showMonth, test } from "./helpers";
 
 /** Searches, saves, previews and map tiles are all answered by stand-ins, so nothing is sent to the catalogue or saved. */
 
@@ -17,8 +17,8 @@ const calendar = (page: Page) => page.getByRole("dialog", { name: "Choose dates"
 const day = (page: Page, date: string) => calendar(page).locator(`button[data-day="${date}"]`);
 const switcher = (page: Page, name: RegExp) => sidebar(page).getByRole("radio", { name });
 const filters = (page: Page) => page.getByRole("region", { name: "Image filters" });
-const satellite = (page: Page) => filters(page).getByLabel("Satellites", { exact: true });
-const frequency = (page: Page) => filters(page).getByLabel("Frequency", { exact: true });
+const satellite = (page: Page) => filters(page).getByRole("combobox", { name: "Satellites" });
+const frequency = (page: Page) => filters(page).getByRole("combobox", { name: "Frequency" });
 const areaLayers = async (page: Page) => (await layersOn(map(page))).filter((id) => id === "explore-aoi-0").length;
 const footprints = async (page: Page) => (await layersOn(map(page))).filter((id) => id === "explore-footprint-0").length;
 
@@ -76,8 +76,7 @@ async function chooseTool(page: Page, name: string) {
 /** Opens the calendar at March 2025. */
 async function openMarch2025(page: Page) {
   await dates(page).click();
-  await calendar(page).locator("select").nth(1).selectOption("2025");
-  await calendar(page).locator("select").nth(0).selectOption({ label: "Mar" });
+  await showMonth(page, calendar(page), 2025, 3);
 }
 
 async function drawArea(page: Page) {
@@ -99,8 +98,8 @@ test("Explore is the first button, and opening it searches the map view over the
     return `${date} ${new Date(year, month - 1).toLocaleString("en-GB", { month: "long" }).slice(0, 3)} ${year}`;
   };
   await expect(dates(page)).toHaveText(`${shown(searches[0].start_date)} – ${shown(today)}`);
-  await expect(satellite(page).getByRole("option")).toHaveText(SATELLITES.map(({ name }) => name));
-  await expect(satellite(page)).toHaveValue("sentinel-2");
+  expect(await optionsIn(page, satellite(page))).toEqual(SATELLITES.map(({ name }) => name));
+  await expect(satellite(page)).toHaveText("Sentinel-2");
   await expect(rows(page)).toHaveCount(3);
 
   // The top bar names the section. Like the AOI, the tabs come later.
@@ -135,7 +134,7 @@ test("creating an AOI searches it, and changing the filters searches it again", 
   expect(geometry).not.toEqual(searches[0].geometry);
   expect(geometry.coordinates[0]).toHaveLength(5);
 
-  await satellite(page).selectOption({ label: "Landsat 8-9" });
+  await choose(page, satellite(page), "Landsat 8-9");
   await expect.poll(() => searches.at(-1)).toMatchObject({ satellite: "landsat-8-9", geometry });
   await openMarch2025(page);
   await day(page, "3/10/2025").click();
@@ -145,7 +144,7 @@ test("creating an AOI searches it, and changing the filters searches it again", 
   await page.keyboard.press("Home");
   await expect.poll(() => searches.at(-1)).toMatchObject({ max_cloud: 0, geometry });
 
-  await satellite(page).selectOption({ label: "Sentinel-1 (RTC)" });
+  await choose(page, satellite(page), "Sentinel-1 (RTC)");
   await expect(filters(page).getByRole("slider")).toHaveAttribute("data-disabled");
   await expect.poll(() => searches.at(-1)?.satellite).toBe("sentinel-1");
 
@@ -183,19 +182,19 @@ test("frequency can be all, daily, weekly, monthly or a custom number of days", 
   const searches = await openExplore(page);
   expect(searches[0]).toMatchObject({ frequency: "all", frequency_days: null });
   await drawArea(page);
-  await expect(frequency(page).getByRole("option")).toHaveText(["All", "Daily", "Weekly", "Monthly", "Custom"]);
+  expect(await optionsIn(page, frequency(page))).toEqual(["All", "Daily", "Weekly", "Monthly", "Custom"]);
   await expect(frequency(page)).toHaveAccessibleDescription("Shows every image.");
   const days = filters(page).getByLabel("Number of days");
 
   for (const [id, text] of [["daily", "one image per day:"], ["weekly", "one image per 7 days, counted from your start date:"], ["monthly", "one image per calendar month:"]]) {
-    await frequency(page).selectOption(id);
+    await choose(page, frequency(page), id[0].toUpperCase() + id.slice(1));
     await expect.poll(() => searches.at(-1)).toMatchObject({ frequency: id, frequency_days: null });
     await expect(filters(page).locator("#frequency-about")).toContainText(text);
     await expect(days).toHaveCount(0);
   }
   await expect(sidebar(page).getByText("3 of 88 images shown, based on your frequency.")).toBeVisible();
 
-  await frequency(page).selectOption("custom");
+  await choose(page, frequency(page), "Custom");
   await expect(days).toHaveValue("10");
   await expect.poll(() => searches.at(-1)).toMatchObject({ frequency: "custom", frequency_days: 10 });
   await days.fill("45");
@@ -213,10 +212,10 @@ test("frequency can be all, daily, weekly, monthly or a custom number of days", 
   await expect(days).toHaveValue("45");
   await expect(filters(page).getByRole("alert")).toHaveCount(0);
 
-  await satellite(page).selectOption("sentinel-1");
+  await choose(page, satellite(page), "Sentinel-1 (RTC)");
   await expect(filters(page).locator("#frequency-about")).toContainText("the one covering the most of your area.");
   await filters(page).getByRole("button", { name: "Reset filters" }).click();
-  await expect(frequency(page)).toHaveValue("all");
+  await expect(frequency(page)).toHaveText("All");
   await expect.poll(() => searches.at(-1)).toMatchObject({ frequency: "all", frequency_days: null });
 });
 
@@ -231,7 +230,7 @@ test("text and icon sizes follow the chosen scale", async ({ page }) => {
   expect(await text(".topbar h2")).toBe("12px/16px/500");
   expect(await text("#explore-filters h2")).toBe("14px/20px/500");
   expect(await text("#explore-filters label")).toBe("12px/16px/500");
-  expect(await text("#explore-filters select")).toBe("12px/16px/500");
+  expect(await text('#explore-filters [role="combobox"]')).toBe("12px/16px/500");
   expect(await text('#explore-filters button[aria-label^="Date range"]')).toBe("12px/16px/500");
   expect(await text('#explore-filters button:has-text("Reset")')).toBe("11px/14px/500");
   expect(await text('.sidebar-head [role="radio"]')).toBe("12px/16px/500");
@@ -254,11 +253,11 @@ test("text and icon sizes follow the chosen scale", async ({ page }) => {
   await page.keyboard.press("Escape");
   await dates(page).click();
   await page.waitForTimeout(400);
-  expect(await text(".rdp-caption_label")).toBe("11px/14px/500");
+  expect(await text('.date-calendar [role="combobox"]')).toBe("11px/14px/500");
   expect(await text(".rdp-weekday")).toBe("10px/12px/500");
   expect(await text("button[data-day]")).toBe("12px/16px/500");
-  expect(await icon(".rdp-caption_label svg")).toBe(15);
-  expect(await icon(".explore-calendar nav svg")).toBe(16);
+  expect(await icon('.date-calendar [role="combobox"] svg')).toBe(15);
+  expect(await icon(".date-calendar nav svg")).toBe(16);
 });
 
 test("future dates can't be chosen", async ({ page }) => {
@@ -271,8 +270,8 @@ test("future dates can't be chosen", async ({ page }) => {
 
 test("the satellite list shows details of the chosen satellite", async ({ page }) => {
   await openExplore(page);
-  for (const { id, about } of SATELLITES) {
-    await satellite(page).selectOption(id);
+  for (const { name, about } of SATELLITES) {
+    await choose(page, satellite(page), name);
     await expect(filters(page).locator("#satellite-about")).toHaveText(about);
     await expect(satellite(page)).toHaveAccessibleDescription(about);
   }
@@ -307,7 +306,7 @@ test("images are selected, switched between All and Selected, and removed", asyn
   await expect(rows(page)).toHaveCount(1);
 
   // A different satellite's results don't change the selection.
-  await satellite(page).selectOption({ label: "Landsat 8-9" });
+  await choose(page, satellite(page), "Landsat 8-9");
   await expect(switcher(page, /^Selected \(1\)$/)).toBeVisible();
   await sidebar(page).getByRole("button", { name: /^Remove/ }).click();
   await expect(sidebar(page).getByText("No images selected")).toBeVisible();
@@ -746,9 +745,9 @@ test("a saved area reopens with its filters and images, and missing images are e
     geometry: FOOTPRINT, satellite: "landsat-8-9", start_date: "2025-01-01", end_date: "2025-06-30", max_cloud: 30,
     frequency: "custom", frequency_days: 21,
   });
-  await expect(frequency(page)).toHaveValue("custom");
+  await expect(frequency(page)).toHaveText("Custom");
   await expect(filters(page).getByLabel("Number of days")).toHaveValue("21");
-  await expect(satellite(page)).toHaveValue("landsat-8-9");
+  await expect(satellite(page)).toHaveText("Landsat 8-9");
 });
 
 test("loading, errors, no results and too many results are explained", async ({ page }) => {
@@ -761,7 +760,7 @@ test("loading, errors, no results and too many results are explained", async ({ 
     await held;
     await route.fulfill({ status: 502, json: { detail: "stand-in search error" } });
   });
-  await satellite(page).selectOption({ label: "Landsat 8-9" });
+  await choose(page, satellite(page), "Landsat 8-9");
   await expect(sidebar(page).locator(".image-skeleton")).toHaveCount(6);
   release();
   await expect(sidebar(page).getByRole("alert")).toContainText("stand-in search error");
@@ -784,9 +783,9 @@ test("a slow reply for an earlier search is ignored", async ({ page }) => {
     }
     return route.fulfill({ json: { images: [image("FRESH", "2026-11-28T00:00:00Z", 1)], truncated: false } });
   });
-  await satellite(page).selectOption({ label: "Landsat 8-9" });
+  await choose(page, satellite(page), "Landsat 8-9");
   await expect.poll(() => waiting).toBe(true);
-  await satellite(page).selectOption({ label: "Sentinel-1 (RTC)" });
+  await choose(page, satellite(page), "Sentinel-1 (RTC)");
   await expect(rows(page)).toHaveAttribute("title", "FRESH");
   release();
   await page.waitForTimeout(500);

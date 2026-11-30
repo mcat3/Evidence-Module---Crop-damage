@@ -1,7 +1,7 @@
 import { chromium, type Page } from "@playwright/test";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
-import { boxOnMap, drawRectangle, expect, imagesOn, layersOn, overflowsSideways, test } from "./helpers";
+import { boxOnMap, choose, chooseDate, dateButton, drawRectangle, expect, imagesOn, layersOn, overflowsSideways, test } from "./helpers";
 
 const map = (page: Page) => page.locator(".tp-map.maplibregl-map");
 /** The map on the left of the swipe, which covers the main one. */
@@ -72,6 +72,24 @@ test("the report's large numbers don't touch their labels, and their icon keeps 
   await expect(page.locator(".kpi-value .status-icon")).toHaveCSS("line-height", "10px"); // or its tick drops out of the circle
 });
 
+test("the home button is white, black on hover, and the same size as the other icon strip buttons", async ({ page }) => {
+  await page.goto("/mining");
+  const home = page.getByRole("link", { name: "Solaris home" });
+  await expect(home).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(home).toHaveCSS("color", "rgb(0, 0, 0)");
+  await home.hover();
+  await expect(home).toHaveCSS("background-color", "rgb(0, 0, 0)");
+  await expect(home).toHaveCSS("color", "rgb(255, 255, 255)");
+  await page.mouse.move(700, 600);
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    const [box, other] = [(await home.boundingBox())!, (await tab(page, "AOIs").boundingBox())!];
+    expect([box.width, box.height]).toEqual([other.width, other.height]);
+    if (size.width > 860) expect(box.x).toBe(other.x); // one column
+    else expect(box.y).toBe(other.y); // one row
+  }
+});
+
 test("every control can be found", async ({ page }) => {
   await page.goto("/mining");
   for (const name of ["Draw AOI", "Upload AOI", "Filter", "How it works", "Load demo", "Display"]) {
@@ -87,9 +105,10 @@ test("every control can be found", async ({ page }) => {
   for (const name of ["Rectangle", "Polygon", "Upload", "Run live analysis"]) {
     await expect(sidebar(page).getByRole("button", { name, exact: true })).toBeVisible();
   }
-  for (const label of ["Site name", "Compare with a baseline date", "Baseline date", "Target date"]) {
+  for (const label of ["Site name", "Compare with a baseline date"]) {
     await expect(sidebar(page).getByLabel(label, { exact: true })).toBeVisible();
   }
+  for (const label of ["Baseline date", "Target date"]) await expect(dateButton(sidebar(page), label)).toBeVisible();
 
   await loadGevra(page);
   for (const name of ["Overview", "Scenes", "Layers", "Report", "Compare"]) await expect(toolButton(page, name)).toBeVisible();
@@ -259,7 +278,7 @@ test("borders are light and thin, but switches and checkboxes are still easy to 
     expect(await border('button:has-text("Draw AOI")')).toBe(`0.5px ${field}`);
     await page.getByRole("button", { name: "Display" }).click();
     expect(await border('[data-slot="popover-content"]')).toBe(`0.5px ${divider}`);
-    expect(await border('[data-slot="popover-content"] select:not(:focus)')).toBe(`0.5px ${field}`);
+    expect(await border('[data-slot="popover-content"] [data-slot="select-trigger"]:not(:focus)')).toBe(`0.5px ${field}`);
     await page.keyboard.press("Escape");
 
     await tab(page, "New").click();
@@ -430,7 +449,7 @@ test("a drawn area is kept between sections, then submitted, and API errors are 
   await expect(submit).toBeDisabled();
   await drawSmallArea(page);
   await page.getByLabel("Site name").fill("Browser test");
-  await page.getByLabel("Target date", { exact: true }).fill("2025-03-01");
+  await chooseDate(page, page, "Target date", "2025-03-01");
   const area = await page.locator(".aoi-area").textContent();
 
   await tab(page, "AOIs").click();
@@ -439,7 +458,7 @@ test("a drawn area is kept between sections, then submitted, and API errors are 
   await tab(page, "New").click();
   await expect(corners(page)).toHaveCount(4);
   await expect(page.getByLabel("Site name")).toHaveValue("Browser test");
-  await expect(page.getByLabel("Target date", { exact: true })).toHaveValue("2025-03-01");
+  await expect(dateButton(page, "Target date")).toHaveText("1 Mar 2025");
   await expect(page.locator(".aoi-area")).toHaveText(area!);
 
   await submit.click();
@@ -556,6 +575,10 @@ test("the table shows each analysis's real details", async ({ page }) => {
   const start = await page.locator(".topbar h2").evaluate((el) => el.getBoundingClientRect().left);
   expect(await rows(page).first().locator(".aoi-status").evaluate((el) => el.getBoundingClientRect().left)).toBe(start); // lines up with the title
   expect((await rows(page).first().boundingBox())!.height).toBeGreaterThanOrEqual(56);
+  for (const text of [page.locator(".aoi-table thead th").first(), page.locator(".aoi-name").first(), rows(page).first().locator('[data-column="kind"]')]) {
+    await expect(text).toHaveCSS("font-size", "12px"); // the same as the page's title and search box
+    await expect(text).toHaveCSS("line-height", "16px");
+  }
 });
 
 test("AOIs can be ordered and grouped, and columns can be hidden", async ({ page }) => {
@@ -563,21 +586,21 @@ test("AOIs can be ordered and grouped, and columns can be hidden", async ({ page
   expect(await listed(page)).toEqual(["Running", "Cloudy", "Hazy", "Clear", "Failed", "North pit"]);
   await page.getByRole("button", { name: "Display" }).click();
   const menu = page.getByRole("dialog", { name: "Display" });
-  const order = menu.getByLabel("Ordering");
-  await order.selectOption("name");
+  const order = menu.getByRole("combobox", { name: "Ordering" });
+  await choose(page, order, "Name");
   expect(await listed(page)).toEqual(["Clear", "Cloudy", "Failed", "Hazy", "North pit", "Running"]);
   await menu.getByRole("button", { name: "Ascending" }).click();
   expect(await listed(page)).toEqual(["Running", "North pit", "Hazy", "Failed", "Cloudy", "Clear"]);
-  await order.selectOption("date");
+  await choose(page, order, "End date");
   expect(await listed(page)).toEqual(["North pit", "Running", "Cloudy", "Clear", "Hazy", "Failed"]);
-  await order.selectOption("cloud");
+  await choose(page, order, "Cloud cover");
   expect((await listed(page)).slice(0, 3)).toEqual(["Clear", "Hazy", "Cloudy"]);
   await menu.getByRole("button", { name: "Ascending" }).click();
   expect((await listed(page)).slice(0, 3)).toEqual(["Cloudy", "Hazy", "Clear"]); // AOIs with no value stay last
 
-  await menu.getByLabel("Grouping").selectOption("status");
+  await choose(page, menu.getByRole("combobox", { name: "Grouping" }), "Status");
   await expect(page.locator(".aoi-group")).toHaveText(["Finished 4", "In progress 1", "Failed 1"]);
-  await menu.getByLabel("Grouping").selectOption("kind");
+  await choose(page, menu.getByRole("combobox", { name: "Grouping" }), "Type");
   await expect(page.locator(".aoi-group")).toHaveText(["Analysis 5", "Saved in Explore 1"]);
 
   await menu.getByRole("button", { name: "Satellite" }).click();
@@ -601,17 +624,17 @@ test("AOIs can be searched and filtered", async ({ page }) => {
   await page.getByRole("button", { name: "Filter" }).click();
   const box = page.getByRole("dialog", { name: "Filter" });
   await expect(box.getByRole("button", { name: "Clear filters" })).toBeDisabled();
-  await box.getByLabel("Type").selectOption("saved");
+  await choose(page, box.getByRole("combobox", { name: "Type" }), "Saved in Explore");
   expect(await listed(page)).toEqual(["North pit"]);
-  await box.getByLabel("Type").selectOption("analysis");
-  await box.getByLabel("Status").selectOption("active");
+  await choose(page, box.getByRole("combobox", { name: "Type" }), "Analysis");
+  await choose(page, box.getByRole("combobox", { name: "Status" }), "In progress");
   expect(await listed(page)).toEqual(["Running"]);
-  await box.getByLabel("Status").selectOption("failed");
+  await choose(page, box.getByRole("combobox", { name: "Status" }), "Failed");
   expect(await listed(page)).toEqual(["Failed"]);
-  await box.getByLabel("Status").selectOption("finished");
+  await choose(page, box.getByRole("combobox", { name: "Status" }), "Finished");
   expect(await listed(page)).toEqual(["Cloudy", "Hazy", "Clear"]);
-  await box.getByLabel("From").fill("2023-03-20");
-  await box.getByLabel("To", { exact: true }).fill("2024-01-10");
+  await chooseDate(page, box, "From", "2023-03-20");
+  await chooseDate(page, box, "To", "2024-01-10");
   expect(await listed(page)).toEqual(["Hazy", "Clear"]); // both end dates are included
   await box.getByRole("button", { name: "Clear filters" }).click();
   expect(await listed(page)).toHaveLength(6);

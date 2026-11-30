@@ -1,4 +1,4 @@
-import { test as base, type Locator, type Page } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
 /** Fails a test if the page throws an uncaught error. */
@@ -11,7 +11,7 @@ export const test = base.extend<{ pageErrors: void }>({
   }, { auto: true }],
 });
 
-export { expect } from "@playwright/test";
+export { expect };
 
 /** Clicks two opposite corners, as the rectangle tool expects. */
 export async function drawRectangle(page: Page, map: Locator, from: [number, number], to: [number, number]) {
@@ -55,3 +55,41 @@ export const boxOnMap = (map: Locator, source: string) => map.evaluate((el, id) 
 
 export const overflowsSideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+
+/** Opens a dropdown and chooses an option by its text. */
+export async function choose(page: Page, select: Locator, option: string) {
+  await select.click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+}
+
+/** The text of each option in a dropdown. */
+export async function optionsIn(page: Page, select: Locator) {
+  await select.click();
+  await expect(page.getByRole("option").first()).toBeVisible();
+  const texts = await page.getByRole("option").allTextContents();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  return texts;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Moves an open calendar to a month, numbered from 1. */
+export async function showMonth(page: Page, calendar: Locator, year: number, month: number) {
+  await choose(page, calendar.getByRole("combobox", { name: "Choose the Year" }).first(), String(year));
+  await choose(page, calendar.getByRole("combobox", { name: "Choose the Month" }).first(), MONTHS[month - 1]);
+}
+
+/** A single date picker's button. */
+export const dateButton = (parent: Page | Locator, label: string) => parent.getByRole("button", { name: new RegExp(`^${label}: `) });
+
+/** Chooses a YYYY-MM-DD date. */
+export async function chooseDate(page: Page, parent: Page | Locator, label: string, iso: string) {
+  const [year, month, day] = iso.split("-").map(Number);
+  await dateButton(parent, label).click();
+  const calendar = page.getByRole("dialog", { name: `Choose ${label.toLowerCase()}` });
+  await showMonth(page, calendar, year, month);
+  await calendar.locator(`button[data-day="${month}/${day}/${year}"]`).click();
+  await expect(calendar).toHaveCount(0);
+}

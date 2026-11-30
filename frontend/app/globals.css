@@ -96,7 +96,7 @@
   body { background: var(--background); color: var(--foreground); font-size: 13px; line-height: 18px; -webkit-font-smoothing: antialiased; }
   code, pre, .mono { font-family: var(--font-mono-stack); font-variant-numeric: tabular-nums; }
   code { font-size: 0.923em; }
-  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, select { cursor: pointer; }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 }
 
@@ -170,9 +170,13 @@ body .map-tooltip .maplibregl-popup-content { padding: 4px 8px; overflow-wrap: a
 
 /* Thinner borders. Not in a layer, so these win over shadcn's classes. They leave the colours alone, so focus and errors still show. */
 [data-variant="outline"]:is(button, a):not([data-slot="toggle-group-item"]),
-:is([data-slot="input"], [data-slot="native-select"], [data-slot="toggle-group-item"][data-variant="outline"]),
-:is([data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="dialog-content"]),
-.rdp-dropdown_root { border-width: var(--hairline); }
+:is([data-slot="input"], [data-slot="select-trigger"], [data-slot="toggle-group-item"][data-variant="outline"]),
+:is([data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="select-content"], [data-slot="dialog-content"]) { border-width: var(--hairline); }
 [data-slot="toggle-group-item"][data-variant="outline"][data-spacing="0"]:not(:first-child) { border-left-width: 0; }
 [data-slot="checkbox"][data-state="unchecked"]:not(:focus-visible, [aria-invalid="true"]) { border-color: var(--control); }
 [data-slot="switch"][data-state="unchecked"] { background-color: var(--control); }
+
+/* Every date picker's calendar. Not in a layer, so these win over shadcn's classes. */
+.date-calendar nav svg { width: var(--icon-lg); height: var(--icon-lg); }
+.date-calendar .rdp-weekday { font-size: 10px; line-height: 12px; font-weight: 500; }
+.date-calendar button[data-day] { font-size: 12px; line-height: 16px; font-weight: 500; }

@@ -5,8 +5,10 @@ import { Pentagon, RectangleHorizontal, Upload } from "lucide-react";
 import { useState } from "react";
 
 import { Badge, Button, Checkbox, Input, Note, type Tone } from "@/components/common";
+import DatePicker from "@/components/DatePicker";
 import { api, type Job, type JobState } from "@/lib/mining/api";
 import { fixed, isoDate, polygonAreaKm2, shiftYears } from "@/lib/mining/format";
+import { useInBrowser } from "@/lib/useInBrowser";
 import type { DrawTool } from "./map/MapView";
 
 const MAX_KM2 = 150;
@@ -75,6 +77,7 @@ interface Props {
 }
 
 export default function CustomAoiPanel({ aoi, tool, onTool, onClear, onUpload, onSubmitted, onClose }: Props) {
+  const inBrowser = useInBrowser();
   const today = isoDate(new Date());
   const [name, setName] = useState("Custom AOI");
   const [target, setTarget] = useState(shiftYears(today, 0));
@@ -145,10 +148,13 @@ export default function CustomAoiPanel({ aoi, tool, onTool, onClear, onUpload, o
       <form className="form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <Input label="Site name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
         <Checkbox checked={useBaseline} onChange={setUseBaseline}>Compare with a baseline date</Checkbox>
-        <div className="form-row">
-          <Input label="Baseline date" type="date" value={baseline} min={S2_START} max={today} disabled={!useBaseline} onChange={(e) => setBaseline(e.target.value)} />
-          <Input label="Target date" type="date" value={target} min={S2_START} max={today} onChange={(e) => setTarget(e.target.value)} />
-        </div>
+        {/* These start from today's date, which can't be in the page's ready-made HTML. */}
+        {inBrowser && (
+          <div className="form-row">
+            <DatePicker label="Baseline date" value={baseline} min={S2_START} disabled={!useBaseline} onChange={setBaseline} />
+            <DatePicker label="Target date" value={target} min={S2_START} onChange={setTarget} />
+          </div>
+        )}
         {problems.map((p) => <p key={p} className="error-text">{p}</p>)}
         {error && <Note tone="danger" role="alert">{error}</Note>}
         <Button type="submit" block loading={busy} disabled={!aoi || problems.length > 0}>Run live analysis</Button>

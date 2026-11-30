@@ -20,9 +20,10 @@
 
   .rail {
     grid-area: rail; display: flex; flex-direction: column; align-items: center; gap: 12px;
-    min-height: 0; padding: 12px 0; overflow-y: auto; border-right: 1px solid var(--border);
+    min-height: 0; padding: 8px 0 12px; overflow-y: auto; border-right: 1px solid var(--border);
   }
-  .rail-home { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-bottom: 4px; border-radius: 4px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 600; }
+  .rail-home { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; background: #fff; color: #000; font-size: 14px; font-weight: 600; }
+  .rail-home:hover { background: #000; color: #fff; }
   .rail-tabs { flex: 1; display: grid; align-content: start; gap: 6px; }
   .rail-apps { display: grid; gap: 6px; }
   .rail-item { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; color: var(--muted-foreground); }
@@ -459,7 +460,6 @@
       order: 3; position: sticky; top: 0; z-index: 30; flex-direction: row; gap: 10px; padding: 8px 12px;
       background: var(--background); border: 0; border-block: 1px solid var(--border);
     }
-    .rail-home { margin: 0; }
     .rail-tabs, .rail-apps { display: flex; gap: 6px; }
     .sidebar { order: 4; border-right: 0; }
     .sidebar-body { overflow: visible; }
@@ -487,17 +487,10 @@
 }
 }
 
-/* The calendar opens outside .mining-app. Not in a layer, so these win over shadcn's classes. */
-.explore-calendar .rdp-caption_label { font-size: 11px; line-height: 14px; font-weight: 500; }
-.explore-calendar .rdp-caption_label svg { width: var(--icon); height: var(--icon); }
-.explore-calendar nav svg { width: var(--icon-lg); height: var(--icon-lg); }
-.explore-calendar .rdp-weekday { font-size: 10px; line-height: 12px; font-weight: 500; }
-.explore-calendar button[data-day] { font-size: 12px; line-height: 16px; font-weight: 500; }
-
 /* Not in a layer, so these win over shadcn's table classes. */
 .mining-app .aoi-table tbody tr:not(:last-child), .mining-app .aoi-table thead tr { border-bottom-width: var(--hairline); }
 .mining-app .aoi-table thead th { height: 33px; padding: 0 8px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--muted-foreground); }
-.mining-app .aoi-table td { height: 56px; padding: 0 8px; font-size: 14px; line-height: 20px; color: var(--muted-foreground); }
+.mining-app .aoi-table td { height: 56px; padding: 0 8px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
 .mining-app .aoi-table .aoi-group th { height: 33px; padding: 0 24px; font-weight: 500; }
 .mining-app .aoi-table tr > :first-child { padding-left: 24px; }
 .mining-app .aoi-table .aoi-more { padding-right: 16px; text-align: right; }

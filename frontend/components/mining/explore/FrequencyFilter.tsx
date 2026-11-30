@@ -30,12 +30,11 @@ export default function FrequencyFilter({ explore, hasCloud }: { explore: Explor
   return (
     <div className="grid gap-2">
       <Select label="Frequency" className="font-medium" value={frequency} aria-describedby="frequency-about"
-        onChange={(e) => {
+        options={Object.entries(FREQUENCIES) as [Frequency, string][]}
+        onChange={(next) => {
           setDraft(null);
-          explore.changeFilters({ frequency: e.target.value as Frequency });
-        }}>
-        {Object.entries(FREQUENCIES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-      </Select>
+          explore.changeFilters({ frequency: next });
+        }} />
       {frequency === "custom" && (
         <Input label="Number of days" inputMode="numeric" maxLength={3} value={draft ?? String(frequencyDays)}
           aria-invalid={draft !== null} aria-describedby="frequency-about"

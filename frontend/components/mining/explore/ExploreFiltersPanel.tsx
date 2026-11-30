@@ -26,10 +26,8 @@ export default function ExploreFiltersPanel({ explore, onClose }: { explore: Exp
 
         <div className="grid gap-2">
           <Select label="Satellites" className="font-medium" value={filters.satellite} disabled={!satellite} aria-describedby="satellite-about"
-            onChange={(e) => changeFilters({ satellite: e.target.value })}>
-            {!satellite && <option value={filters.satellite}>Loading satellites…</option>}
-            {satellites.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-          </Select>
+            options={satellite ? satellites.map(({ id, name }) => [id, name] as const) : [[filters.satellite, "Loading satellites…"]]}
+            onChange={(next) => changeFilters({ satellite: next })} />
           <p id="satellite-about" className="text-[11px] text-muted-foreground" aria-live="polite">{satellite?.about}</p>
         </div>
 

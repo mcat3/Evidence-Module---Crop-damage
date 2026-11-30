@@ -13,7 +13,7 @@ import { Checkbox as UiCheckbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input as UiInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select as UiSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider as UiSlider } from "@/components/ui/slider";
 import { Table as UiTable } from "@/components/ui/table";
 
@@ -129,7 +129,8 @@ export function Note({ tone = "neutral", action, role, className, children, ...r
   );
 }
 
-function Field({ id, label, hideLabel, children }: { id: string; label: string; hideLabel?: boolean; children: ReactNode }) {
+/** A label above a control. `id` is the control's. */
+export function Field({ id, label, hideLabel, children }: { id: string; label: string; hideLabel?: boolean; children: ReactNode }) {
   return (
     <div className="grid min-w-0 gap-1.5">
       <Label htmlFor={id} className={hideLabel ? "sr-only" : "text-xs leading-4"}>{label}</Label>
@@ -148,17 +149,28 @@ export function Input({ label, hideLabel, className, ...rest }:
   );
 }
 
-export function Select({ label, hideLabel, className, children, ...rest }:
-  { label: string; hideLabel?: boolean } & Omit<ComponentProps<"select">, "size">) {
+/** Dropdown list. `options` are [value, label] pairs, and no value can be "". */
+export function Select<T extends string>({ label, hideLabel, value, options, onChange, disabled, className, "aria-describedby": describedBy }: {
+  label: string; hideLabel?: boolean;
+  value: T; options: readonly (readonly [T, string])[]; onChange: (value: T) => void;
+  disabled?: boolean; className?: string; "aria-describedby"?: string;
+}) {
   const id = useId();
   return (
     <Field id={id} label={label} hideLabel={hideLabel}>
-      <div className="*:w-full [&_svg]:size-(--icon-lg)">
-        <NativeSelect {...rest} id={id} size="sm"
-          className={cn("rounded-md bg-background px-2 pr-8 text-xs text-ellipsis shadow-none", className)}>
-          {children}
-        </NativeSelect>
-      </div>
+      {/* In a form, Radix can report "" when the options change, which nobody chose. */}
+      <UiSelect value={value} disabled={disabled} onValueChange={(next) => { if (next) onChange(next as T); }}>
+        <SelectTrigger id={id} size="sm" aria-describedby={describedBy}
+          className={cn("w-full min-w-0 bg-background px-2 text-xs shadow-none [&_svg]:size-(--icon-lg)", className)}>
+          {/* Given here so it's there from the start. Otherwise it's blank until the options load. */}
+          <SelectValue>{options.find(([id]) => id === value)?.[1]}</SelectValue>
+        </SelectTrigger>
+        <SelectContent position="popper" className="max-h-72">
+          {options.map(([id, text]) => (
+            <SelectItem key={id} value={id} className="text-xs [&_svg]:size-(--icon)">{text}</SelectItem>
+          ))}
+        </SelectContent>
+      </UiSelect>
     </Field>
   );
 }

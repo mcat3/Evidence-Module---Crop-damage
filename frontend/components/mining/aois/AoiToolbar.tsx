@@ -1,6 +1,7 @@
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, CircleHelp, ListFilter, Mountain, SlidersHorizontal } from "lucide-react";
 
-import { Button, Input, Select, Slider } from "@/components/common";
+import { Button, Select, Slider } from "@/components/common";
+import DatePicker from "@/components/DatePicker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   COLUMNS, DEFAULT_DISPLAY, GROUPINGS, KIND_LABELS, NO_FILTERS, ORDERINGS, STATUS_LABELS, hasFilters, startsDescending,
@@ -8,8 +9,7 @@ import {
 } from "@/lib/mining/aois";
 import IconButton from "../IconButton";
 
-const options = (labels: Record<string, string>) =>
-  Object.entries(labels).map(([id, label]) => <option key={id} value={id}>{label}</option>);
+const options = <T extends string>(labels: Record<T, string>) => Object.entries(labels) as [T, string][];
 
 function Filter({ filters, onChange }: { filters: AoiFilters; onChange: (filters: AoiFilters) => void }) {
   const set = (change: Partial<AoiFilters>) => onChange({ ...filters, ...change });
@@ -22,21 +22,15 @@ function Filter({ filters, onChange }: { filters: AoiFilters; onChange: (filters
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="grid w-72 gap-5 p-4" aria-label="Filter">
-        <Select label="Type" value={filters.kind} onChange={(e) => set({ kind: e.target.value as AoiFilters["kind"] })}>
-          <option value="all">All types</option>
-          {options(KIND_LABELS)}
-        </Select>
-        <Select label="Status" value={filters.status} onChange={(e) => set({ status: e.target.value as StatusFilter })}>
-          <option value="all">Any status</option>
-          {options(STATUS_LABELS)}
-        </Select>
+        <Select<AoiFilters["kind"]> label="Type" value={filters.kind} options={[["all", "All types"], ...options(KIND_LABELS)]}
+          onChange={(kind) => set({ kind })} />
+        <Select<StatusFilter> label="Status" value={filters.status} options={[["all", "Any status"], ...options(STATUS_LABELS)]}
+          onChange={(status) => set({ status })} />
         <fieldset>
           <legend className="mb-2 text-xs font-medium">End date</legend>
           <div className="grid grid-cols-2 gap-3">
-            <Input label="From" type="date" value={filters.from} max={filters.to || undefined}
-              onChange={(e) => set({ from: e.target.value })} />
-            <Input label="To" type="date" value={filters.to} min={filters.from || undefined}
-              onChange={(e) => set({ to: e.target.value })} />
+            <DatePicker label="From" value={filters.from} max={filters.to || undefined} clearable onChange={(from) => set({ from })} />
+            <DatePicker label="To" value={filters.to} min={filters.from || undefined} clearable onChange={(to) => set({ to })} />
           </div>
         </fieldset>
         <div className="grid gap-3">
@@ -67,20 +61,14 @@ function DisplayMenu({ display, onChange }: { display: Display; onChange: (displ
         <div className="grid gap-3 border-b p-4">
           <div className="flex items-end gap-2">
             <div className="flex-1">
-              <Select label="Ordering" value={ordering} onChange={(e) => {
-                const next = e.target.value as Ordering;
-                set({ ordering: next, descending: startsDescending(next) });
-              }}>
-                {options(ORDERINGS)}
-              </Select>
+              <Select<Ordering> label="Ordering" value={ordering} options={options(ORDERINGS)}
+                onChange={(next) => set({ ordering: next, descending: startsDescending(next) })} />
             </div>
             <IconButton label={descending ? "Descending" : "Ascending"} className="mb-1" onClick={() => set({ descending: !descending })}>
               {descending ? <ArrowDownWideNarrow aria-hidden /> : <ArrowUpNarrowWide aria-hidden />}
             </IconButton>
           </div>
-          <Select label="Grouping" value={grouping} onChange={(e) => set({ grouping: e.target.value as Grouping })}>
-            {options(GROUPINGS)}
-          </Select>
+          <Select<Grouping> label="Grouping" value={grouping} options={options(GROUPINGS)} onChange={(next) => set({ grouping: next })} />
         </div>
         <div className="grid gap-2 border-b p-4">
           <span className="text-xs font-medium">Display properties</span>

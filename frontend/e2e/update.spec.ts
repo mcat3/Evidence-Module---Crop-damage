@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { drawRectangle, expect, test } from "./helpers";
+import { choose, drawRectangle, expect, test } from "./helpers";
 
 const notice = (page: Page) => page.getByRole("status", { name: "Site update" });
 const button = (page: Page, name: string) => notice(page).getByRole("button", { name, exact: true });
@@ -177,10 +177,10 @@ test("opening a saved AOI in Explore isn't unsaved work until it's changed", asy
   await expect(page.getByRole("radio", { name: "Selected (1)" })).toBeVisible();
   await mark(page);
   await version.update();
-  await page.getByRole("region", { name: "Image filters" }).getByLabel("Frequency", { exact: true }).selectOption("monthly");
+  await choose(page, page.getByRole("region", { name: "Image filters" }).getByRole("combobox", { name: "Frequency" }), "Monthly");
   await button(page, "Refresh").click();
   await expect(notice(page)).toContainText("your unsaved AOI in Explore");
-  await page.getByRole("region", { name: "Image filters" }).getByLabel("Frequency", { exact: true }).selectOption("custom");
+  await choose(page, page.getByRole("region", { name: "Image filters" }).getByRole("combobox", { name: "Frequency" }), "Custom");
   await expect(notice(page)).toContainText("A new version of Solaris is available.");
   version.finish();
   await button(page, "Refresh").click();
