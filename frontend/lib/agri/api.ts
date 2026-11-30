@@ -1,0 +1,194 @@
+import type { Feature, MultiPolygon, Polygon } from "geojson";
+
+export type Aoi = Polygon | MultiPolygon;
+export type CropType = "soybean" | "cotton" | "sugarcane" | "wheat";
+export type JobState = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
+
+/** A missing value. It is always shown as NOT MEASURED with its reason, never as blank or zero. */
+export interface NotMeasured {
+  status: "NOT_MEASURED";
+  reason: string;
+  detail?: string | null;
+}
+
+export interface Measured<T = number> {
+  status: "MEASURED";
+  value: T;
+  unit?: string;
+}
+
+export type Value<T = number> = Measured<T> | NotMeasured;
+
+export function isNotMeasured(v: unknown): v is NotMeasured {
+  return typeof v === "object" && v !== null && (v as { status?: unknown }).status === "NOT_MEASURED";
+}
+
+export interface AssessRequest {
+  aoi: Aoi;
+  baseline_date: string;
+  target_date: string;
+  crop_type: CropType;
+  force_recompute?: boolean;
+}
+
+export type FeatureRow = { name: string; group: string; index: number; unit: string } & (Measured | NotMeasured);
+
+export type MetricKey = "mae_pct_points" | "rmse_pct_points" | "nrmse_pct" | "r2" | "mbe_pct_points" | "n_samples";
+export type Metrics = Partial<Record<MetricKey, number>>;
+
+export interface PixelDamage {
+  status: "MEASURED";
+  grid: {
+    crs: string;
+    transform: [number, number, number, number, number, number];
+    /** A damage %, "OUTSIDE_AOI", or "NOT_MEASURED:<reason>". */
+    values_damage_pct: (number | string)[][];
+  };
+}
+
+export interface GroundTruth {
+  status: "MEASURED";
+  ground_truth_loss_pct: number;
+  predicted_loss_pct: number;
+  absolute_error_pct_points: number;
+  rmse_r2_nrmse: NotMeasured;
+}
+
+export interface Evidence {
+  case?: { case_id?: string; title?: string };
+  features: FeatureRow[];
+  missingness: { measured: number; not_measured: number; features_total: number };
+  parcel_prediction: {
+    damage_pct: Value;
+    estimated_yield_loss_t_ha: Value;
+    meets_33pct_loss_threshold: boolean | NotMeasured;
+    reference_yield_t_ha: number;
+    tree_ensemble_spread_pct?: { p10: number; p90: number };
+  };
+  calibration_holdout_metrics: {
+    label_provenance: string;
+    limitations?: string[];
+    complete_feature_metrics: Metrics;
+    request_pattern_metrics: Metrics & { imputed_features: string[] };
+    split: { method: string; test_locations: string[] };
+    definitions: { nrmse: string; mbe: string };
+  };
+  parcel_ground_truth_metrics: GroundTruth | NotMeasured;
+  pixel_level_damage: PixelDamage | NotMeasured;
+  disclosures: string[];
+}
+
+export interface Envelope {
+  package: {
+    canonical_aoi: Aoi;
+    evidence: Evidence;
+    job: {
+      job_id: string;
+      crop_type: CropType;
+      baseline_date: string;
+      target_date: string;
+      aoi_area_ha: number;
+      source: string;
+      request_fingerprint: string;
+    };
+  };
+}
+
+export interface DedupMatch {
+  match_type: string;
+  overlap_pct_of_request: number;
+  overlap_pct_of_existing: number;
+  baseline_offset_days: number;
+  target_offset_days: number;
+}
+
+/** Every field is optional: this also covers error responses. */
+export interface AssessBody {
+  job_id?: string;
+  overlapping_job_id?: string;
+  request_fingerprint?: string;
+  deduplication_status?: string;
+  evidence_status?: string;
+  match?: DedupMatch | null;
+  superseded_match?: DedupMatch | null;
+  evidence_package?: Envelope | null;
+  integrity?: { verified: boolean } | null;
+  error?: string;
+  detail?: string | { message?: string; error?: string } | { loc?: (string | number)[]; msg: string }[];
+}
+
+export interface VerifyBody {
+  verified?: boolean;
+  checked_at?: string;
+  checks?: Record<string, boolean>;
+  recomputed_sha256?: string;
+  database_sha256?: string;
+  error?: string;
+  status?: string;
+  detail?: string;
+}
+
+/** 200: the evidence. 202, 4xx or 5xx: the job's state or an error. */
+export interface PendingBody {
+  status?: string;
+  error?: string;
+  detail?: string;
+  job?: { error?: string };
+}
+
+export interface JobRow {
+  job_id: string;
+  status: JobState;
+  source: string;
+  crop_type: CropType;
+  baseline_date: string;
+  target_date: string;
+  aoi_area_ha: number;
+  lat: number;
+  lon: number;
+}
+
+export interface DemoCase {
+  case_id: string;
+  title: string;
+  request: Omit<AssessRequest, "aoi"> & { aoi: Aoi | Feature<Aoi> };
+}
+
+export interface ApiResult<T> {
+  /** HTTP status, or 0 if there was no response. */
+  status: number;
+  body: T;
+}
+
+/** Never throws, because the HTTP status is part of what this dashboard shows. */
+async function call<T>(path: string, body?: unknown): Promise<ApiResult<T>> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/agri${path}`, body === undefined ? { cache: "no-store" } : {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+  } catch {
+    return { status: 0, body: { error: "No response from the dashboard server" } as T };
+  }
+  const parsed = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+  return { status: res.status, body: parsed as T };
+}
+
+const id = encodeURIComponent;
+
+export const api = {
+  assess: (request: AssessRequest) => call<AssessBody>("/assess", request),
+  evidence: (jobId: string) => call<Envelope | PendingBody>(`/evidence/${id(jobId)}/json`),
+  verify: (jobId: string) => call<VerifyBody>(`/evidence/${id(jobId)}/verify`),
+  jobs: () => call<JobRow[]>("/jobs?limit=25"),
+  demoCases: () => call<DemoCase[]>("/demo/cases"),
+};
+
+export const dossierUrl = (jobId: string) => `/api/agri/evidence/${id(jobId)}/html`;
+
+export function errorMessage(body: AssessBody | PendingBody | VerifyBody): string {
+  const { detail } = body;
+  if (Array.isArray(detail)) return detail.map((d) => `${(d.loc ?? []).slice(1).join(".")}: ${d.msg}`).join("; ");
+  if (typeof detail === "string") return detail;
+  return detail?.message ?? detail?.error ?? body.error ?? "Unknown error";
+}

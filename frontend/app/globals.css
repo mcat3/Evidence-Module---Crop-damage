@@ -1,0 +1,147 @@
+/*
+ * Solaris theme for shadcn/ui (https://ui.shadcn.com) on Tailwind CSS.
+ * App stylesheets go in `@layer components`, so Tailwind classes on a component always win over them.
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  color-scheme: light;
+  --radius: 0.375rem;
+
+  --background: oklch(0.991 0 0);
+  --foreground: oklch(0.243 0 0);
+  --card: oklch(0.991 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.991 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.54 0.19 267);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.955 0 0);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.965 0 0);
+  --muted-foreground: oklch(0.47 0 0);
+  --accent: oklch(0.935 0 0);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.52 0.19 27);
+  --border: oklch(0.905 0 0);
+  --input: oklch(0.83 0 0);
+  --ring: var(--primary);
+
+  /* Status colours: the strong colour works behind white text, `-soft` is a background, `-ink` is text on it. */
+  --primary-soft: oklch(0.955 0.02 267);
+  --primary-ink: oklch(0.42 0.17 267);
+  --success: oklch(0.5 0.13 150);
+  --success-soft: oklch(0.96 0.03 150);
+  --success-ink: oklch(0.4 0.1 150);
+  --warning: oklch(0.81 0.16 78);
+  --warning-soft: oklch(0.97 0.035 85);
+  --warning-ink: oklch(0.42 0.09 70);
+  --destructive-soft: oklch(0.96 0.02 27);
+  --destructive-ink: oklch(0.45 0.17 27);
+
+  --shadow-panel: 0 1px 1px rgb(0 0 0 / 0.05), 0 4px 16px rgb(0 0 0 / 0.12);
+  --shadow-control: 0 1px 1px rgb(0 0 0 / 0.06), 0 2px 6px rgb(0 0 0 / 0.08);
+  --font-mono-stack: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --site-header-h: 49px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-ink: var(--primary-ink);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-ink: var(--destructive-ink);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-ink: var(--success-ink);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-ink: var(--warning-ink);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-mono: var(--font-mono-stack);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html, body { min-height: 100%; }
+  body { background: var(--background); color: var(--foreground); font-size: 13px; line-height: 18px; -webkit-font-smoothing: antialiased; }
+  code, pre, .mono { font-family: var(--font-mono-stack); font-variant-numeric: tabular-nums; }
+  code { font-size: 0.923em; }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+}
+
+@layer components {
+  .skip-link { position: absolute; left: 8px; top: -60px; z-index: 100; padding: 8px 12px; background: var(--foreground); color: var(--background); border-radius: 4px; }
+  .skip-link:focus { top: 8px; }
+
+  /* ---------- text ---------- */
+  .text-heading-32 { font-size: 30px; line-height: 38px; font-weight: 600; letter-spacing: -0.025em; }
+  .text-heading-24 { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.015em; }
+  .text-heading-20 { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .text-heading-16 { font-size: 14px; line-height: 20px; font-weight: 600; }
+  .text-heading-14 { font-size: 13px; line-height: 18px; font-weight: 500; }
+  .text-label-13 { font-size: 13px; line-height: 16px; }
+  .text-label-12 { font-size: 12px; line-height: 16px; }
+  .text-copy-16 { font-size: 15px; line-height: 23px; }
+  .text-copy-14 { font-size: 13px; line-height: 19px; }
+  .text-copy-13 { font-size: 12px; line-height: 18px; }
+  .text-secondary-tone { color: var(--muted-foreground); }
+  .material { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* ---------- site header (home and agri; mining has its own icon strip) ---------- */
+  .site-header {
+    position: sticky; top: 0; z-index: 40;
+    display: flex; align-items: center; gap: 20px;
+    height: var(--site-header-h); padding: 0 18px;
+    background: var(--background); border-bottom: 1px solid var(--border);
+  }
+  .site-name { font-size: 14px; font-weight: 600; }
+  .site-nav { display: flex; align-self: stretch; gap: 4px; }
+  .site-nav a { display: flex; align-items: center; padding: 0 10px; color: var(--muted-foreground); border-bottom: 2px solid transparent; }
+  .site-nav a:hover { color: var(--foreground); }
+  .site-nav a[aria-current="page"] { color: var(--foreground); font-weight: 500; border-bottom-color: var(--primary); }
+
+  /* ---------- home ---------- */
+  .home { max-width: 960px; margin: 0 auto; padding: 64px 20px; display: grid; gap: 32px; }
+  .home-intro { display: grid; gap: 8px; max-width: 620px; }
+  .home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+  .home-card { display: flex; flex-direction: column; gap: 14px; padding: 24px; }
+  .home-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .home-card p { flex: 1; }
+  .home-card a { align-self: flex-start; }
+
+  @media (max-width: 640px) {
+    .site-header { padding: 0 14px; gap: 12px; }
+    .home { padding: 32px 16px; }
+  }
+}
+
+/* Leaflet's stylesheet is not in a layer, so this one can't be either. */
+body .leaflet-container { font: 12px/1.4 var(--font-sans); background: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

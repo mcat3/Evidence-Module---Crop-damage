@@ -15,7 +15,7 @@ TerraProof shares this repository with AgriProof but runs as a separate app, wit
 |------|----------|
 | `backend/mining/` | FastAPI app, Celery worker, evidence packaging, PDF report |
 | `core/models/mining/` | ML pipeline |
-| `frontend/mining/` | Next.js dashboard |
+| `frontend/` | Solaris site, shared with AgriProof. Mining is in `app/mining/`, `components/mining/` and `lib/mining/` |
 | `demo/mining/` | Pre-computed Gevra case and its seed script |
 | `scripts/mining/` | Command-line tools |
 | `docs/mining/` | This guide and the Python requirements files |
@@ -23,14 +23,14 @@ TerraProof shares this repository with AgriProof but runs as a separate app, wit
 ## Run the full stack
 
 ```bash
-docker compose --profile mining up -d --build --wait mining-frontend mining-worker
+docker compose --profile mining up -d --build --wait frontend mining-api mining-worker
 ```
 
 Keep the service names in that command. Without them, Compose also starts AgriProof.
 
 | Service   | URL                          | Notes                                                   |
 |-----------|------------------------------|---------------------------------------------------------|
-| Dashboard | http://localhost:3000        | Next.js + Leaflet; proxies `/api/*` to the API          |
+| Dashboard | http://localhost:3000/mining | Next.js + Leaflet; proxies `/api/mining/*` to the API   |
 | API       | http://localhost:8000/docs   | FastAPI (OpenAPI UI)                                    |
 | MinIO     | http://localhost:9001        | Object storage console (`MINING_MINIO_ROOT_*` in `.env`) |
 | PostGIS   | localhost:5433               | Port 5433 avoids clashing with a local PostgreSQL       |
@@ -42,16 +42,28 @@ Change ports and credentials with the `MINING_*` values in `.env` (see `.env.exa
 
 ## Dashboard
 
-- **Load Pre-Computed Demo (Gevra Mine 2021 vs 2024)** in the top bar opens the showcase instantly. Use `/?demo=1` to deep-link to it, or `/?job=<id>` for any job.
-- **Case-study switcher:** opens completed live analyses or starts a new custom AOI.
-- **Split-screen swipe:** compares baseline and target imagery. Turn on True-color RGB, False-color SWIR, NDVI or the ML classification raster, then drag the divider. ML land-classification polygons swipe with the comparison. Mineral tags, new stockpiles and low-confidence zones are target-date products, so they show on the target side only.
+Every control is in the left sidebar. The icon strip switches between four sections, links to the home page and AgriProof, and hides the sidebar to give the map more room. Job progress and errors show in every section. Switching sections keeps the area you drew, the form and the integrity result.
+
+| Section | Contents |
+|---------|----------|
+| **Analyses** | Demo button and saved jobs. Finished jobs show an image, the satellite and the cloud cover. Sort them, or filter by target date, status and cloud cover |
+| **New** | Draw or upload an area, set the dates and start a job |
+| **Layers** | Basemap, swipe or single date, imagery, opacity, overlays and legends |
+| **Report** | Full report, integrity check and downloads |
+
+The top bar has shortcuts for **Draw AOI** and **Upload AOI**. The map buttons change the background, zoom to the current area, and zoom in and out.
+
+- **Upload AOI:** choose a GeoJSON file (up to 1 MB) with exactly one polygon in longitude and latitude (WGS84). The browser checks the file, and only the area's outline is added to the map. Nothing is sent until you start an analysis.
+- **Load Pre-Computed Demo (Gevra Mine 2021 vs 2024)** in Analyses opens the showcase instantly. Use `/mining?demo=1` to deep-link to it, or `/mining?job=<id>` for any job.
+- **Saved jobs:** Analyses lists the demo, completed jobs, and jobs that are running or failed.
+- **Split-screen swipe:** compares baseline and target imagery. In Layers, turn on True-color RGB, False-color SWIR, NDVI or the ML classification raster, then drag the divider. ML land-classification polygons swipe with the comparison. Mineral tags, new stockpiles and low-confidence zones are target-date products, so they show on the target side only.
 - **Basemaps:** Esri World Imagery and OpenStreetMap. Neither needs an API key.
 - **Raster placement:** the pipeline renders rasters on a UTM grid, which is rotated relative to lon/lat. The dashboard places each raster through its true corner coordinates (`image_corners_wgs84`) with an affine transform, so imagery and vector polygons stay registered.
-- **Sidebar:**
+- **Report:**
   - the 6 core KPIs, risk alerts, the SAM mineral breakdown, land-cover change and the validation audit
   - **Verify Cryptographic Integrity**, which re-hashes every artifact stored in MinIO
   - PDF dossier and evidence JSON downloads
-- **Custom AOI:** draw a rectangle or polygon (Leaflet-Geoman), choose the dates and run a live job. A stage tracker follows the Celery worker, and the results open automatically when it finishes (usually a few minutes, mostly spent downloading imagery).
+- **Custom AOI:** in New, draw a rectangle or polygon (Leaflet-Geoman), choose the dates and run a live job. A stage tracker follows the Celery worker, and the results open automatically when it finishes (usually a few minutes, mostly spent downloading imagery).
 
 ## Local development
 
@@ -61,12 +73,12 @@ docker compose --profile mining up -d mining-postgis mining-redis mining-minio
 uvicorn backend.mining.app.main:app --port 8000
 celery -A backend.mining.app.celery_app worker --pool=solo --loglevel=INFO     # --pool=solo on Windows
 
-cd frontend/mining && npm install && npm run dev                               # http://localhost:3000
+cd frontend && npm ci && npm run dev                                           # http://localhost:3000/mining
 ```
 
 Outside Docker, the backend reads `.env.mining` (copy `.env.mining.example`), not `.env`, which belongs to AgriProof. If you change the `MINING_*` values in `.env`, change `.env.mining` to match.
 
-The dashboard reads the API address from `API_INTERNAL_URL` at runtime. It defaults to `http://localhost:8000` in local development and `http://mining-api:8000` in Docker.
+The site reads the mining API's address from `MINING_API_URL` at runtime. It defaults to `http://localhost:8000` in local development and `http://mining-api:8000` in Docker.
 
 ## Scripts
 

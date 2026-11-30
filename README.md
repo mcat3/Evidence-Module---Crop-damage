@@ -70,14 +70,15 @@ docker compose --profile pipeline run --rm agri-pipeline train
 docker compose up -d --build --wait
 
 # 3. Open the UI.
-open http://localhost:3001                              # Windows: start http://localhost:3001
+open http://localhost:3000/agri                         # Windows: start http://localhost:3000/agri
 ```
 
 On start-up the API applies the database migrations and **seeds the two pre-computed demo cases** as signed, completed jobs, so the demo loads instantly with no satellite calls.
 
 | Service | Host port | Notes |
 |---|---|---|
-| Frontend (nginx + static SPA) | **3001** | proxies `/api/*` and `/health` to the API |
+| Solaris site (Next.js) | **3000** | `/agri` and `/mining`; proxies `/api/agri/*` and `/api/mining/*` to each app's API |
+| Previous agri dashboard (nginx + static SPA) | **3001** | kept until the new one is approved |
 | FastAPI | **8001** | Swagger UI at http://localhost:8001/docs |
 | PostGIS 16 / 3.4 | **5434** | avoids a local Postgres on 5432 and other stacks on 5433 |
 | Redis 7 (Celery broker) | **6380** | |
@@ -91,16 +92,16 @@ The TerraProof mining app runs separately, with its own PostGIS, Redis and MinIO
 
 ```bash
 # Start only mining
-docker compose --profile mining up -d --build --wait mining-frontend mining-worker
-# Stop mining and keep its data
-docker compose --profile mining stop mining-frontend mining-api mining-worker mining-postgis mining-redis mining-minio
+docker compose --profile mining up -d --build --wait frontend mining-api mining-worker
+# Stop mining and keep its data (the site keeps running and shows mining as offline)
+docker compose --profile mining stop mining-api mining-worker mining-postgis mining-redis mining-minio
 ```
 
-On start-up the API creates its tables and buckets and loads the Gevra demo. Open the dashboard at http://localhost:3000, or Swagger UI at http://localhost:8000/docs.
+On start-up the API creates its tables and buckets and loads the Gevra demo. Open the dashboard at http://localhost:3000/mining, or Swagger UI at http://localhost:8000/docs.
 
 | Service | Host port |
 |---|---|
-| Dashboard | **3000** |
+| Solaris site (shared with AgriProof) | **3000** |
 | API | **8000** |
 | PostGIS | **5433** |
 | Redis | **6379** |
@@ -122,7 +123,7 @@ Change ports and credentials with the `MINING_*` values in `.env`. `.env.mining`
 4. **Verify integrity** re-hashes the stored package and checks it against the database record and the HMAC signature. **Inspect JSON** and **Download JSON** expose the full signed package. **Open HTML dossier** and **Print dossier** show the standalone report.
 5. **Draw your own parcel** with the polygon or rectangle tool, pick crop and dates, and **Run assessment**. A new parcel is a `202 MISS`: the Celery worker runs the live pipeline (typically 40–90 s), and the UI polls until the evidence is ready. *Job history* lists every job, including a live run 500 m east of the demo parcel.
 
-Shareable links: `http://localhost:3001/?demo=beed`, `?demo=beed&dup=1`, `?demo=town`, `?job=<job_id>`.
+Shareable links: `http://localhost:3000/agri?demo=beed`, `?demo=beed&dup=1`, `?demo=town`, `?job=<job_id>`.
 
 ---
 
@@ -379,6 +380,9 @@ docker compose run --rm --no-deps agri-api python -m pytest -q backend/tests
 
 # ML pipeline: 14 offline tests
 docker compose --profile pipeline run --rm --entrypoint python agri-pipeline -m pytest -q core/models/agri/tests
+
+# Both dashboards: browser tests. Start both apps first. New jobs get stand-in replies, so none are started
+cd frontend && npm ci && npx playwright install chromium && npm run test:e2e
 ```
 
 **Coverage:**
@@ -415,8 +419,12 @@ core/models/agri/   AgriProof ML package: CLI, Dockerfile and tests, plus:
   artifacts/        git-ignored: agriproof_rf.joblib (run `train`)
 core/models/mining/ TerraProof mining pipeline (from solaris-mining): ingestion, spectral indices,
                     land-cover model, mineral tagging, validation; used by backend/mining
-frontend/           static SPA (Leaflet, Geoman, proj4 vendored from npm at build), nginx config
-frontend/mining/    TerraProof dashboard (Next.js), with its own Dockerfile
+frontend/           Solaris site for both apps (Next.js, TypeScript):
+  app/              pages (/, /agri, /mining), API proxies, styles
+  components/       ui/ (shadcn/ui), common.tsx (shared by both apps), agri/, mining/
+  lib/              API clients, formatting, proxy
+  e2e/              browser tests (Playwright)
+  legacy-agri/      previous agri dashboard (static SPA + nginx), kept until the new one is approved
 demo/agri/          pre-computed assessment payloads for `beed` and `beed_town`
 demo/mining/        pre-computed Gevra coal mine case and its seed script; loaded by backend/mining
 docs/agri/          AgriProof requirements-backend.txt (API + worker), requirements-pipeline.txt, screenshots
@@ -425,14 +433,14 @@ docs/mining/        TerraProof guide, requirements-backend.txt (API + worker), r
 infra/postgis/      base schema (initdb)
 scripts/            host-side stack verification
 scripts/mining/     TerraProof CLI tools: run the pipeline, score it against ground truth
-docker-compose.yml  project `solaris`: agri-* services (+ `pipeline` profile) and mining-* services (`mining` profile)
+docker-compose.yml  project `solaris`: the shared `frontend`, agri-* services (+ `pipeline` profile) and mining-* services (`mining` profile)
 ```
 
 Key environment variables (see `.env.example`):
 
 | Variable | Purpose |
 |---|---|
-| `POSTGIS_HOST_PORT`, `REDIS_HOST_PORT`, `MINIO_API_HOST_PORT`, `MINIO_CONSOLE_HOST_PORT`, `API_PORT`, `FRONTEND_PORT` | host ports |
+| `POSTGIS_HOST_PORT`, `REDIS_HOST_PORT`, `MINIO_API_HOST_PORT`, `MINIO_CONSOLE_HOST_PORT`, `API_PORT`, `SOLARIS_FRONTEND_PORT`, `FRONTEND_PORT` | host ports |
 | `SIGNING_KEY`, `SIGNING_KEY_ID` | HMAC key for evidence packages |
 | `DEDUP_MIN_OVERLAP_RATIO` (0.85), `DEDUP_DATE_TOLERANCE_DAYS` (5) | dedup policy |
 | `SEED_DEMO_ON_STARTUP` (true) | seed `demo/agri` on API start |

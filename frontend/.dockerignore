@@ -1,0 +1,10 @@
+node_modules
+.next
+npm-debug.log
+*.tsbuildinfo
+.DS_Store
+.env*
+test-results
+playwright-report
+e2e
+legacy-agri

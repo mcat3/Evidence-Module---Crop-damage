@@ -1,0 +1,98 @@
+import { expect, overflowsSideways, test } from "./helpers";
+
+test("home shows both apps online and the menu switches between them", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".home-card").getByText("Online", { exact: true })).toHaveCount(2);
+  const menu = page.getByRole("navigation", { name: "Apps" });
+  await menu.getByRole("link", { name: "Agri" }).click();
+  await expect(page).toHaveURL(/\/agri$/);
+  await expect(page.getByRole("heading", { level: 1, name: "AgriProof" })).toBeVisible();
+  await menu.getByRole("link", { name: "Mining" }).click();
+  await expect(page).toHaveURL(/\/mining$/);
+  await expect(page.getByRole("heading", { level: 1, name: "TerraProof" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Mining" })).toHaveAttribute("aria-current", "page");
+});
+
+test("moving between apps does not change their styles", async ({ page }) => {
+  const look = () => page.locator(".panel").first().evaluate((el) => {
+    const s = getComputedStyle(el);
+    return [s.display, s.padding, s.borderRadius, s.backgroundColor, s.borderTopWidth];
+  });
+  await page.goto("/agri");
+  await expect(page.locator(".agri-app .panel").first()).toBeVisible();
+  const before = await look();
+  const menu = page.getByRole("navigation", { name: "Apps" });
+  await menu.getByRole("link", { name: "Mining" }).click();
+  await expect(page.locator(".mining-app")).toBeVisible();
+  await menu.getByRole("link", { name: "Agri" }).click();
+  await expect(page.locator(".agri-app .panel").first()).toBeVisible();
+  expect(await look()).toEqual(before);
+});
+
+test("each API path reaches its own app", async ({ request }) => {
+  const agri = await (await request.get("/api/agri/jobs")).json();
+  const mining = await (await request.get("/api/mining/jobs")).json();
+  expect(agri[0]).toHaveProperty("job_id");
+  expect(mining[0]).toHaveProperty("site_name");
+  expect((await (await request.get("/api/agri/health")).json()).dependencies).toHaveProperty("model");
+  expect((await (await request.get("/api/mining/health")).json()).services).toHaveProperty("postgis");
+});
+
+test("the API proxy rejects paths that climb out of the API", async ({ request }) => {
+  for (const path of ["/api/agri/%2e%2e%2f%2e%2e%2fdocs", "/api/agri/jobs/..%2f..%2f..%2fdocs", "/api/mining/%2e%2e%2fdocs"]) {
+    const res = await request.get(path);
+    expect([400, 404], path).toContain(res.status());
+    expect(await res.text(), path).not.toContain("swagger");
+  }
+});
+
+test("links from before the merge still work", async ({ page, request }) => {
+  await page.goto("/?demo=1");
+  await expect(page).toHaveURL(/\/mining\?/);
+  await page.goto("/?demo=beed");
+  await expect(page).toHaveURL(/\/agri\?/);
+  expect((await (await request.get("/api/v1/jobs")).json())[0]).toHaveProperty("job_id");
+  expect((await (await request.get("/api/jobs")).json())[0]).toHaveProperty("site_name");
+  expect((await (await request.get("/api/health")).json()).services).toHaveProperty("postgis");
+});
+
+for (const [off, on] of [["agri", "mining"], ["mining", "agri"]] as const) {
+  test(`the site still works when ${off} is offline`, async ({ page }) => {
+    await page.route(`**/api/${off}/**`, (route) =>
+      route.fulfill({ status: 502, json: { detail: `${off} API is offline`, offline: true } }));
+    await page.goto("/");
+    const card = (app: string) => page.locator(`section[aria-labelledby="${app}-title"]`);
+    await expect(card(off).getByText("Offline", { exact: true })).toBeVisible();
+    await expect(card(on).getByText("Online", { exact: true })).toBeVisible();
+    await page.goto(`/${off}`);
+    await expect(page.getByText(`The ${off} app is offline.`)).toBeVisible();
+    await page.goto(`/${on}`);
+    await expect(page.locator(`.${on}-app`).getByText("Online", { exact: true })).toBeVisible();
+  });
+}
+
+test("map credits are readable", async ({ page }) => {
+  for (const [path, map] of [["/agri", ".agri-map"], ["/mining", ".tp-map.leaflet-container"]]) {
+    await page.goto(path);
+    const credits = page.locator(`${map} .leaflet-control-attribution`);
+    await expect(credits).toContainText(/Esri|OpenStreetMap/);
+    const [text, background] = await credits.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [style.color, style.backgroundColor];
+    });
+    expect(text, path).toBe("rgb(51, 51, 51)"); // dark text on a light background
+    expect(background, path).toMatch(/^rgba?\(255, 255, 255/);
+  }
+});
+
+test("pages fit a phone screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  expect(await overflowsSideways(page)).toBe(false);
+  await page.goto("/agri?demo=beed");
+  await expect(page.getByTestId("evidence")).toBeVisible();
+  expect(await overflowsSideways(page)).toBe(false);
+  await page.goto("/mining?demo=1");
+  await expect(page.getByRole("heading", { name: "Key metrics" })).toBeVisible();
+  expect(await overflowsSideways(page)).toBe(false);
+});

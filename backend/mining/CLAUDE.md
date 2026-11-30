@@ -86,7 +86,7 @@ Build a dedicated **"Interview Demo Mode"** directly into the Next.js frontend a
 
 ## 4. STEP-BY-STEP EXECUTION PLAN FOR CLAUDE CODE
 Follow these milestones sequentially. Pause and confirm after each milestone:
-- **Milestone 1:** Initialize repository structure (`/backend/mining`, `/core/models/mining`, `/frontend/mining`, `/demo/mining`, `docker-compose.yml`) and verify Docker services (PostGIS, Redis, MinIO).
+- **Milestone 1:** Initialize repository structure (`/backend/mining`, `/core/models/mining`, `/frontend` (mining page: `/mining`), `/demo/mining`, `docker-compose.yml`) and verify Docker services (PostGIS, Redis, MinIO).
 - **Milestone 2:** Build the Python `/core/models/mining` (STAC ingestion, spectral indices, Random Forest land classifier, SAM mineral matcher, validation metrics) and run a CLI test script on the Gevra Mine coordinates to generate real output artifacts.
 - **Milestone 3:** Build the `FastAPI` backend + `Celery` worker + `ReportLab/WeasyPrint` PDF generator, and create the `/demo/mining` seed loader.
 - **Milestone 4:** Build the `Next.js` interactive map dashboard with polygon drawing, Before/After comparison slider, KPI metrics panel, and PDF/JSON evidence export.

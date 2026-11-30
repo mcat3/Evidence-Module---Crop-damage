@@ -1,10 +1,24 @@
 # Solaris local infrastructure (zero-cost stack): AgriProof (agri-*) and TerraProof mining (mining-*).
 # Host ports are overridable via .env. Defaults avoid other local stacks:
 # agri uses PostGIS 5434 (not 5432/5433), Redis 6380, MinIO 9010/9011, API 8001.
-# The optional `mining` profile uses 5433, 6379, 9000/9001, 8000 and 3000.
+# The optional `mining` profile uses 5433, 6379, 9000/9001 and 8000. The shared site uses 3000.
 name: solaris
 
 services:
+  # Next.js site for both apps: /agri and /mining (host :3000). It has no depends_on, so it also runs when
+  # one app is off and shows that app as offline.
+  frontend:
+    build:
+      context: ./frontend
+    image: solaris-frontend:latest
+    container_name: solaris-frontend
+    restart: unless-stopped
+    environment:
+      AGRI_API_URL: http://agri-api:8000
+      MINING_API_URL: http://mining-api:8000
+    ports:
+      - "${SOLARIS_FRONTEND_PORT:-3000}:3000"
+
   agri-postgis:
     image: postgis/postgis:16-3.4
     container_name: agri-postgis
@@ -105,10 +119,10 @@ services:
     depends_on:
       agri-api: { condition: service_started }
 
-  # Static single-page UI + same-origin /api proxy (host :3001).
+  # Previous agri dashboard (host :3001). Kept until the new one at /agri is approved.
   agri-frontend:
     build:
-      context: ./frontend
+      context: ./frontend/legacy-agri
     image: agriproof-frontend:latest
     container_name: agri-frontend
     restart: unless-stopped
@@ -131,7 +145,7 @@ services:
 
   # ---------------------------------------------------------------- mining (TerraProof)
   # Separate app with its own PostGIS, Redis and MinIO. Off by default; start only mining with:
-  #   docker compose --profile mining up -d --build --wait mining-frontend mining-worker
+  #   docker compose --profile mining up -d --build --wait frontend mining-api mining-worker
   # Settings use a MINING_ prefix so AgriProof's values in .env are never picked up. Do not share
   # Redis between the apps: both use Celery's default queue and would take each other's jobs.
   mining-postgis:
@@ -226,21 +240,6 @@ services:
     volumes:
       - mining_job_work:/app/outputs/jobs
     depends_on: *mining_deps
-
-  # Next.js dashboard; proxies /api/* to mining-api (host :3000).
-  mining-frontend:
-    build:
-      context: ./frontend/mining
-    image: mining-frontend:latest
-    container_name: mining-frontend
-    restart: unless-stopped
-    profiles: ["mining"]
-    environment:
-      API_INTERNAL_URL: http://mining-api:8000
-    ports:
-      - "${MINING_FRONTEND_PORT:-3000}:3000"
-    depends_on:
-      mining-api: { condition: service_healthy }
 
 volumes:
   agri_postgis_data:
