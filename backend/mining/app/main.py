@@ -20,7 +20,7 @@ from shapely.geometry import shape
 from backend.mining.services import demo_loader
 from backend.mining.services.evidence_builder import PACKAGE_NAME, verify_package
 
-from . import db, explore, storage
+from . import db, explore, storage, visualize
 from .celery_app import celery_app
 from .config import settings
 
@@ -57,6 +57,7 @@ app = FastAPI(title="TerraProof API", version="1.0.0", lifespan=lifespan,
 app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["*"], allow_headers=["*"],
                    expose_headers=["Content-Disposition", "X-Artifact-SHA256"])
 app.include_router(explore.router)
+app.include_router(visualize.router)
 
 
 class JobRequest(BaseModel):

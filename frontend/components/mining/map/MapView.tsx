@@ -29,6 +29,8 @@ export interface MapViewProps {
   basemap: Basemap;
   onBasemap: (basemap: Basemap) => void;
   raster: RasterLayer;
+  /** Where each date's spectral index image is. Shown instead of `raster`. Null if no index is chosen. */
+  indexImages: Partial<Record<Role, string>> | null;
   vectors: Set<VectorLayer>;
   opacity: number;
   swipe: boolean;
@@ -93,14 +95,30 @@ function cornersFor(job: Job): Corners {
   return [tl, tr, br, bl].map((corner) => corner.toLngLat().toArray()) as Corners;
 }
 
-function AnalysisImage({ map, job, file, opacity, pixelated }: {
+/** An image of one date. Index images are already in the map's projection, and cover the AOI's bounding box. */
+interface Picture {
+  id: string;
+  url: string;
+  corners: Corners;
+}
+
+function pictureOf(job: Job, role: Role, raster: RasterLayer, indexUrl: string | undefined): Picture | null {
+  if (indexUrl && job.aoi_geojson) {
+    const [[west, south], [east, north]] = geometryBounds(job.aoi_geojson).toArray();
+    return { id: `image-${indexUrl}`, url: indexUrl, corners: [[west, north], [east, north], [east, south], [west, south]] };
+  }
+  const file = raster === "none" ? undefined : job.result?.layers[raster]?.[role];
+  return file ? { id: `image-${file}`, url: artifactUrl(job.id, file), corners: cornersFor(job) } : null;
+}
+
+function AnalysisImage({ map, picture, opacity, pixelated }: {
   /** Zero hides the image but keeps it loaded. */
-  map: MapLibreMap; job: Job; file: string; opacity: number; pixelated: boolean;
+  map: MapLibreMap; picture: Picture; opacity: number; pixelated: boolean;
 }) {
-  const id = `image-${file}`;
+  const { id, url, corners } = picture;
   useEffect(() => {
     if (isRemoved(map)) return;
-    map.addSource(id, { type: "image", url: artifactUrl(job.id, file), coordinates: cornersFor(job) });
+    map.addSource(id, { type: "image", url, coordinates: corners });
     map.addLayer({
       id, type: "raster", source: id,
       paint: { "raster-fade-duration": 0, "raster-opacity-transition": { duration: 0 }, "raster-resampling": pixelated ? "nearest" : "linear" },
@@ -110,10 +128,10 @@ function AnalysisImage({ map, job, file, opacity, pixelated }: {
       map.removeLayer(id);
       map.removeSource(id);
     };
-  }, [map, job, id, file, pixelated]);
+  }, [map, id, url, corners, pixelated]);
   useEffect(() => {
     if (!isRemoved(map)) map.setPaintProperty(id, "raster-opacity", opacity);
-  }, [map, job, id, file, pixelated, opacity]);
+  }, [map, id, url, corners, pixelated, opacity]);
   return null;
 }
 
@@ -319,7 +337,7 @@ function useFit(map: MapLibreMap | null, job: Job | null, uploaded: MapViewProps
 const hasSize = (shape: Geometry | null): shape is Polygon => shape?.type === "Polygon" && polygonAreaKm2(shape) > 0;
 
 export default function MapView(props: MapViewProps) {
-  const { job, basemap, raster, vectors, opacity, swipe, singleRole, swipeRatio, drawTool, drawnAoi, explore } = props;
+  const { job, basemap, raster, indexImages, vectors, opacity, swipe, singleRole, swipeRatio, drawTool, drawnAoi, explore } = props;
   const { onAoiDrawn, onDrawToolChange } = props;
   const container = useRef<HTMLDivElement>(null);
   const { map, error } = useMap(container, INDIA, basemap);
@@ -327,14 +345,17 @@ export default function MapView(props: MapViewProps) {
   const result = job?.status === "SUCCESS" ? job.result : null;
   const shownJob = result ? job : null;
   // The same rule as the divider in Dashboard.
-  const comparing = swipe && !!result && (raster !== "none" || vectors.has("landcover_polygons"));
+  const comparing = swipe && !!result && (raster !== "none" || !!indexImages || vectors.has("landcover_polygons"));
   const baseline = useBaselineMap(map, comparing, swipeRatio, basemap);
-  const files = result && raster !== "none" ? result.layers[raster] ?? {} : {};
+  const pictures = useMemo((): Partial<Record<Role, Picture | null>> => (shownJob ? {
+    baseline: pictureOf(shownJob, "baseline", raster, indexImages?.baseline),
+    target: pictureOf(shownJob, "target", raster, indexImages?.target),
+  } : {}), [shownJob, raster, indexImages]);
   // On the timeline, the old date stays on the map until the chosen one has loaded.
   const { timeline, onRoleShown } = props;
-  const wanted = timeline && files[singleRole] ? `image-${files[singleRole]}` : null;
+  const wanted = (timeline && pictures[singleRole]?.id) || null;
   const [loaded, setLoaded] = useState<string | null>(null);
-  const loadedRole = (["baseline", "target"] as Role[]).find((role) => files[role] && `image-${files[role]}` === loaded);
+  const loadedRole = (["baseline", "target"] as Role[]).find((role) => pictures[role] && pictures[role].id === loaded);
   const shownRole = (timeline && wanted && loadedRole) || singleRole;
   useLoaded(map, wanted, setLoaded);
   useEffect(() => {
@@ -406,11 +427,11 @@ export default function MapView(props: MapViewProps) {
       {map && (
         <>
           {shownJob && images.map(({ role, on }) => {
-            const file = files[role];
-            return on && file && (
-              <AnalysisImage key={`${shownJob.id}-${role}-${file}`} map={on} job={shownJob} file={file}
+            const picture = pictures[role];
+            return on && picture && (
+              <AnalysisImage key={`${shownJob.id}-${role}-${picture.id}`} map={on} picture={picture}
                 opacity={timeline && role !== shownRole ? 0 : opacity}
-                pixelated={raster === "landcover"} />
+                pixelated={raster === "landcover" || !!indexImages} />
             );
           })}
           {shownJob && vectors.has("landcover_polygons") && dates.map(({ role, on }) => on && (

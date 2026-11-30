@@ -17,20 +17,24 @@ import {
 } from "@/lib/mining/aois";
 import { api, artifactUrl, type Job, type JobSummary, type Scene } from "@/lib/mining/api";
 import {
-  IMAGE_SORTS, areaSize, exploreApi, exportImage, imageKey, type ExploreImage, type ImageSort, type SavedArea,
+  IMAGE_SORTS, areaSize, exploreApi, exportImage, imageKey, saveFile, type ExploreImage, type ImageSort, type SavedArea,
 } from "@/lib/mining/explore";
 import { fixed } from "@/lib/mining/format";
 import type { RasterLayer, Role, VectorLayer } from "@/lib/mining/layers";
 import { MAX_UPLOAD_BYTES, parseAoi } from "@/lib/mining/upload";
+import { areaSource, indexUrl, jobSource, type SpectralIndex } from "@/lib/mining/visualize";
 import { useUnsavedWork } from "@/lib/unsaved";
 import AoiDetail from "./aois/AoiDetail";
 import AoiMenu, { type AoiActions } from "./aois/AoiMenu";
 import AoiTable from "./aois/AoiTable";
 import AoiToolbar from "./aois/AoiToolbar";
+import IndexLegend from "./aois/IndexLegend";
 import Overview from "./aois/Overview";
 import SceneDialog from "./aois/SceneDialog";
 import Scenes from "./aois/Scenes";
 import Timeline from "./aois/Timeline";
+import { useImageStatus, useIndices } from "./aois/useIndices";
+import Visualization from "./aois/Visualization";
 import CustomAoiPanel, { RunProgress } from "./CustomAoiPanel";
 import ExploreDialogs from "./explore/ExploreDialogs";
 import ExploreFiltersPanel from "./explore/ExploreFiltersPanel";
@@ -77,8 +81,8 @@ function SortMenu<T extends string>({ value, options, onChange }: {
   );
 }
 
-const ANALYSIS_TOOLS: Tool[] = ["overview", "scenes", "layers", "report"];
-const SAVED_TOOLS: Tool[] = ["overview", "scenes"];
+const ANALYSIS_TOOLS: Tool[] = ["overview", "scenes", "visualization", "layers", "report"];
+const SAVED_TOOLS: Tool[] = ["overview", "scenes", "visualization"];
 /** Space the panel takes up on the right of the map, unless the screen is too narrow to keep the AOI beside it. */
 const PANEL_WIDTH = 500;
 const MIN_WIDTH_BESIDE_PANEL = 1100;
@@ -166,6 +170,9 @@ export default function Dashboard() {
   const [raster, setRaster] = useState<RasterLayer>("rgb");
   const [vectors, setVectors] = useState<Set<VectorLayer>>(new Set(DEFAULT_VECTORS));
   const [opacity, setOpacity] = useState(1);
+  /** The spectral index on the map. It replaces the usual image until it's removed, or another AOI is opened. */
+  const [index, setIndex] = useState<SpectralIndex | null>(null);
+  const indexList = useIndices(section === "aois" && !!opened && tool === "visualization");
   const [mode, setMode] = useState<CompareMode>("single");
   /** On the timeline, the image on the map. It can be behind the chosen one, which may still be loading. */
   const [frameShown, setFrameShown] = useState<string | null>(null);
@@ -206,6 +213,7 @@ export default function Dashboard() {
     if (openedId.current !== next.id) {
       setMode("single");
       setSingleRole("target");
+      setIndex(null);
     }
     openedId.current = next.id;
     setJob(next);
@@ -236,6 +244,7 @@ export default function Dashboard() {
 
   const loadDemo = useCallback((options?: Visit) => load("Loading Gevra case study…", api.demo, (demo) => {
     setRaster("rgb");
+    setIndex(null);
     setVectors(new Set(DEFAULT_VECTORS));
     setRatio(0.5);
     setOpacity(1);
@@ -249,7 +258,10 @@ export default function Dashboard() {
     const found = await exploreApi.images(area.images, area.geometry).catch((e: Error) => ({ images: [], missing: [], error: e.message }));
     return { area, error: null, ...found };
   }, (next: OpenArea) => {
-    if (openedId.current !== id) setMode("single");
+    if (openedId.current !== id) {
+      setMode("single");
+      setIndex(null);
+    }
     openedId.current = id;
     setOpenArea(next);
     setAreaImage(next.images[0] ?? null);
@@ -387,6 +399,25 @@ export default function Dashboard() {
   );
   const hasSidebar = section !== "aois";
 
+  const version = indexList.list?.version ?? "";
+  const areaOf = openArea?.area;
+  /** Where to draw a saved image's index. Null if it can't have one. */
+  const sourceOf = useCallback((image: ExploreImage | null) => (
+    image?.satellite === "sentinel-2" && areaOf?.geometry.type === "Polygon"
+      ? areaSource(areaOf.id, image.id, areaOf.updated_at) : null), [areaOf]);
+  /** A saved AOI's images as the map should draw them. These must stay the same objects, or the map would reload them. */
+  const drawnImages = useMemo(() => new Map((openArea?.images ?? []).map((image) => {
+    const source = index && sourceOf(image);
+    return [imageKey(image), source ? { ...image, cropUrl: indexUrl(source, index.id, version) } : image];
+  })), [openArea, index, sourceOf, version]);
+  const drawn = (image: ExploreImage) => drawnImages.get(imageKey(image)) ?? image;
+  /** The open analysis's images, if an index is chosen. */
+  const jobIndex = useMemo(() => {
+    if (!index || showing !== "analysis" || !job || !scenes) return null;
+    const url = (role: Role) => (scenes[role] ? indexUrl(jobSource(job.id, role), index.id, version) : undefined);
+    return { baseline: url("baseline"), target: url("target") };
+  }, [index, showing, job, scenes, version]);
+
   const rows = useMemo(
     () => aoiRows(jobs, explore.savedAreas, explore.satellites), [jobs, explore.savedAreas, explore.satellites],
   );
@@ -423,13 +454,13 @@ export default function Dashboard() {
   const showScene = (role: Role) => {
     if (mode === "swipe") setMode("single");
     setSingleRole(role);
-    if (raster === "none") setRaster("rgb");
+    if (raster === "none" && !index) setRaster("rgb");
   };
   const chooseMode = (next: CompareMode) => {
     if (next === mode) return; // the menu also reports choosing the current mode again
     setFrameShown(null);
     setMode(next);
-    if (next === "timeline" && raster === "none") setRaster("rgb");
+    if (next === "timeline" && raster === "none" && !index) setRaster("rgb");
     if (next === "timeline" && showing === "saved" && !datedImages.includes(areaImage!)) setAreaImage(datedImages.at(-1)!);
   };
   const jobSize = job?.aoi_area_ha ? `${fixed(job.aoi_area_ha / 100, 2)} km²` : "—";
@@ -460,7 +491,21 @@ export default function Dashboard() {
   const roleShown = timeline && showing === "analysis" && frameShown ? frameShown as Role : singleRole;
   const imageShown = timeline && showing === "saved"
     ? datedImages.find((image) => imageKey(image) === frameShown) ?? null : areaImage;
-  const shownFile = result && !comparing && raster !== "none" ? result.layers[raster]?.[roleShown] : undefined;
+  const savedSource = showing === "saved" ? sourceOf(imageShown ?? areaImage) : null;
+  /** The index images on the map: both dates when comparing, otherwise one. */
+  const indexShown = !index ? [] : jobIndex
+    ? (comparing ? [jobIndex.baseline, jobIndex.target] : [jobIndex[roleShown]]).filter((url) => url !== undefined)
+    : savedSource ? [indexUrl(savedSource, index.id, version)] : [];
+  const indexStatus = useImageStatus(indexShown);
+  const chooseIndex = (next: SpectralIndex | null) => {
+    setIndex(next);
+    if (!next && raster === "none") setRaster("rgb");
+  };
+  const visualization = (source: ReturnType<typeof sourceOf>, unavailable: string | null) => (
+    <Visualization list={indexList.list} error={indexList.error} onRetry={indexList.retry} source={source} unavailable={unavailable}
+      active={tool === "visualization" && !!showing} shown={index} onChoose={chooseIndex} />
+  );
+  const shownFile = result && !index && !comparing && raster !== "none" ? result.layers[raster]?.[roleShown] : undefined;
 
   const analysisPanels = job && {
     overview: (
@@ -473,7 +518,7 @@ export default function Dashboard() {
       ]} />
     ),
     scenes: result ? (
-      <Scenes shownKey={comparing || raster === "none" ? null : roleShown} scenes={roles.map((role) => {
+      <Scenes shownKey={comparing || (raster === "none" && !index) ? null : roleShown} scenes={roles.map((role) => {
         const scene = scenes![role]!;
         const file = result.layers.rgb?.[role];
         return {
@@ -483,8 +528,10 @@ export default function Dashboard() {
         };
       })} />
     ) : unfinished("images"),
+    visualization: result ? visualization(jobSource(job.id, roleShown), null) : unfinished("indices"),
     layers: (
-      <LayerPanel result={result} basemap={basemap} onBasemap={setBasemap} raster={raster} onRaster={setRaster}
+      <LayerPanel result={result} basemap={basemap} onBasemap={setBasemap} raster={raster} index={index?.name ?? null}
+        onRaster={(next) => { setIndex(null); setRaster(next); }}
         vectors={vectors} onToggleVector={toggleVector} opacity={opacity} onOpacity={setOpacity}
         canCompare={!!scenes?.baseline} mode={mode} onMode={chooseMode} singleRole={singleRole} onSingleRole={setSingleRole} />
     ),
@@ -521,11 +568,22 @@ export default function Dashboard() {
         }))} />
       </>
     ),
+    visualization: visualization(savedSource, savedSource ? null
+      : openArea.area.geometry.type === "Point" ? "Indices need an area. This AOI is a point."
+        : areaImage ? "Indices only work with Sentinel-2 images. Choose one in Scenes." : "This AOI has no images to show."),
   };
 
   const title = showing === "analysis" ? job?.site_name : showing === "saved" ? openArea?.area.name : null;
   const openId = showing === "saved" ? openArea?.area.id : job?.id;
-  const download = showing === "saved"
+  const saveIndex = async () => {
+    const reply = await fetch(indexShown[0]);
+    if (!reply.ok) throw new Error("The image couldn't be downloaded. Try again in a moment.");
+    const image = showing === "saved" ? (imageShown ?? areaImage)!.id : scenes![roleShown]!.scene_id;
+    saveFile(await reply.blob(), `${image}_${index!.id}.png`);
+  };
+  const download = indexShown.length
+    ? indexShown.length === 1 && indexStatus.state === "ready" ? () => void saveIndex().catch((e: Error) => fail(e.message)) : null
+    : showing === "saved"
     ? imageShown && (() => void exportImage(imageShown, openArea!.area.geometry).catch((e: Error) => fail(e.message)))
     : job && shownFile ? () => window.location.assign(artifactUrl(job.id, shownFile, true)) : null;
 
@@ -533,8 +591,8 @@ export default function Dashboard() {
     ? { area: explore.area, image: explore.mapImage, onArea: explore.createArea, onView: explore.onView, nearby: null, onShown: ignore }
     : showing === "saved" && openArea
       ? {
-        area: openArea.area.geometry, image: areaImage, onArea: ignore, onView: ignore, onShown: setFrameShown,
-        nearby: timeline ? datedImages.slice(Math.max(0, frameIndex - 1), frameIndex + 2) : null,
+        area: openArea.area.geometry, image: areaImage && drawn(areaImage), onArea: ignore, onView: ignore, onShown: setFrameShown,
+        nearby: timeline ? datedImages.slice(Math.max(0, frameIndex - 1), frameIndex + 2).map(drawn) : null,
       } : null;
   const covered = showing && tool && window.innerWidth >= MIN_WIDTH_BESIDE_PANEL ? PANEL_WIDTH : 0;
   const coveredBelow = timeline && window.innerWidth > PHONE_WIDTH ? TIMELINE_HEIGHT : 0;
@@ -594,7 +652,7 @@ export default function Dashboard() {
       <div className="map-area">
         {/* The map stays loaded behind the AOIs page, but can't be used. */}
         <div className="map-stage" inert={listing}>
-          <MapView job={mapJob} basemap={basemap} onBasemap={setBasemap} raster={raster} vectors={vectors} opacity={opacity}
+          <MapView job={mapJob} basemap={basemap} onBasemap={setBasemap} raster={raster} indexImages={jobIndex} vectors={vectors} opacity={opacity}
             swipe={comparing} singleRole={singleRole} swipeRatio={ratio} uploadedAoi={uploadedAoi}
             drawTool={drawTool} drawnAoi={showing ? null : drawnAoi} onAoiDrawn={setDrawnAoi} onDrawToolChange={setDrawTool}
             focus={explore.focus} covered={covered} explore={exploreMap} coveredBelow={coveredBelow}
@@ -609,7 +667,7 @@ export default function Dashboard() {
             <ExploreFiltersPanel explore={explore} onClose={() => setImageFilters(false)} />
           )}
 
-          {mapResult && comparing && (raster !== "none" || vectors.has("landcover_polygons")) && (
+          {mapResult && comparing && (raster !== "none" || index || vectors.has("landcover_polygons")) && (
             <SwipeHandle ratio={ratio} onChange={setRatio}
               leftLabel={`Baseline · ${scenes?.baseline?.acquired.slice(0, 10) ?? job?.baseline_date}`}
               rightLabel={`Target · ${scenes?.target.acquired.slice(0, 10) ?? job?.target_date}`} />
@@ -617,7 +675,7 @@ export default function Dashboard() {
 
           {mapResult && !timeline && (
             <div className="map-caption">
-              {raster !== "none" ? RASTER_NAMES[raster] : "Basemap only"}
+              {index ? index.name : raster !== "none" ? RASTER_NAMES[raster] : "Basemap only"}
               {comparing ? " · drag the divider to compare dates" : ` · ${singleRole === "baseline" ? "baseline" : "target"} date`}
             </div>
           )}
@@ -633,7 +691,12 @@ export default function Dashboard() {
               <AoiTable rows={filterAois(rows, filters, search)} total={rows.length} display={display} actions={actions} />
             </>
           )}
-          {showing && <div className="aoi-messages">{messages}</div>}
+          {showing && (
+            <div className="aoi-messages">
+              {index && <IndexLegend index={index} status={indexShown.length ? indexStatus : null} onClear={() => chooseIndex(null)} />}
+              {messages}
+            </div>
+          )}
           {timeline && (
             <Timeline key={openId} frames={frames} index={frameIndex} onIndex={chooseFrame} shownKey={frameShown} covered={covered} />
           )}

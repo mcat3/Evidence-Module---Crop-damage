@@ -12,6 +12,8 @@ interface Props {
   onBasemap: (b: Basemap) => void;
   raster: RasterLayer;
   onRaster: (r: RasterLayer) => void;
+  /** The spectral index shown instead of `raster`, if any. Choosing imagery here removes it. */
+  index: string | null;
   vectors: Set<VectorLayer>;
   onToggleVector: (v: VectorLayer) => void;
   opacity: number;
@@ -100,10 +102,10 @@ export default function LayerPanel(p: Props) {
       </div>}
 
       <div className="lp-section">
-        <div className="group-title">Imagery <span className="lp-note">one at a time</span></div>
+        <div className="group-title">Imagery <span className="lp-note">{p.index ? `showing ${p.index} instead` : "one at a time"}</span></div>
         {RASTER_LAYERS.map((l) => (
           <label key={l.id} className={`toggle-row ${has(l.id) ? "" : "disabled"}`}>
-            <Switch checked={p.raster === l.id} disabled={!has(l.id)}
+            <Switch checked={!p.index && p.raster === l.id} disabled={!has(l.id)}
               onCheckedChange={(on) => p.onRaster(on ? l.id : "none")} />
             <span className="toggle-text">
               <span>{l.label}</span>
@@ -114,7 +116,7 @@ export default function LayerPanel(p: Props) {
         <div className="opacity-row">
           <span>Opacity</span>
           <Slider aria-label="Opacity" min={0} max={1} step={0.05} value={[p.opacity]}
-            onValueChange={([next]) => p.onOpacity(next)} disabled={p.raster === "none"} />
+            onValueChange={([next]) => p.onOpacity(next)} disabled={p.raster === "none" && !p.index} />
           <span className="mono">{Math.round(p.opacity * 100)}%</span>
         </div>
       </div>
@@ -132,7 +134,7 @@ export default function LayerPanel(p: Props) {
         ))}
       </div>
 
-      {p.result && <Legend result={p.result} raster={p.raster} vectors={p.vectors} />}
+      {p.result && <Legend result={p.result} raster={p.index ? "none" : p.raster} vectors={p.vectors} />}
     </div>
   );
 }

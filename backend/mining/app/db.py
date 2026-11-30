@@ -135,6 +135,11 @@ def list_areas(limit: int = 200) -> list[dict]:
         return conn.execute(f"SELECT {AREA_COLUMNS} FROM explore_areas ORDER BY updated_at DESC LIMIT %s", (limit,)).fetchall()
 
 
+def get_area(area_id: uuid.UUID) -> dict | None:
+    with connect() as conn:
+        return conn.execute(f"SELECT {AREA_COLUMNS} FROM explore_areas WHERE id = %s", (area_id,)).fetchone()
+
+
 def save_area(area_id: uuid.UUID | None, area: dict) -> dict | None:
     """Create an area, or update the one with this ID. Returns None if that ID doesn't exist."""
     values = (area["name"], json.dumps(area["geometry"]), area["satellite"], area["start_date"], area["end_date"],

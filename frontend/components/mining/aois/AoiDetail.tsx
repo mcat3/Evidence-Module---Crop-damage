@@ -1,5 +1,5 @@
 import {
-  ChartColumn, Columns2, Download, Image as ImageIcon, History, Info, Layers, PanelRightClose, RectangleHorizontal, SquareSplitHorizontal, type LucideIcon,
+  ChartColumn, Columns2, Download, Image as ImageIcon, History, Info, Layers, Palette, PanelRightClose, RectangleHorizontal, SquareSplitHorizontal, type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 import { COMPARE_LABELS, TOOLS, type CompareMode, type Tool } from "@/lib/mining/aois";
 import IconButton, { MAP_BUTTON } from "../IconButton";
 
-const ICONS: Record<Tool, LucideIcon> = { overview: Info, scenes: ImageIcon, layers: Layers, report: ChartColumn };
+const ICONS: Record<Tool, LucideIcon> = { overview: Info, scenes: ImageIcon, visualization: Palette, layers: Layers, report: ChartColumn };
 const MODE_ICONS: Record<CompareMode, LucideIcon> = {
   single: RectangleHorizontal, swipe: SquareSplitHorizontal, timeline: History,
 };
@@ -20,7 +20,7 @@ export default function AoiDetail({ id, tools, tool, onTool, compare, download, 
   tools: Tool[]; tool: Tool | null; onTool: (tool: Tool | null) => void;
   /** Null if there aren't two dates to compare. */
   compare: { modes: CompareMode[]; mode: CompareMode; onMode: (mode: CompareMode) => void } | null;
-  /** Saves the image shown in Scenes. Null if there isn't one. */
+  /** Saves the image on the map, from Scenes or Visualization. Null if there isn't one. */
   download: (() => void) | null;
   /** Panels stay mounted while hidden, so results such as the integrity check are kept. */
   panels: Partial<Record<Tool, ReactNode>>;
@@ -58,7 +58,7 @@ export default function AoiDetail({ id, tools, tool, onTool, compare, download, 
       <section id={`aoi-panel-${id}`} className="aoi-panel" hidden={!tool} aria-label={tool ? TOOLS[tool] : undefined} data-tool={tool}>
         <header>
           <h3>{tool && TOOLS[tool]}</h3>
-          {tool === "scenes" && download && (
+          {(tool === "scenes" || tool === "visualization") && download && (
             <IconButton label="Download image shown" onClick={download}><Download aria-hidden /></IconButton>
           )}
           <IconButton label="Close panel" onClick={() => onTool(null)}><PanelRightClose aria-hidden /></IconButton>

@@ -142,8 +142,10 @@ export interface Frame {
 
 // ---------------------------------------------------------------- links
 
-export type Tool = "overview" | "scenes" | "layers" | "report";
-export const TOOLS: Record<Tool, string> = { overview: "Overview", scenes: "Scenes", layers: "Layers", report: "Report" };
+export type Tool = "overview" | "scenes" | "visualization" | "layers" | "report";
+export const TOOLS: Record<Tool, string> = {
+  overview: "Overview", scenes: "Scenes", visualization: "Visualization", layers: "Layers", report: "Report",
+};
 export const isTool = (value: string | null): value is Tool => value !== null && value in TOOLS;
 
 /** "YYYY-MM-DD", or a full time, as "30 Nov 2026". Dates are UTC. */

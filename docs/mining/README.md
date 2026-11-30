@@ -107,6 +107,26 @@ To change the dates, choose the first and last day in the calendar, in either or
 | `GET` or `POST /api/explore/areas` | List or save AOIs |
 | `POST /api/explore/areas/{id}` | Update a saved AOI |
 
+## Visualization
+
+Open a saved AOI or a finished analysis, then choose **Visualization** (the palette icon) to show one of 54 spectral indices, such as NDVI (vegetation), IOI (iron oxide), CMI (clay minerals) or MNDWI (open water). Each index has a small preview made from your own image. Search by name or description, and choose the info icon for its formula and bands. Choose an index again, or close its colour scale, to go back to the usual image. The index stays on when you change date, and works in Swipe and Timeline. **Download image shown** saves it as a PNG when one image is shown.
+
+- **What it works with:** Sentinel-2 images in saved AOIs, and both dates of a finished analysis. AOIs saved as points, and images from other satellites, don't have indices.
+- **Colours:** each index has one fixed range, so the same colour means the same value on every date. Values beyond the range get the colour at that end. Anywhere outside the AOI, without data, or where the formula can't be calculated is transparent.
+- **Cloud and shadow aren't removed**, and can look like real changes. Some indices only mean something on plants or on water, and their descriptions say so. They're visual guides, not laboratory measurements, and aren't part of an analysis's sealed evidence.
+- **Shared formulas:** some indices use the same formula for different purposes: FMI and MSI, MNDWI and NDSI, NDCI and Rededge2, NMDI VEG and NMDI SOIL, and MCARI2 and MTVI2. GEMI, NDDI and SI have several published versions or meanings, so check the formula shown. SI here is sqrt(blue × red), for salinity, not the Shadow Index. NDDI uses NDMI as its water index.
+- **How it works:** the API reads only the parts of the band files it needs, removes ESA's reflectance offset and calculates the index on this machine. Nothing is stored, apart from a small temporary cache in memory, and your browser can reuse images for a day. In tests, saved AOIs took about 3 to 5 seconds, and analyses about 5 to 25, because their files are on a slower server. A slow connection can take longer.
+- **What is sent:** saved AOIs look up the image in Microsoft's catalogue by ID and read its files from Microsoft's storage. Analyses read theirs from the server they used, usually Amazon's public Sentinel-2 archive. The AOI's outline isn't sent, but which parts of the files are read shows roughly where it is.
+- **Offset check:** Earth Search can say a file still has the offset when it doesn't. Visualization checks the file itself. The analysis pipeline doesn't yet, so an analysis of a wrongly labelled image can be wrong. Its sealed results aren't changed by this.
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /api/visualize/indices` | Every index, with its formula, range and colours |
+| `GET /api/visualize/areas/{id}/{image}/{index}` | An index for a saved AOI's image, as a PNG |
+| `GET /api/visualize/jobs/{id}/{baseline or target}/{index}` | An index for one of an analysis's dates |
+
+Use `previews` as the index to get one image with a small preview of each.
+
 ## Local development
 
 ```bash

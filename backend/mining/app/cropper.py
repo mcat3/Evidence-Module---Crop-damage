@@ -11,7 +11,9 @@ from urllib.parse import urlsplit
 import numpy as np
 import planetary_computer
 import rasterio
+from affine import Affine
 from PIL import Image
+from pystac import Item
 from pystac_client import Client
 from rasterio.enums import Resampling
 from rasterio.features import geometry_mask
@@ -37,7 +39,7 @@ GDAL_OPTIONS = {
 
 # In a test, four very large crops at once took the API to about 550 MB. Any more wait, so they can't use up Docker's memory.
 AT_ONCE = 4
-_slots = BoundedSemaphore(AT_ONCE)
+slots = BoundedSemaphore(AT_ONCE)
 
 
 class ImageNotFound(Exception):
@@ -48,17 +50,26 @@ class NoData(Exception):
     """The image has nothing inside the area."""
 
 
-def find_file(catalogue_url: str, image_id: str) -> str:
-    """The link to the image's ready-made true-colour file. Tests replace this."""
+def check_link(link: str) -> str:
+    """Only files in Microsoft's image storage are ever opened with a temporary access key."""
+    parts = urlsplit(link)
+    if parts.scheme != "https" or not (parts.hostname or "").endswith(IMAGE_HOST):
+        raise ValueError("unexpected image address")
+    return link
+
+
+def find_item(catalogue_url: str, image_id: str) -> Item:
+    """A Sentinel-2 image's catalogue entry. Tests replace this."""
     client = Client.open(catalogue_url, timeout=TIMEOUT_S)
     item = next(client.search(collections=[COLLECTION], ids=[image_id], max_items=1).items(), None)
     if item is None:
         raise ImageNotFound
-    link = item.assets[ASSET].href
-    parts = urlsplit(link)
-    if parts.scheme != "https" or not (parts.hostname or "").endswith(IMAGE_HOST):
-        raise ValueError("unexpected image address")
-    return planetary_computer.sign(link)
+    return item
+
+
+def find_file(catalogue_url: str, image_id: str) -> str:
+    """The link to the image's ready-made true-colour file. Tests replace this."""
+    return planetary_computer.sign(check_link(find_item(catalogue_url, image_id).assets[ASSET].href))
 
 
 def best_overview(src: rasterio.DatasetReader, pixel_size: float) -> int | None:
@@ -71,9 +82,9 @@ def best_overview(src: rasterio.DatasetReader, pixel_size: float) -> int | None:
     return usable[-1] if usable else None
 
 
-def crop_file(link: str, geometry: dict, width: int, height: int) -> bytes:
-    """A PNG of the file inside the area, in the map's projection. Gaps and anything outside the outline are transparent."""
-    transform = from_bounds(*transform_bounds(WGS84, MAP_CRS, *shape(geometry).bounds), width, height)
+def read_area(link: str, geometry: dict, width: int, height: int, bands: list[int]) -> np.ndarray:
+    """Some of a file's bands over the area's bounding box, in the map's projection. Gaps are 0."""
+    transform = map_transform(geometry, width, height)
     with rasterio.Env(**GDAL_OPTIONS):
         with rasterio.open(link) as src:
             level = best_overview(src, transform.a)
@@ -81,18 +92,44 @@ def crop_file(link: str, geometry: dict, width: int, height: int) -> bytes:
         with rasterio.open(link, **options) as src, WarpedVRT(
                 src, crs=MAP_CRS, transform=transform, width=width, height=height, src_nodata=0, nodata=0,
                 resampling=Resampling.nearest) as warped:
-            colours = warped.read([1, 2, 3])
+            return warped.read(bands)
+
+
+def read_overview(link: str) -> np.ndarray:
+    """The file's first band, using its smallest copy of the whole image."""
+    with rasterio.Env(**GDAL_OPTIONS), rasterio.open(link) as src:
+        factor = max(src.overviews(1), default=1)
+        return src.read(1, out_shape=(-(-src.height // factor), -(-src.width // factor)))
+
+
+def map_transform(geometry: dict, width: int, height: int) -> Affine:
+    return from_bounds(*transform_bounds(WGS84, MAP_CRS, *shape(geometry).bounds), width, height)
+
+
+def inside(geometry: dict, width: int, height: int) -> np.ndarray:
+    """Which pixels are inside the area's outline."""
     outline = transform_geom(WGS84, MAP_CRS, geometry)
-    visible = geometry_mask([outline], (height, width), transform, invert=True) & (colours > 0).any(axis=0)
-    if not visible.any():
-        raise NoData
-    # Hidden pixels are blanked too, so nothing outside the outline is left in the file.
-    pixels = np.where(visible, np.stack([*colours, np.full((height, width), 255, colours.dtype)]), 0)
+    return geometry_mask([outline], (height, width), map_transform(geometry, width, height), invert=True)
+
+
+def to_png(colours: np.ndarray, visible: np.ndarray) -> bytes:
+    """A PNG of red, green and blue. Hidden pixels are blanked too, so nothing outside the outline is left in the file."""
+    alpha = np.full(visible.shape, 255, colours.dtype)
+    pixels = np.where(visible, np.stack([*colours, alpha]), 0)
     out = io.BytesIO()
     Image.fromarray(np.moveaxis(pixels, 0, -1).astype("uint8")).save(out, "PNG")
     return out.getvalue()
 
 
+def crop_file(link: str, geometry: dict, width: int, height: int) -> bytes:
+    """A PNG of the file inside the area, in the map's projection. Gaps and anything outside the outline are transparent."""
+    colours = read_area(link, geometry, width, height, [1, 2, 3])
+    visible = inside(geometry, width, height) & (colours > 0).any(axis=0)
+    if not visible.any():
+        raise NoData
+    return to_png(colours, visible)
+
+
 def crop_sentinel2(catalogue_url: str, image_id: str, geometry: dict, width: int, height: int) -> bytes:
-    with _slots:
+    with slots:
         return crop_file(find_file(catalogue_url, image_id), geometry, width, height)

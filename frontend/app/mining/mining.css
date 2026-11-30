@@ -112,6 +112,31 @@
   .aoi-file { display: flex; align-items: center; gap: 8px; margin: 0 -16px -16px; padding: 10px 16px; border-top: 1px solid var(--border); font-weight: 500; }
   .aoi-file > svg { width: var(--icon); height: var(--icon); color: var(--muted-foreground); }
 
+  /* Visualization: the list of indices, and the colour scale on the map. */
+  .index-search { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: var(--hairline) solid var(--input); border-radius: 4px; color: var(--muted-foreground); }
+  .index-search:focus-within { border-color: var(--ring); box-shadow: 0 0 0 1px var(--ring); }
+  .index-search svg { flex: none; width: var(--icon); height: var(--icon); }
+  .index-search input { flex: 1; min-width: 0; background: none; color: var(--foreground); outline: none; }
+  .index-list { display: grid; gap: 4px; margin: 0 -8px; }
+  .index-row { position: relative; border: 1px solid transparent; border-radius: 4px; }
+  .index-row:hover { background: var(--accent); }
+  .index-row[data-shown="true"] { border-color: var(--primary); background: var(--primary-soft); }
+  .index-open { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 16px; width: 100%; padding: 7px; text-align: left; }
+  .index-preview { height: 80px; border-radius: 4px; background-color: var(--accent); background-repeat: no-repeat; }
+  .index-text { display: grid; gap: 4px; padding-right: 28px; }
+  .index-text strong { font-size: 14px; line-height: 20px; font-weight: 500; }
+  .index-text small { display: -webkit-box; overflow: hidden; color: var(--muted-foreground); font-size: 12px; line-height: 16px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .index-row .index-info { position: absolute; top: 6px; right: 6px; }
+  .index-legend { display: grid; gap: 6px; padding: 8px 12px 12px; border-radius: 4px; }
+  .index-legend header { display: flex; align-items: center; justify-content: space-between; margin-right: -4px; }
+  .index-legend h3 { font-size: 14px; line-height: 20px; font-weight: 500; }
+  .index-legend p, .index-legend [role="status"], .index-ends { color: var(--muted-foreground); }
+  .index-legend [role="alert"] { color: var(--destructive); }
+  .index-legend [role="status"]:empty { display: none; }
+  .index-scale { height: 10px; border-radius: 3px; }
+  .index-ends { display: flex; justify-content: space-between; font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; }
+  .index-busy { display: flex; align-items: center; gap: 8px; }
+
   /* The timeline's bars, handle and date preview. */
   .timeline {
     position: absolute; bottom: 36px; left: 12px; max-width: 640px; margin-inline: auto; padding: 14px 20px 12px;
@@ -453,7 +478,7 @@
     .aoi-table { min-width: 760px; }
     &[data-view="aoi"] .map-stage { position: relative; inset: auto; height: 55dvh; min-height: 360px; }
     .aoi-view { position: static; pointer-events: auto; }
-    .aoi-view .aoi-messages { position: static; width: auto; max-height: none; padding: 12px 12px 0; }
+    .aoi-view .aoi-messages { position: static; width: auto; max-height: none; overflow: visible; padding: 12px 12px 0; }
     .aoi-view .aoi-messages:empty { display: none; }
     .timeline { position: static; max-width: none; margin: 0; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--border); }
     .aoi-tools { position: static; display: flex; padding: 12px; }
