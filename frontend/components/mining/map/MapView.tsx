@@ -8,6 +8,7 @@ import AreaHandles from "@/components/map/AreaHandles";
 import GeoLayer, { layerId, type ShapeStyle } from "@/components/map/GeoLayer";
 import MapError from "@/components/map/MapError";
 import { useDrawing, type DrawTool } from "@/components/map/useDrawing";
+import { useLoaded } from "@/components/map/useLoaded";
 import { useMap } from "@/components/map/useMap";
 import type { Basemap } from "@/lib/map/basemaps";
 import { geometryBounds, isRemoved, SLOTS } from "@/lib/map/map";
@@ -45,6 +46,12 @@ export interface MapViewProps {
   focus: { geometry: Geometry } | null;
   /** Width in pixels that a panel covers on the right. AOIs are placed beside it. */
   covered: number;
+  /** Height in pixels that the timeline covers at the bottom. */
+  coveredBelow: number;
+  /** Keeps both dates loaded and switches between them, so there is no gap. `singleRole` is the chosen one. */
+  timeline: boolean;
+  /** On the timeline, reports which date is on the map. The old one stays until the next has loaded. */
+  onRoleShown: (role: Role) => void;
 }
 
 const INDIA: { center: [number, number]; zoom: number } = { center: [82.4, 22.6], zoom: 5 };
@@ -87,6 +94,7 @@ function cornersFor(job: Job): Corners {
 }
 
 function AnalysisImage({ map, job, file, opacity, pixelated }: {
+  /** Zero hides the image but keeps it loaded. */
   map: MapLibreMap; job: Job; file: string; opacity: number; pixelated: boolean;
 }) {
   const id = `image-${file}`;
@@ -95,7 +103,7 @@ function AnalysisImage({ map, job, file, opacity, pixelated }: {
     map.addSource(id, { type: "image", url: artifactUrl(job.id, file), coordinates: cornersFor(job) });
     map.addLayer({
       id, type: "raster", source: id,
-      paint: { "raster-fade-duration": 0, "raster-resampling": pixelated ? "nearest" : "linear" },
+      paint: { "raster-fade-duration": 0, "raster-opacity-transition": { duration: 0 }, "raster-resampling": pixelated ? "nearest" : "linear" },
     }, SLOTS.images);
     return () => {
       if (isRemoved(map)) return;
@@ -271,13 +279,13 @@ function Popups({ map, job, mapAt, enabled }: {
 
 // ---------------------------------------------------------------- moving the map
 
-const padding = (covered: number) => ({ top: 56, bottom: 56, left: 56, right: 56 + covered });
+const padding = ({ right, below }: { right: number; below: number }) => ({ top: 56, bottom: 56 + below, left: 56, right: 56 + right });
 
-function useFit(map: MapLibreMap | null, job: Job | null, uploaded: MapViewProps["uploadedAoi"], focus: MapViewProps["focus"], covered: number) {
-  const right = useRef(covered);
+function useFit(map: MapLibreMap | null, job: Job | null, uploaded: MapViewProps["uploadedAoi"], focus: MapViewProps["focus"], right: number, below: number) {
+  const covered = useRef({ right, below });
   useEffect(() => {
-    right.current = covered;
-  }, [covered]);
+    covered.current = { right, below };
+  }, [right, below]);
   const id = job?.id;
   const finished = job?.status === "SUCCESS" && !!job.result;
   useEffect(() => {
@@ -285,9 +293,9 @@ function useFit(map: MapLibreMap | null, job: Job | null, uploaded: MapViewProps
     map.resize(); // opening an AOI can change the map's size
     if (finished) {
       const [[s, w], [n, e]] = job.result!.image_bounds_wgs84;
-      map.fitBounds([w, s, e, n], { padding: padding(right.current), duration: 800 });
+      map.fitBounds([w, s, e, n], { padding: padding(covered.current), duration: 800 });
     } else if (!job.result && job.aoi_geojson) {
-      map.fitBounds(geometryBounds(job.aoi_geojson), { padding: padding(right.current), duration: 800 });
+      map.fitBounds(geometryBounds(job.aoi_geojson), { padding: padding(covered.current), duration: 800 });
     }
     // move only when a different job is opened, or when this one finishes
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -302,7 +310,7 @@ function useFit(map: MapLibreMap | null, job: Job | null, uploaded: MapViewProps
   useEffect(() => {
     if (!map || !focus) return;
     map.resize();
-    map.fitBounds(geometryBounds(focus.geometry), { padding: padding(right.current), maxZoom: 13, duration: 500 });
+    map.fitBounds(geometryBounds(focus.geometry), { padding: padding(covered.current), maxZoom: 13, duration: 500 });
   }, [map, focus]);
 }
 
@@ -322,12 +330,29 @@ export default function MapView(props: MapViewProps) {
   const comparing = swipe && !!result && (raster !== "none" || vectors.has("landcover_polygons"));
   const baseline = useBaselineMap(map, comparing, swipeRatio, basemap);
   const files = result && raster !== "none" ? result.layers[raster] ?? {} : {};
+  // On the timeline, the old date stays on the map until the chosen one has loaded.
+  const { timeline, onRoleShown } = props;
+  const wanted = timeline && files[singleRole] ? `image-${files[singleRole]}` : null;
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const loadedRole = (["baseline", "target"] as Role[]).find((role) => files[role] && `image-${files[role]}` === loaded);
+  const shownRole = (timeline && wanted && loadedRole) || singleRole;
+  useLoaded(map, wanted, setLoaded);
+  useEffect(() => {
+    if (timeline && (!wanted || loaded)) onRoleShown(shownRole);
+  }, [timeline, wanted, loaded, shownRole, onRoleShown]);
+
   /** Each date being shown, and the map it is on. */
   const dates: { role: Role; on: MapLibreMap | null }[] = comparing
     ? [{ role: "baseline", on: baseline.map }, { role: "target", on: map }]
-    : [{ role: swipe ? "target" : singleRole, on: map }];
+    : [{ role: swipe ? "target" : shownRole, on: map }];
+  // Going back in time must not show things found later, such as new stockpiles, on the older image.
+  const targetShapes = useMemo(
+    () => (timeline && shownRole === "baseline" ? new Set([...vectors].filter((v) => v === "aoi")) : vectors),
+    [timeline, shownRole, vectors],
+  );
+  const images = timeline ? (["baseline", "target"] as Role[]).map((role) => ({ role, on: map })) : dates;
 
-  useFit(map, job, props.uploadedAoi, props.focus, props.covered);
+  useFit(map, job, props.uploadedAoi, props.focus, props.covered, props.coveredBelow);
 
   const exploreArea = explore?.onArea;
   const sketch = useDrawing(map, drawTool, AREA_COLOR, useCallback((shape: Geometry) => {
@@ -361,23 +386,37 @@ export default function MapView(props: MapViewProps) {
   };
   const target = fitTarget();
 
+  // Opening the timeline moves the AOI above it.
+  const latestTarget = useRef(target);
+  useEffect(() => {
+    latestTarget.current = target;
+  });
+  const { covered, coveredBelow } = props;
+  useEffect(() => {
+    if (!map || !coveredBelow || !latestTarget.current) return;
+    map.fitBounds(geometryBounds(latestTarget.current), { padding: padding({ right: covered, below: coveredBelow }), maxZoom: 15, duration: 500 });
+    // only when the timeline opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, coveredBelow]);
+
   return (
     <>
       <div ref={container} className="tp-map" />
       <MapError message={error ?? baseline.error} />
       {map && (
         <>
-          {shownJob && dates.map(({ role, on }) => {
+          {shownJob && images.map(({ role, on }) => {
             const file = files[role];
             return on && file && (
-              <AnalysisImage key={`${shownJob.id}-${role}-${file}`} map={on} job={shownJob} file={file} opacity={opacity}
+              <AnalysisImage key={`${shownJob.id}-${role}-${file}`} map={on} job={shownJob} file={file}
+                opacity={timeline && role !== shownRole ? 0 : opacity}
                 pixelated={raster === "landcover"} />
             );
           })}
           {shownJob && vectors.has("landcover_polygons") && dates.map(({ role, on }) => on && (
             <LandcoverPolygons key={`${shownJob.id}-${role}`} map={on} job={shownJob} role={role} />
           ))}
-          {shownJob && <TargetShapes key={shownJob.id} map={map} job={shownJob} vectors={vectors} />}
+          {shownJob && <TargetShapes key={shownJob.id} map={map} job={shownJob} vectors={targetShapes} />}
           {shownJob && <Popups map={map} job={shownJob} mapAt={mapAt} enabled={drawTool === "off"} />}
           {job && !result && job.aoi_geojson && (
             <GeoLayer map={map} id="pending-aoi" data={job.aoi_geojson} styles={PENDING_AREA} slot="areas" />
@@ -400,7 +439,7 @@ export default function MapView(props: MapViewProps) {
         </>
       )}
       <MapControls map={map} basemap={basemap} onBasemap={props.onBasemap}
-        onFit={target && (() => { map?.fitBounds(geometryBounds(target), { padding: padding(props.covered), maxZoom: 15, duration: 800 }); })} />
+        onFit={target && (() => { map?.fitBounds(geometryBounds(target), { padding: padding({ right: props.covered, below: props.coveredBelow }), maxZoom: 15, duration: 800 }); })} />
     </>
   );
 }

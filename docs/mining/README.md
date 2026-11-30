@@ -58,7 +58,9 @@ Explore and New have a sidebar, which can be hidden. An open AOI has a full-size
 | **Scenes** | The AOI's images. Click one to show it on the map, view its details, or download the image shown |
 | **Layers** (analyses only) | Basemap, swipe or single date, imagery, opacity, overlays and legends |
 | **Report** (analyses only) | Full report, integrity check and downloads |
-| **Compare** (analyses with two dates) | Show one date, or swipe between both |
+| **Compare** (AOIs with two or more dated images) | **Single** shows one image, **Swipe** (analyses only) puts both dates side by side, and **Timeline** moves through the images by date |
+
+**Timeline** has one bar per image, oldest first. The bars are all the same width, and the line below them gives the real number of days since the first image. Hover to preview a date. To choose an image, click, drag, use the arrow keys or press **Play**. The heading always describes the image on the map: it doesn't change until the next image has loaded, and Play waits for it. Shapes found on an analysis's target date, such as new stockpiles, are hidden on the baseline image. An analysis only has its two dates, while an AOI saved in Explore has every image saved with it.
 
 Use **AOIs** at the top, or the browser's Back button, to return to the table. The **⋯** menu copies a link to the AOI. For an AOI saved in Explore, it can also open it there for editing. Opening one of these sends its image IDs to Microsoft's Planetary Computer, and your browser loads the images from there.
 

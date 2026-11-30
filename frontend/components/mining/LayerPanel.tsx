@@ -1,6 +1,7 @@
 import { Slider } from "@/components/common";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { CompareMode } from "@/lib/mining/aois";
 import type { JobResult } from "@/lib/mining/api";
 import type { Basemap } from "@/lib/map/basemaps";
 import { MINERAL_COLORS, RASTER_LAYERS, VECTOR_LAYERS, type RasterLayer, type Role, type VectorLayer } from "@/lib/mining/layers";
@@ -17,8 +18,8 @@ interface Props {
   onOpacity: (o: number) => void;
   /** False when there's only one date. */
   canCompare: boolean;
-  swipe: boolean;
-  onSwipe: (s: boolean) => void;
+  mode: CompareMode;
+  onMode: (mode: CompareMode) => void;
   singleRole: Role;
   onSingleRole: (r: Role) => void;
 }
@@ -90,10 +91,9 @@ export default function LayerPanel(p: Props) {
 
       {p.canCompare && <div className="lp-section">
         <div className="group-title">Comparison</div>
-        <Segmented label="Comparison mode" value={p.swipe ? "swipe" : "single"}
-          onChange={(v) => p.onSwipe(v === "swipe")}
-          options={[{ id: "swipe", label: "Split-screen swipe" }, { id: "single", label: "Single date" }]} />
-        {!p.swipe && (
+        <Segmented label="Comparison mode" value={p.mode} onChange={p.onMode}
+          options={[{ id: "swipe", label: "Split-screen swipe" }, { id: "single", label: "Single date" }, { id: "timeline", label: "Timeline" }]} />
+        {p.mode === "single" && (
           <Segmented label="Date shown" value={p.singleRole} onChange={p.onSingleRole}
             options={[{ id: "baseline", label: "Baseline" }, { id: "target", label: "Target" }]} />
         )}

@@ -127,6 +127,19 @@ export function groupAois(rows: AoiRow[], grouping: Grouping): { title: string |
     .filter((group) => group.rows.length > 0);
 }
 
+// ---------------------------------------------------------------- comparing images
+
+export type CompareMode = "single" | "swipe" | "timeline";
+export const COMPARE_LABELS: Record<CompareMode, string> = { single: "Single", swipe: "Swipe", timeline: "Timeline" };
+
+/** One image on the timeline. */
+export interface Frame {
+  key: string;
+  date: string;
+  /** For example "Target · Sentinel-2B · 0.00% cloud". */
+  detail: string;
+}
+
 // ---------------------------------------------------------------- links
 
 export type Tool = "overview" | "scenes" | "layers" | "report";

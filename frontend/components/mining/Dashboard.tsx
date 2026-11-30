@@ -12,7 +12,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { Basemap } from "@/lib/map/basemaps";
 import {
-  DEFAULT_DISPLAY, NO_FILTERS, aoiRows, filterAois, isTool, satelliteName, satelliteNames, showDay, type AoiKind, type Tool,
+  DEFAULT_DISPLAY, NO_FILTERS, aoiRows, filterAois, isTool, satelliteName, satelliteNames, showDay,
+  type AoiKind, type CompareMode, type Frame, type Tool,
 } from "@/lib/mining/aois";
 import { api, artifactUrl, type Job, type JobSummary, type Scene } from "@/lib/mining/api";
 import {
@@ -28,6 +29,7 @@ import AoiToolbar from "./aois/AoiToolbar";
 import Overview from "./aois/Overview";
 import SceneDialog from "./aois/SceneDialog";
 import Scenes from "./aois/Scenes";
+import Timeline from "./aois/Timeline";
 import CustomAoiPanel, { RunProgress } from "./CustomAoiPanel";
 import ExploreDialogs from "./explore/ExploreDialogs";
 import ExploreFiltersPanel from "./explore/ExploreFiltersPanel";
@@ -79,6 +81,9 @@ const SAVED_TOOLS: Tool[] = ["overview", "scenes"];
 /** Space the panel takes up on the right of the map, unless the screen is too narrow to keep the AOI beside it. */
 const PANEL_WIDTH = 500;
 const MIN_WIDTH_BESIDE_PANEL = 1100;
+/** Space the timeline takes up at the bottom of the map. On phones, it's below the map instead. */
+const TIMELINE_HEIGHT = 215;
+const PHONE_WIDTH = 860;
 
 const ignore = () => {};
 
@@ -129,7 +134,8 @@ export default function Dashboard() {
   const [notice, setNotice] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   /** Changes whenever the user goes somewhere, so slow replies about an earlier AOI are ignored. */
   const visit = useRef(0);
-  const jobId = useRef<string | null>(null);
+  /** The AOI that was opened last. Opening another one goes back to a single image. */
+  const openedId = useRef<string | null>(null);
   const listing = section === "aois" && !opened;
   const showing = section === "aois" ? opened : null;
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -158,7 +164,9 @@ export default function Dashboard() {
   const [raster, setRaster] = useState<RasterLayer>("rgb");
   const [vectors, setVectors] = useState<Set<VectorLayer>>(new Set(DEFAULT_VECTORS));
   const [opacity, setOpacity] = useState(1);
-  const [swipe, setSwipe] = useState(false);
+  const [mode, setMode] = useState<CompareMode>("single");
+  /** On the timeline, the image on the map. It can be behind the chosen one, which may still be loading. */
+  const [frameShown, setFrameShown] = useState<string | null>(null);
   const [singleRole, setSingleRole] = useState<Role>("target");
   const [ratio, setRatio] = useState(0.5);
 
@@ -193,11 +201,11 @@ export default function Dashboard() {
   }, []);
 
   const show = useCallback((next: Job, options: Visit = {}) => {
-    if (jobId.current !== next.id) {
-      setSwipe(false);
+    if (openedId.current !== next.id) {
+      setMode("single");
       setSingleRole("target");
     }
-    jobId.current = next.id;
+    openedId.current = next.id;
     setJob(next);
     enter("analysis", next.id, options);
     if (next.status !== "SUCCESS") setRun(next);
@@ -239,6 +247,8 @@ export default function Dashboard() {
     const found = await exploreApi.images(area.images).catch((e: Error) => ({ images: [], missing: [], error: e.message }));
     return { area, error: null, ...found };
   }, (next: OpenArea) => {
+    if (openedId.current !== id) setMode("single");
+    openedId.current = id;
     setOpenArea(next);
     setAreaImage(next.images[0] ?? null);
     setFocus({ geometry: next.area.geometry });
@@ -368,7 +378,11 @@ export default function Dashboard() {
   /** The open analysis isn't on the map in Explore, or when a saved AOI is open. */
   const mapJob = exploring || showing === "saved" ? null : job;
   const mapResult = mapJob ? result : null;
-  const comparing = swipe && !!scenes?.baseline;
+  const comparing = mode === "swipe" && !!scenes?.baseline;
+  /** A saved AOI's images with a date, oldest first. */
+  const datedImages = useMemo(
+    () => (openArea?.images ?? []).filter(({ date }) => date).sort((a, b) => a.date!.localeCompare(b.date!)), [openArea],
+  );
   const hasSidebar = section !== "aois";
 
   const rows = useMemo(
@@ -405,9 +419,16 @@ export default function Dashboard() {
   // ---------------------------------------------------------------- an open analysis
 
   const showScene = (role: Role) => {
-    setSwipe(false);
+    if (mode === "swipe") setMode("single");
     setSingleRole(role);
     if (raster === "none") setRaster("rgb");
+  };
+  const chooseMode = (next: CompareMode) => {
+    if (next === mode) return; // the menu also reports choosing the current mode again
+    setFrameShown(null);
+    setMode(next);
+    if (next === "timeline" && raster === "none") setRaster("rgb");
+    if (next === "timeline" && showing === "saved" && !datedImages.includes(areaImage!)) setAreaImage(datedImages.at(-1)!);
   };
   const jobSize = job?.aoi_area_ha ? `${fixed(job.aoi_area_ha / 100, 2)} km²` : "—";
   const roles = (["target", "baseline"] as Role[]).filter((role) => scenes?.[role]);
@@ -417,7 +438,27 @@ export default function Dashboard() {
         : `The ${what} will appear here when the analysis finishes.`}
     </p>
   );
-  const shownFile = result && !comparing && raster !== "none" ? result.layers[raster]?.[singleRole] : undefined;
+
+  const cloud = (value: number | null) => (value === null ? [] : [`${value.toFixed(2)}% cloud`]);
+  const frames: Frame[] = showing === "analysis" && scenes?.baseline
+    ? (["baseline", "target"] as const).map((role) => ({
+      key: role, date: scenes[role]!.acquired,
+      detail: [role === "target" ? "Target" : "Baseline", satelliteOf(scenes[role]!), ...cloud(scenes[role]!.aoi_cloud_pct)].join(" · "),
+    }))
+    : showing === "saved"
+      ? datedImages.map((image) => ({
+        key: imageKey(image), date: image.date!, detail: [image.platform, ...cloud(image.cloud)].join(" · "),
+      })) : [];
+  const timeline = mode === "timeline" && frames.length > 1;
+  const frameIndex = Math.max(0, frames.findIndex(({ key }) => key === (showing === "saved" ? areaImage && imageKey(areaImage) : singleRole)));
+  const chooseFrame = (next: number) => {
+    if (showing === "saved") setAreaImage(datedImages[next]);
+    else setSingleRole(next === 0 ? "baseline" : "target");
+  };
+  const roleShown = timeline && showing === "analysis" && frameShown ? frameShown as Role : singleRole;
+  const imageShown = timeline && showing === "saved"
+    ? datedImages.find((image) => imageKey(image) === frameShown) ?? null : areaImage;
+  const shownFile = result && !comparing && raster !== "none" ? result.layers[raster]?.[roleShown] : undefined;
 
   const analysisPanels = job && {
     overview: (
@@ -430,7 +471,7 @@ export default function Dashboard() {
       ]} />
     ),
     scenes: result ? (
-      <Scenes shownKey={comparing || raster === "none" ? null : singleRole} scenes={roles.map((role) => {
+      <Scenes shownKey={comparing || raster === "none" ? null : roleShown} scenes={roles.map((role) => {
         const scene = scenes![role]!;
         const file = result.layers.rgb?.[role];
         return {
@@ -443,7 +484,7 @@ export default function Dashboard() {
     layers: (
       <LayerPanel result={result} basemap={basemap} onBasemap={setBasemap} raster={raster} onRaster={setRaster}
         vectors={vectors} onToggleVector={toggleVector} opacity={opacity} onOpacity={setOpacity}
-        canCompare={!!scenes?.baseline} swipe={comparing} onSwipe={setSwipe} singleRole={singleRole} onSingleRole={setSingleRole} />
+        canCompare={!!scenes?.baseline} mode={mode} onMode={chooseMode} singleRole={singleRole} onSingleRole={setSingleRole} />
     ),
     report: result ? <JobReport job={job} /> : unfinished("report"),
   };
@@ -471,7 +512,7 @@ export default function Dashboard() {
         {openArea.missing.length > 0 && (
           <Note tone="warning">No longer in the catalogue: {openArea.missing.join(", ")}.</Note>
         )}
-        <Scenes shownKey={areaImage && imageKey(areaImage)} scenes={openArea.images.map((image) => ({
+        <Scenes shownKey={imageShown && imageKey(imageShown)} scenes={openArea.images.map((image) => ({
           key: imageKey(image), thumbnail: image.thumbnail, date: image.date, satellite: image.platform,
           size: areaSize(openArea.area.geometry), cloud: image.cloud,
           onShow: () => setAreaImage(image), onInfo: () => explore.setDialog({ kind: "image", image }),
@@ -483,14 +524,18 @@ export default function Dashboard() {
   const title = showing === "analysis" ? job?.site_name : showing === "saved" ? openArea?.area.name : null;
   const openId = showing === "saved" ? openArea?.area.id : job?.id;
   const download = showing === "saved"
-    ? areaImage && (() => void exportJpg(areaImage).catch((e: Error) => fail(e.message)))
+    ? imageShown && (() => void exportJpg(imageShown).catch((e: Error) => fail(e.message)))
     : job && shownFile ? () => window.location.assign(artifactUrl(job.id, shownFile, true)) : null;
 
   const exploreMap = exploring
-    ? { area: explore.area, image: explore.current, onArea: explore.createArea, onView: explore.onView }
+    ? { area: explore.area, image: explore.current, onArea: explore.createArea, onView: explore.onView, nearby: null, onShown: ignore }
     : showing === "saved" && openArea
-      ? { area: openArea.area.geometry, image: areaImage, onArea: ignore, onView: ignore } : null;
+      ? {
+        area: openArea.area.geometry, image: areaImage, onArea: ignore, onView: ignore, onShown: setFrameShown,
+        nearby: timeline ? datedImages.slice(Math.max(0, frameIndex - 1), frameIndex + 2) : null,
+      } : null;
   const covered = showing && tool && window.innerWidth >= MIN_WIDTH_BESIDE_PANEL ? PANEL_WIDTH : 0;
+  const coveredBelow = timeline && window.innerWidth > PHONE_WIDTH ? TIMELINE_HEIGHT : 0;
 
   return (
     <main className="mining-app" data-sidebar={hasSidebar && sidebarOpen ? "open" : "closed"}
@@ -550,7 +595,8 @@ export default function Dashboard() {
           <MapView job={mapJob} basemap={basemap} onBasemap={setBasemap} raster={raster} vectors={vectors} opacity={opacity}
             swipe={comparing} singleRole={singleRole} swipeRatio={ratio} uploadedAoi={uploadedAoi}
             drawTool={drawTool} drawnAoi={showing ? null : drawnAoi} onAoiDrawn={setDrawnAoi} onDrawToolChange={setDrawTool}
-            focus={explore.focus} covered={covered} explore={exploreMap} />
+            focus={explore.focus} covered={covered} explore={exploreMap} coveredBelow={coveredBelow}
+            timeline={timeline && showing === "analysis"} onRoleShown={setFrameShown} />
 
           {exploring && explore.moved && drawTool === "off" && (
             <div className="map-search">
@@ -567,7 +613,7 @@ export default function Dashboard() {
               rightLabel={`Target · ${scenes?.target.acquired.slice(0, 10) ?? job?.target_date}`} />
           )}
 
-          {mapResult && (
+          {mapResult && !timeline && (
             <div className="map-caption">
               {raster !== "none" ? RASTER_NAMES[raster] : "Basemap only"}
               {comparing ? " · drag the divider to compare dates" : ` · ${singleRole === "baseline" ? "baseline" : "target"} date`}
@@ -586,16 +632,20 @@ export default function Dashboard() {
             </>
           )}
           {showing && <div className="aoi-messages">{messages}</div>}
+          {timeline && (
+            <Timeline key={openId} frames={frames} index={frameIndex} onIndex={chooseFrame} shownKey={frameShown} covered={covered} />
+          )}
           {/* These stay mounted after leaving an AOI, so the integrity result is kept. */}
           {job && (
             <div className="aoi-tools-view" hidden={showing !== "analysis"}>
               <AoiDetail id="analysis" tools={ANALYSIS_TOOLS} tool={tool} onTool={chooseTool} download={download} panels={analysisPanels!}
-                compare={scenes?.baseline ? { swipe: comparing, onSwipe: setSwipe } : null} />
+                compare={scenes?.baseline ? { modes: ["single", "swipe", "timeline"], mode, onMode: chooseMode } : null} />
             </div>
           )}
           {openArea && showing === "saved" && (
             <div className="aoi-tools-view">
-              <AoiDetail id="saved" tools={SAVED_TOOLS} tool={tool} onTool={chooseTool} download={download} panels={savedPanels!} compare={null} />
+              <AoiDetail id="saved" tools={SAVED_TOOLS} tool={tool} onTool={chooseTool} download={download} panels={savedPanels!}
+                compare={datedImages.length > 1 ? { modes: ["single", "timeline"], mode: timeline ? mode : "single", onMode: chooseMode } : null} />
             </div>
           )}
         </div>

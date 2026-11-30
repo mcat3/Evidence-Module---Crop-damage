@@ -1,4 +1,5 @@
 import { chromium, type Page } from "@playwright/test";
+import type { Map as MapLibreMap } from "maplibre-gl";
 
 import { boxOnMap, drawRectangle, expect, imagesOn, layersOn, overflowsSideways, test } from "./helpers";
 
@@ -27,7 +28,7 @@ async function openTool(page: Page, name: string) {
   await expect(panel(page).getByRole("heading", { level: 3, name, exact: true })).toBeVisible();
 }
 
-async function compare(page: Page, mode: "Single" | "Swipe" = "Swipe") {
+async function compare(page: Page, mode: "Single" | "Swipe" | "Timeline" = "Swipe") {
   await toolButton(page, "Compare").click();
   await page.getByRole("menuitemradio", { name: mode }).click();
   await expect(page.getByRole("menu")).toHaveCount(0);
@@ -93,7 +94,7 @@ test("every control can be found", async ({ page }) => {
   await loadGevra(page);
   for (const name of ["Overview", "Scenes", "Layers", "Report", "Compare"]) await expect(toolButton(page, name)).toBeVisible();
   await openTool(page, "Layers");
-  for (const name of ["Satellite (Esri)", "Streets (OpenFreeMap)", "Split-screen swipe", "Single date"]) {
+  for (const name of ["Satellite (Esri)", "Streets (OpenFreeMap)", "Split-screen swipe", "Single date", "Timeline"]) {
     await expect(panel(page).getByRole("radio", { name })).toBeVisible();
   }
   await expect(panel(page).locator(".toggle-row")).toHaveCount(9);
@@ -633,7 +634,7 @@ test("an AOI saved in Explore opens with its images, and can be edited there", a
   const scenes = panel(page).locator(".scene-row");
   await expect(scenes).toHaveCount(2);
   await expect(panel(page)).toContainText("No longer in the catalogue: GONE.");
-  for (const name of ["Layers", "Report", "Compare"]) await expect(toolButton(page, name)).toHaveCount(0); // only for analyses
+  for (const name of ["Layers", "Report"]) await expect(toolButton(page, name)).toHaveCount(0); // only for analyses
   await expect.poll(async () => (await imagesOn(map(page))).join()).toContain("item=NEW");
   await scenes.nth(1).getByRole("button", { name: /^Show/ }).click();
   await expect.poll(async () => (await imagesOn(map(page))).join()).toContain("item=OLD");
@@ -665,6 +666,204 @@ test("a saved AOI still opens if its images can't be loaded, and can be tried ag
   await expect(panel(page).locator(".scene-row")).toHaveCount(1);
   await page.goto("/mining?aoi=unknown");
   await expect(page.getByText("This saved AOI doesn't exist.")).toBeVisible();
+});
+
+// ---------------------------------------------------------------- the timeline
+
+const timeline = (page: Page) => page.getByRole("region", { name: "Timeline" });
+const slider = (page: Page) => timeline(page).getByRole("slider", { name: "Image date" });
+const heading = (page: Page) => timeline(page).getByRole("heading", { level: 3 });
+/** The images that can be seen. The timeline keeps others loaded but transparent. */
+const visibleImages = (page: Page) => map(page).evaluate((el) => {
+  const view = (el as HTMLElement & { maplibre?: MapLibreMap }).maplibre!;
+  return view.getStyle().layers.map(({ id }) => id)
+    .filter((id) => /^(image|explore-image)-/.test(id) && view.getPaintProperty(id, "raster-opacity") !== 0);
+});
+
+/** Opens the saved AOI's timeline, starting from its newest image. */
+async function savedTimeline(page: Page) {
+  await standInAois(page);
+  await page.goto("/mining?aoi=area-1");
+  await expect(panel(page).locator(".scene-row")).toHaveCount(2);
+  await toolButton(page, "Compare").click();
+  await expect(page.getByRole("menuitemradio")).toHaveText(["Single", "Timeline"]); // there's no baseline to swipe to
+  await page.getByRole("menuitemradio", { name: "Timeline" }).click();
+  await expect(heading(page)).toHaveText("25 Nov 2026");
+}
+
+test("an analysis's timeline moves between its dates, and only shows later findings on the later image", async ({ page }) => {
+  await loadGevra(page);
+  await expect.poll(() => layersOn(map(page))).toContain("stockpiles-0");
+  await compare(page, "Timeline");
+  await expect(heading(page)).toHaveText("29 Feb 2024");
+  await expect(timeline(page)).toContainText("Target · Sentinel-2B · 0.00% cloud");
+  await expect(timeline(page)).toContainText("1,095 days after the first image");
+  await expect(page.locator(".map-caption")).toHaveCount(0);
+  await expect.poll(() => visibleImages(page)).toEqual(["image-target_rgb.png"]);
+  await page.waitForTimeout(900); // the AOI moves above the timeline
+  const image = (await boxOnMap(map(page), "image-target_rgb.png"))!;
+  expect(image.y + image.height).toBeLessThan((await timeline(page).boundingBox())!.y);
+
+  await timeline(page).getByRole("button", { name: /^01/ }).click();
+  await expect(heading(page)).toHaveText("1 Mar 2021");
+  await expect(timeline(page).getByRole("status")).toHaveText("First image");
+  await expect.poll(() => visibleImages(page)).toEqual(["image-baseline_rgb.png"]);
+  await expect.poll(() => layersOn(map(page))).not.toContain("stockpiles-0"); // they weren't there in 2021
+  expect(await layersOn(map(page))).toContain("job-aoi-0");
+  await expect(panel(page).locator('.scene-row[data-shown="true"]')).toContainText("Baseline");
+
+  await panel(page).getByRole("button", { name: /^Show target image/ }).click(); // Scenes moves the timeline too
+  await expect(heading(page)).toHaveText("29 Feb 2024");
+  await expect(slider(page)).toHaveAttribute("aria-valuetext", "29 Feb 2024, image 2 of 2");
+  await expect.poll(() => layersOn(map(page))).toContain("stockpiles-0");
+
+  await toolButton(page, "Compare").click();
+  await page.getByRole("menuitemradio", { name: "Timeline" }).click(); // choosing it again changes nothing
+  await expect(heading(page)).toHaveText("29 Feb 2024");
+  await openTool(page, "Layers");
+  await expect(panel(page).getByRole("radio", { name: "Timeline" })).toBeChecked();
+  await page.locator(".toggle-row", { hasText: "NDVI" }).first().click();
+  await expect.poll(() => visibleImages(page)).toEqual(["image-target_ndvi.png"]);
+  await slider(page).press("Home");
+  await expect.poll(() => visibleImages(page)).toEqual(["image-baseline_ndvi.png"]);
+  await expect(heading(page)).toHaveText("1 Mar 2021");
+
+  await compare(page, "Single");
+  await expect(timeline(page)).toHaveCount(0);
+  await compare(page, "Timeline");
+  await tab(page, "AOIs").click();
+  await expect(timeline(page)).toHaveCount(0);
+  await rows(page).filter({ hasText: "compose check" }).getByRole("button").first().click();
+  await expect(panel(page).locator(".scene-row").first()).toBeVisible();
+  await expect(timeline(page)).toHaveCount(0); // another AOI starts with a single image
+});
+
+test("the timeline previews dates, and can be clicked, dragged or used with a keyboard", async ({ page }) => {
+  await loadGevra(page);
+  await compare(page, "Timeline");
+  await expect(heading(page)).toHaveText("29 Feb 2024");
+  const track = (await timeline(page).locator(".timeline-track").boundingBox())!;
+  const at = (x: number) => [track.x + track.width * x, track.y + track.height / 2] as const;
+  const handle = async () => {
+    const box = (await timeline(page).locator(".timeline-handle").boundingBox())!;
+    return (box.x + box.width / 2 - track.x) / track.width;
+  };
+  await page.mouse.move(...at(0.2));
+  await expect(timeline(page).locator(".timeline-preview")).toHaveText("1 Mar 2021 · 01");
+  await expect(heading(page)).toHaveText("29 Feb 2024"); // previewing doesn't change the image
+  await page.mouse.click(...at(0.2));
+  await expect(heading(page)).toHaveText("1 Mar 2021");
+  expect(await handle()).toBeCloseTo(0.2, 1);
+  await page.mouse.down();
+  await page.mouse.move(...at(0.8), { steps: 10 });
+  await page.mouse.up();
+  await expect(heading(page)).toHaveText("29 Feb 2024");
+  expect(await handle()).toBeCloseTo(0.8, 1);
+  await page.mouse.move(track.x, track.y - 300);
+  await expect(timeline(page).locator(".timeline-preview")).toHaveCount(0);
+
+  await slider(page).focus();
+  for (const [key, date] of [["ArrowLeft", "1 Mar 2021"], ["ArrowLeft", "1 Mar 2021"], ["ArrowRight", "29 Feb 2024"], ["ArrowRight", "29 Feb 2024"], ["Home", "1 Mar 2021"], ["End", "29 Feb 2024"]]) {
+    await page.keyboard.press(key);
+    await expect(heading(page), key).toHaveText(date);
+  }
+});
+
+test("Play goes through the images, stops at the end, and can be paused and played again", async ({ page }) => {
+  await savedTimeline(page);
+  const play = timeline(page).getByRole("button", { name: "Play" });
+  const pause = timeline(page).getByRole("button", { name: "Pause" });
+  await timeline(page).getByRole("button", { name: /^01/ }).click();
+  await expect(heading(page)).toHaveText("5 Jan 2026");
+  await play.click();
+  await expect(heading(page)).toHaveText("25 Nov 2026");
+  await expect(timeline(page)).toContainText("324 days after the first image");
+  await expect(play).toBeVisible(); // stopped by itself
+  await play.click(); // starts again from the first image
+  await expect(heading(page)).toHaveText("5 Jan 2026");
+  await pause.click();
+  const left = await timeline(page).locator(".timeline-handle").evaluate((el) => (el as HTMLElement).style.left);
+  await page.waitForTimeout(500);
+  expect(await timeline(page).locator(".timeline-handle").evaluate((el) => (el as HTMLElement).style.left)).toBe(left);
+  await play.click();
+  await slider(page).press("End"); // choosing an image pauses
+  await expect(play).toBeVisible();
+});
+
+test("the date and image only change once the next image has loaded, and Play waits for it", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await standInAois(page);
+  await page.route(/tiles.*item=OLD/, async (route) => {
+    await held;
+    await route.fulfill({ body: PIXEL, contentType: "image/png", headers: { "access-control-allow-origin": "*" } }).catch(() => undefined);
+  });
+  await page.goto("/mining?aoi=area-1");
+  await expect(panel(page).locator(".scene-row")).toHaveCount(2);
+  await compare(page, "Timeline");
+  await expect(heading(page)).toHaveText("25 Nov 2026");
+  await slider(page).press("Home");
+  await expect(timeline(page).getByRole("status")).toContainText("Loading 5 Jan 2026…");
+  await timeline(page).getByRole("button", { name: "Play" }).click();
+  await page.waitForTimeout(2500); // longer than Play spends on an image
+  await expect(timeline(page).getByRole("status")).toContainText("Loading 5 Jan 2026…");
+  await expect(heading(page)).toHaveText("25 Nov 2026");
+  expect(await visibleImages(page)).toEqual(["explore-image-sentinel-2/NEW"]);
+  await expect(panel(page).locator('.scene-row[data-shown="true"]')).toContainText("25 Nov 2026");
+  release();
+  await expect(heading(page)).toHaveText("5 Jan 2026");
+  await expect.poll(() => visibleImages(page)).toEqual(["explore-image-sentinel-2/OLD"]);
+  await expect(heading(page)).toHaveText("25 Nov 2026"); // and Play carries on
+});
+
+test("a broken image doesn't stop the timeline", async ({ page }) => {
+  await standInAois(page);
+  await page.route(/tiles.*item=OLD/, (route) => route.fulfill({ status: 500 }));
+  await page.goto("/mining?aoi=area-1");
+  await expect(panel(page).locator(".scene-row")).toHaveCount(2);
+  await compare(page, "Timeline");
+  await expect(heading(page)).toHaveText("25 Nov 2026");
+  await slider(page).press("Home");
+  await expect(heading(page)).toHaveText("5 Jan 2026");
+});
+
+test("a timeline with many images shows its first and last dates", async ({ page }) => {
+  await standInAois(page);
+  const many = Array.from({ length: 30 }, (_, i) => savedImage(`IMAGE-${i}`, `2026-11-${String(30 - i).padStart(2, "0")}T05:00:00Z`));
+  await page.route("**/api/mining/explore/images", (route) => route.fulfill({ json: { images: many, missing: [] } }));
+  await page.goto("/mining?aoi=area-1");
+  await expect(panel(page).locator(".scene-row")).toHaveCount(30);
+  await compare(page, "Timeline");
+  await expect(timeline(page).locator(".timeline-bars span")).toHaveCount(30);
+  await expect(timeline(page).locator(".timeline-ends span")).toHaveText(["1 Nov 2026", "30 Nov 2026"]);
+  await expect(timeline(page).locator(".timeline-foot")).toContainText("30 / 30");
+  const loaded = (await imagesOn(map(page))).filter((url) => url.includes("item=IMAGE"));
+  expect(loaded.length).toBeLessThanOrEqual(3); // only the ones nearby
+});
+
+test("with reduced motion, the timeline's handle moves in steps", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await loadGevra(page);
+  await compare(page, "Timeline");
+  await expect(heading(page)).toHaveText("29 Feb 2024");
+  await slider(page).press("Home");
+  await timeline(page).getByRole("button", { name: "Play" }).click();
+  const places = new Set<string>();
+  while (await timeline(page).getByRole("button", { name: "Pause" }).count()) {
+    places.add(await timeline(page).locator(".timeline-handle").evaluate((el) => (el as HTMLElement).style.left));
+    await page.waitForTimeout(80);
+  }
+  expect([...places]).toEqual(["25%", "75%"]);
+});
+
+test("on a phone, the timeline is below the map", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loadGevra(page);
+  await compare(page, "Timeline");
+  await expect(heading(page)).toHaveText("29 Feb 2024");
+  const frame = (await map(page).boundingBox())!;
+  expect((await timeline(page).boundingBox())!.y).toBeGreaterThanOrEqual(frame.y + frame.height - 1);
+  expect(await overflowsSideways(page)).toBe(false);
 });
 
 test("an AOI's link can be copied", async ({ page, context }) => {

@@ -111,6 +111,44 @@
   .aoi-panel-body { display: grid; gap: 16px; min-height: 0; overflow-y: auto; padding: 16px; scrollbar-width: thin; }
   .aoi-file { display: flex; align-items: center; gap: 8px; margin: 0 -16px -16px; padding: 10px 16px; border-top: 1px solid var(--border); font-weight: 500; }
   .aoi-file > svg { width: var(--icon); height: var(--icon); color: var(--muted-foreground); }
+
+  /* The timeline's bars, handle and date preview. */
+  .timeline {
+    position: absolute; bottom: 36px; left: 12px; max-width: 640px; margin-inline: auto; padding: 14px 20px 12px;
+    border-radius: 4px; background: var(--popover); box-shadow: var(--shadow-panel); pointer-events: auto;
+  }
+  .timeline-head, .timeline-title, .timeline-foot, .timeline-ends { display: flex; align-items: center; }
+  .timeline-head, .timeline-foot, .timeline-ends { justify-content: space-between; gap: 12px; }
+  .timeline-title { gap: 12px; min-width: 0; }
+  .timeline-number { font-size: 40px; line-height: 40px; font-weight: 500; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
+  .timeline-title h3 { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.084px; }
+  .timeline-title p { color: var(--muted-foreground); }
+  .timeline-play { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--input); border-radius: 50%; }
+  .timeline-play:hover { background: var(--secondary); }
+  .timeline-play svg { width: var(--icon-lg); height: var(--icon-lg); }
+  .timeline-track { position: relative; height: 24px; margin-top: 24px; touch-action: none; }
+  .timeline-bars { position: absolute; inset: 8px 0; display: flex; }
+  .timeline-bars span { flex: 1; min-width: 0; border-radius: 2px; background: var(--accent); transition: background-color 0.2s; }
+  .timeline-bars span[data-active="true"] { background: var(--foreground); }
+  .timeline-handle {
+    position: absolute; top: 2px; width: 8px; height: 20px; margin-left: -4px; border-radius: 2px;
+    background: var(--primary); box-shadow: 0 0 0 3px var(--popover); pointer-events: none;
+  }
+  /* The real slider. It's invisible, and wider than the track by half its thumb, so the thumb's centre reaches both ends. */
+  .timeline-track input { position: absolute; inset: 0 -5px; width: calc(100% + 10px); height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .timeline-track input::-webkit-slider-thumb { width: 10px; height: 24px; -webkit-appearance: none; }
+  .timeline-track input::-moz-range-thumb { width: 10px; height: 24px; border: 0; }
+  .timeline-track:has(input:focus-visible) .timeline-handle { outline: 2px solid var(--ring); outline-offset: 3px; }
+  .timeline-preview { position: absolute; bottom: 100%; transform: translateX(-50%); color: var(--muted-foreground); font-size: 11px; line-height: 14px; white-space: nowrap; pointer-events: none; }
+  .timeline-labels { display: flex; gap: 4px; margin-top: 4px; }
+  .timeline-labels button { flex: 1; min-width: 0; padding: 2px 0; text-align: left; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .timeline-labels button span { display: block; font-family: var(--font-mono-stack); font-size: 11px; }
+  .timeline-labels button:hover, .timeline-labels button[aria-current] { color: var(--foreground); }
+  .timeline-ends { margin-top: 4px; color: var(--muted-foreground); }
+  .timeline-foot { margin-top: 8px; font: 11px/14px var(--font-mono-stack); color: var(--muted-foreground); }
+  .timeline-foot [role="status"] { display: flex; align-items: center; gap: 6px; }
+  @media (prefers-reduced-motion: no-preference) { .timeline-title { animation: timeline-in 0.2s ease-out; } }
+
   .scene-list { display: grid; gap: 8px; }
   .scene-row { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 12px; border: 1px solid transparent; border-radius: 4px; overflow: hidden; }
   .scene-row[data-shown="true"] { border-color: var(--primary); }
@@ -416,6 +454,7 @@
     .aoi-view { position: static; pointer-events: auto; }
     .aoi-view .aoi-messages { position: static; width: auto; max-height: none; padding: 12px 12px 0; }
     .aoi-view .aoi-messages:empty { display: none; }
+    .timeline { position: static; max-width: none; margin: 0; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--border); }
     .aoi-tools { position: static; display: flex; padding: 12px; }
     .aoi-panel, .aoi-panel[data-tool="overview"] { position: static; width: auto; max-height: none; box-shadow: none; border-top: 1px solid var(--border); border-radius: 0; }
   }
@@ -449,4 +488,5 @@
 }
 
 @keyframes image-pulse { 50% { opacity: 0.5; } }
+@keyframes timeline-in { from { opacity: 0; transform: translateY(4px); } }
 @keyframes pop { from { transform: scale(0.97); opacity: 0; } to { transform: none; opacity: 1; } }
