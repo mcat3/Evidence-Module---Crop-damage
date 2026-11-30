@@ -4,7 +4,7 @@ import type { Geometry } from "geojson";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
-  dateProblem, defaultFilters, exploreApi, extentPolygon, hasMoved, imageKey,
+  defaultFilters, exploreApi, extentPolygon, hasMoved, imageKey,
   type Area, type ExploreFilters, type ExploreImage, type ImageSort, type MapExtent, type SavedArea, type Satellite,
   type SearchRequest,
 } from "@/lib/mining/explore";
@@ -48,14 +48,13 @@ export function useExplore(active: boolean) {
   const [attempt, setAttempt] = useState(0);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
-  const problem = dateProblem(filters);
   const geometry = useMemo(() => area ?? (searchedView && extentPolygon(searchedView)), [area, searchedView]);
-  const search = useMemo<SearchRequest | null>(() => (geometry && !problem ? {
+  const search = useMemo<SearchRequest | null>(() => (geometry ? {
     geometry, satellite: filters.satellite, start_date: filters.start, end_date: filters.end, max_cloud: filters.maxCloud,
   } : null),
   // `attempt` makes a new request when the user tries again
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [geometry, filters, problem, attempt]);
+  [geometry, filters, attempt]);
   const found = outcome && outcome.search === search ? outcome : null;
   const pending = active && !!search && !found;
 
@@ -186,7 +185,7 @@ export function useExplore(active: boolean) {
   };
 
   return {
-    satellites, savedAreas, filters, changeFilters, problem, sort, setSort, tab, setTab, dialog, setDialog, notice, setNotice,
+    satellites, savedAreas, filters, changeFilters, sort, setSort, tab, setTab, dialog, setDialog, notice, setNotice,
     area, createArea, discard, saved, save, open, opening, selected, choose, remove, current, setCurrent, focus,
     images: found?.images ?? [], truncated: found?.truncated ?? false, error: found?.error ?? null, pending,
     retry: () => setAttempt((n) => n + 1),

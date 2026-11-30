@@ -10,7 +10,11 @@ const map = (page: Page) => page.locator(".tp-map.leaflet-container");
 const sidebar = (page: Page) => page.locator("#mining-sidebar");
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 const rows = (page: Page) => sidebar(page).locator(".image-item");
-const topBar = (page: Page) => page.getByRole("group", { name: "AOI", exact: true });
+const areaActions = (page: Page) => sidebar(page).getByRole("group", { name: "AOI actions" });
+const dates = (page: Page) => filters(page).getByRole("button", { name: /^Date range/ });
+const calendar = (page: Page) => page.getByRole("dialog", { name: "Choose dates" });
+/** For example, day(page, "3/10/2025") is 10 March 2025. */
+const day = (page: Page, date: string) => calendar(page).locator(`button[data-day="${date}"]`);
 const switcher = (page: Page, name: RegExp) => sidebar(page).getByRole("radio", { name });
 const filters = (page: Page) => page.getByRole("region", { name: "Image filters" });
 const satellite = (page: Page) => filters(page).getByLabel("Satellites", { exact: true });
@@ -59,15 +63,21 @@ async function openExplore(page: Page, { reply = { images: FOUND, truncated: fal
 }
 
 async function chooseTool(page: Page, name: string) {
-  await page.getByRole("button", { name: "Draw AOI" }).click();
-  await page.getByRole("menuitem", { name }).click();
-  await expect(page.getByRole("menu")).toHaveCount(0);
+  await sidebar(page).getByRole("button", { name, exact: true }).click();
+  await page.evaluate(() => window.scrollTo(0, 0)); // on phones, the tools are below the map
+}
+
+/** Opens the calendar at March 2025. */
+async function openMarch2025(page: Page) {
+  await dates(page).click();
+  await calendar(page).locator("select").nth(1).selectOption("2025");
+  await calendar(page).locator("select").nth(0).selectOption({ label: "Mar" });
 }
 
 async function drawArea(page: Page) {
   await chooseTool(page, "Rectangle");
   await drawRectangle(page, map(page), [0.5, 0.4], [0.6, 0.55]);
-  await expect(topBar(page)).toBeVisible();
+  await expect(areaActions(page)).toBeVisible();
   await expect(switcher(page, /^All \(3\)$/)).toBeVisible();
 }
 
@@ -78,8 +88,11 @@ test("Explore is the first button, and opening it searches the map view over the
   const lastYear = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
   expect(searches[0]).toMatchObject({ satellite: "sentinel-2", end_date: today, max_cloud: 100, geometry: { type: "Polygon" } });
   if (!today.endsWith("02-29")) expect(searches[0].start_date).toBe(lastYear);
-  await expect(filters(page).getByLabel("Start date")).toHaveValue(searches[0].start_date);
-  await expect(filters(page).getByLabel("End date")).toHaveValue(today);
+  const shown = (iso: string) => {
+    const [year, month, date] = iso.split("-").map(Number);
+    return `${date} ${new Date(year, month - 1).toLocaleString("en-GB", { month: "long" }).slice(0, 3)} ${year}`;
+  };
+  await expect(dates(page)).toHaveText(`${shown(searches[0].start_date)} – ${shown(today)}`);
   await expect(satellite(page).getByRole("option")).toHaveText(SATELLITES.map(({ name }) => name));
   await expect(satellite(page)).toHaveValue("sentinel-2");
   await expect(rows(page)).toHaveCount(3);
@@ -97,11 +110,13 @@ test("Explore is the first button, and opening it searches the map view over the
   await expect(head.getByRole("radio", { name: "All (3)" })).toBeChecked();
   await expect(head.getByRole("radio", { name: "Selected (0)" })).toBeVisible();
   expect((await filterButton.boundingBox())!.x).toBe(before);
+  const heights = await head.locator('[data-slot="toggle-group"], button.tool-button').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height));
+  expect(heights).toEqual([28, 28, 28]); // the tabs match the buttons
   await head.getByRole("radio", { name: "Selected (0)" }).click();
   await expect(rows(page)).toHaveCount(0);
 
   // Discarding the AOI while Selected is open hides the tabs and goes back to the search results.
-  await topBar(page).getByRole("button", { name: "Discard" }).click();
+  await areaActions(page).getByRole("button", { name: "Discard" }).click();
   await expect(head.getByRole("radio")).toHaveCount(0);
   await expect(rows(page)).toHaveCount(3);
 });
@@ -116,8 +131,10 @@ test("creating an AOI searches it, and changing the filters searches it again", 
 
   await satellite(page).selectOption({ label: "Landsat 8-9" });
   await expect.poll(() => searches.at(-1)).toMatchObject({ satellite: "landsat-8-9", geometry });
-  await filters(page).getByLabel("Start date").fill("2026-06-01");
-  await expect.poll(() => searches.at(-1)).toMatchObject({ start_date: "2026-06-01", geometry });
+  await openMarch2025(page);
+  await day(page, "3/10/2025").click();
+  await day(page, "3/20/2025").click();
+  await expect.poll(() => searches.at(-1)).toMatchObject({ start_date: "2025-03-10", end_date: "2025-03-20", geometry });
   await filters(page).getByRole("slider").focus();
   await page.keyboard.press("Home");
   await expect.poll(() => searches.at(-1)).toMatchObject({ max_cloud: 0, geometry });
@@ -126,32 +143,57 @@ test("creating an AOI searches it, and changing the filters searches it again", 
   await expect(filters(page).getByRole("slider")).toHaveAttribute("data-disabled");
   await expect.poll(() => searches.at(-1)?.satellite).toBe("sentinel-1");
 
-  const sent = searches.length;
-  await filters(page).getByLabel("Start date").fill("");
-  await expect(filters(page).getByRole("alert")).toHaveText("Choose a start date and an end date.");
-  await page.waitForTimeout(900);
-  expect(searches).toHaveLength(sent); // incomplete dates are never sent
   await filters(page).getByRole("button", { name: "Reset filters" }).click();
   await expect.poll(() => searches.at(-1)).toMatchObject({ satellite: "sentinel-2", max_cloud: 100, geometry });
 });
 
-test("the satellite list shows details of the chosen satellite, and the date labels are only for screen readers", async ({ page }) => {
+for (const timezoneId of ["America/Los_Angeles", "Asia/Kolkata"]) {
+  test.describe(timezoneId, () => {
+    test.use({ timezoneId });
+
+    test("dates are chosen in either order, and an unfinished choice changes nothing", async ({ page }) => {
+      const searches = await openExplore(page);
+      const before = await dates(page).textContent();
+      await openMarch2025(page);
+      await day(page, "3/10/2025").click();
+      await expect(calendar(page)).toContainText("From 10 Mar 2025. Now choose the other date.");
+      await page.keyboard.press("Escape");
+      await expect(calendar(page)).toHaveCount(0);
+      await expect(dates(page)).toHaveText(before!);
+      await page.waitForTimeout(900);
+      expect(searches).toHaveLength(1); // an unfinished choice is never sent
+
+      await openMarch2025(page);
+      await day(page, "4/5/2025").click(); // two months are shown
+      await day(page, "3/31/2025").click();
+      await expect(calendar(page)).toHaveCount(0);
+      await expect(dates(page)).toHaveText("31 Mar 2025 – 5 Apr 2025");
+      await expect.poll(() => searches.at(-1)).toMatchObject({ start_date: "2025-03-31", end_date: "2025-04-05" });
+    });
+  });
+}
+
+test("future dates can't be chosen", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-15T12:00:00Z"));
+  await openExplore(page);
+  await dates(page).click();
+  await expect(day(page, "11/15/2026")).toBeEnabled();
+  await expect(day(page, "11/16/2026")).toBeDisabled();
+});
+
+test("the satellite list shows details of the chosen satellite", async ({ page }) => {
   await openExplore(page);
   for (const { id, about } of SATELLITES) {
     await satellite(page).selectOption(id);
     await expect(filters(page).locator("#satellite-about")).toHaveText(about);
     await expect(satellite(page)).toHaveAccessibleDescription(about);
   }
-  for (const name of ["Start date", "End date"]) {
-    await expect(filters(page).getByLabel(name)).toBeVisible(); // the field still has a name
-    expect((await filters(page).getByText(name, { exact: true }).boundingBox())!.width).toBeLessThanOrEqual(1);
-  }
 });
 
 test("images are selected, switched between All and Selected, and removed", async ({ page }) => {
   await openExplore(page);
   await drawArea(page);
-  const save = topBar(page).getByRole("button", { name: "Save" });
+  const save = areaActions(page).getByRole("button", { name: "Save" });
   await expect(save).toBeDisabled();
   await expect(switcher(page, /^All/)).toBeChecked();
 
@@ -187,7 +229,7 @@ test("images are selected, switched between All and Selected, and removed", asyn
 
 test("every AOI tool works and shows the size while drawing", async ({ page }) => {
   const searches = await openExplore(page);
-  const discard = () => topBar(page).getByRole("button", { name: "Discard" }).click();
+  const discard = () => areaActions(page).getByRole("button", { name: "Discard" }).click();
   const box = (await map(page).boundingBox())!;
   const at = (x: number, y: number) => [box.x + box.width * x, box.y + box.height * y] as const;
 
@@ -262,7 +304,7 @@ test("the AOI's size is shown inside it, or above it when it's too small on scre
   await page.getByRole("button", { name: "Zoom to area" }).click();
   await expect.poll(async () => (await labelPosition(page)).inside).toBe(true);
 
-  await topBar(page).getByRole("button", { name: "Discard" }).click();
+  await areaActions(page).getByRole("button", { name: "Discard" }).click();
   await expect(label).toHaveCount(0);
 });
 
@@ -281,7 +323,7 @@ test("the size stays inside a U-shaped AOI, whose centre is outside it", async (
   expect(middle).toBeLessThan(0.9);
 });
 
-test("AOI info, download and discard work, and every action is also in the sidebar", async ({ page }) => {
+test("AOI info, download and discard work, and every action is only in the sidebar", async ({ page }) => {
   const searches = await openExplore(page);
   for (const name of ["Rectangle", "Circle", "Point", "Polygon", "Upload"]) {
     await expect(sidebar(page).getByRole("button", { name, exact: true })).toBeVisible();
@@ -292,11 +334,12 @@ test("AOI info, download and discard work, and every action is also in the sideb
   await expect(tab(page, "Explore")).toHaveAttribute("aria-selected", "true");
   await expect.poll(() => searches.at(-1)!.geometry).toEqual(FOOTPRINT);
   for (const name of ["Info", "Download", "Discard", "Save"]) {
-    await expect(sidebar(page).getByRole("button", { name, exact: true })).toBeVisible();
-    await expect(topBar(page).getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name, exact: true })).toHaveCount(1);
+    await expect(areaActions(page).getByRole("button", { name, exact: true })).toBeVisible();
   }
+  await expect(page.locator(".topbar button")).toHaveCount(0);
 
-  await topBar(page).getByRole("button", { name: "Info" }).click();
+  await areaActions(page).getByRole("button", { name: "Info" }).click();
   const info = page.getByRole("dialog", { name: "AOI Info" });
   await expect(info).toContainText("22.50000, 82.50000");
   await expect(info).toContainText("Polygon");
@@ -310,9 +353,9 @@ test("AOI info, download and discard work, and every action is also in the sideb
   expect(JSON.parse(await readFile(await file.path(), "utf8")).geometry).toEqual(FOOTPRINT);
 
   await rows(page).first().click();
-  await topBar(page).getByRole("button", { name: "Discard" }).click();
+  await areaActions(page).getByRole("button", { name: "Discard" }).click();
   await expect(drawnArea(page)).toHaveCount(0);
-  await expect(topBar(page)).toHaveCount(0);
+  await expect(areaActions(page)).toHaveCount(0);
   await expect(map(page).locator(".explore-footprint")).toHaveCount(0);
   await expect.poll(() => searches.at(-1)!.geometry).not.toEqual(FOOTPRINT); // back to the map view
 });
@@ -369,7 +412,7 @@ test("images can be sorted, and each has a working menu", async ({ page, context
   await expect(info).toHaveCount(0);
 
   await choose("Create AOI");
-  await expect(topBar(page)).toBeVisible();
+  await expect(areaActions(page)).toBeVisible();
   await expect.poll(() => searches.at(-1)!.geometry).toEqual(FOOTPRINT);
 });
 
@@ -386,7 +429,7 @@ test("an AOI is saved, then updated", async ({ page }) => {
   });
   await drawArea(page);
   await rows(page).first().click();
-  await topBar(page).getByRole("button", { name: "Save" }).click();
+  await areaActions(page).getByRole("button", { name: "Save" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
   await dialog.getByLabel("Name").fill("North pit");
@@ -410,7 +453,7 @@ test("an AOI is saved, then updated", async ({ page }) => {
   expect(sent[1].url).toBe("/api/mining/explore/areas/area-1");
   expect(sent[1].body.images).toHaveLength(2);
 
-  await topBar(page).getByRole("button", { name: "Discard" }).click();
+  await areaActions(page).getByRole("button", { name: "Discard" }).click();
   await expect(sidebar(page).getByText("Saved areas (1)")).toBeVisible(); // discarding doesn't delete it
 });
 
@@ -504,10 +547,10 @@ test("Explore and New keep separate areas, and Explore never starts an analysis"
   await expect(corners).toHaveCount(4); // still there, and still editable
   await expect(page.locator(".aoi-area")).toContainText("18.3 km²");
   await expect(drawnArea(page)).toHaveCount(0);
-  await expect(topBar(page)).toHaveCount(0);
-  await page.getByRole("button", { name: "Draw AOI" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Rectangle", "Polygon"]);
-  await page.keyboard.press("Escape");
+  await expect(areaActions(page)).toHaveCount(0);
+  for (const name of ["Circle", "Point"]) { // these can't be analysed
+    await expect(sidebar(page).getByRole("button", { name, exact: true })).toHaveCount(0);
+  }
 
   await tab(page, "Explore").click();
   await expect(page.getByTestId("explore-area-size")).toHaveText(explored!);
@@ -524,10 +567,14 @@ test("on a phone, Explore fits and its filters start closed", async ({ page }) =
   expect(await overflowsSideways(page)).toBe(false);
   await page.evaluate(() => window.scrollTo(0, 0));
   await drawArea(page);
+  await areaActions(page).scrollIntoViewIfNeeded();
   for (const name of ["Info", "Download", "Discard", "Save"]) {
-    await expect(topBar(page).getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+    await expect(areaActions(page).getByRole("button", { name })).toBeInViewport({ ratio: 1 });
   }
   expect(await overflowsSideways(page)).toBe(false);
   await sidebar(page).getByRole("button", { name: "Filters" }).click();
   await expect(filters(page)).toBeVisible();
+  await dates(page).click();
+  await expect(calendar(page).getByRole("grid")).toHaveCount(1); // one month at a time
+  await expect(calendar(page)).toBeInViewport({ ratio: 1 });
 });

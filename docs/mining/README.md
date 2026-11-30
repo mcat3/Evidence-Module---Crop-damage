@@ -52,9 +52,9 @@ Every control is in the left sidebar. The icon strip switches between five secti
 | **Layers** | Basemap, swipe or single date, imagery, opacity, overlays and legends |
 | **Report** | Full report, integrity check and downloads |
 
-The top bar shows the open section's name, with shortcuts for **Draw AOI** and **Upload AOI**. A message appears in the sidebar if the mining app is offline. The map buttons change the background, zoom to the current area, and zoom in and out.
+The top bar only shows the open section's name. A message appears in the sidebar if the mining app is offline. The map buttons change the background, zoom to the current area, and zoom in and out.
 
-- **Upload AOI:** in Explore, the area is searched straight away. In other sections, it opens in **New**. Choose a GeoJSON file (up to 1 MB) with exactly one polygon in longitude and latitude (WGS84). The browser checks the file, and only the area's outline is added to the map. Outside Explore, nothing is sent until you start an analysis.
+- **Upload:** this is in **Explore**, where the area is searched straight away, and in **New**. Choose a GeoJSON file (up to 1 MB) with exactly one polygon in longitude and latitude (WGS84). The browser checks the file, and only the area's outline is added to the map. Outside Explore, nothing is sent until you start an analysis.
 - **Load Pre-Computed Demo (Gevra Mine 2021 vs 2024)** in Analyses opens the showcase instantly. Use `/mining?demo=1` to deep-link to it, or `/mining?job=<id>` for any job.
 - **Saved jobs:** Analyses lists the demo, completed jobs, and jobs that are running or failed.
 - **Split-screen swipe:** compares baseline and target imagery. In Layers, turn on True-color RGB, False-color SWIR, NDVI or the ML classification raster, then drag the divider. ML land-classification polygons swipe with the comparison. Mineral tags, new stockpiles and low-confidence zones are target-date products, so they show on the target side only.
@@ -75,7 +75,7 @@ Explore finds public satellite images. It doesn't start analyses, and its AOI is
 3. Click images to select them, and click again to deselect them. The **All** and **Selected** tabs appear at the top of the sidebar once there is an AOI. **All** shows the search results, and **Selected** shows your choices, even if they came from another satellite. The map shows one image at a time.
 4. **Save** keeps the AOI, filters and selected image IDs, but not the images. Reopen it from **Saved areas**, which appears when there is no AOI. **Download** saves the AOI as GeoJSON. **Discard** clears the AOI and selection without asking, but doesn't delete a saved area. Saved areas can't be deleted from the site yet.
 
-The default filters are Sentinel-2, the last 12 months and up to 100% cloud. The other satellites are Landsat 8-9, MODIS SR 8-Day 250m, MODIS NBAR Daily, MODIS LST/E 8-Day and Sentinel-1 (RTC). Cloud cover is for the whole image, not just your AOI, and radar (Sentinel-1) has none. A search shows up to 500 of the newest images and says if there are more.
+To change the dates, choose the first and last day in the calendar, in either order. The default filters are Sentinel-2, the last 12 months and up to 100% cloud. The other satellites are Landsat 8-9, MODIS SR 8-Day 250m, MODIS NBAR Daily, MODIS LST/E 8-Day and Sentinel-1 (RTC). Cloud cover is for the whole image, not just your AOI, and radar (Sentinel-1) has none. A search shows up to 500 of the newest images and says if there are more.
 
 **What is sent:** the mining API sends the area, dates, satellite and cloud limit to Microsoft's Planetary Computer. Your browser loads previews and map tiles from Microsoft directly. Nothing is sent until you open Explore.
 

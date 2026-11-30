@@ -104,7 +104,7 @@ export default function ExploreDialogs({ explore }: { explore: Explore }) {
   const title = dialog?.kind === "image" ? "Image info" : dialog?.kind === "area" ? "AOI Info" : saved ? "Save changes" : "Save AOI";
   return (
     <Dialog open={!!dialog} onOpenChange={(open) => { if (!open) setDialog(null); }}>
-      <DialogContent aria-describedby={undefined} className="sm:max-w-md [&_[data-slot=dialog-close]_svg]:size-3.5!">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-md [&_[data-slot=dialog-close]_svg]:size-(--icon)!">
         <DialogTitle className="text-sm">{title}</DialogTitle>
         {dialog?.kind === "image" && <ImageInfo image={dialog.image} />}
         {dialog?.kind === "area" && area && <AreaInfo area={area} />}

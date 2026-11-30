@@ -18,7 +18,7 @@ import { Slider as UiSlider } from "@/components/ui/slider";
 import { Table as UiTable } from "@/components/ui/table";
 
 export function Spinner() {
-  return <LoaderCircle className="size-3 shrink-0 animate-spin" aria-hidden />;
+  return <LoaderCircle className="size-(--icon) shrink-0 animate-spin" aria-hidden />;
 }
 
 interface ButtonLook {
@@ -30,10 +30,10 @@ interface ButtonLook {
 }
 
 /** Menu items with smaller text and icons than shadcn's defaults. */
-export const MENU_ITEM = "text-xs [&_svg:not([class*='size-'])]:size-[13px]";
+export const MENU_ITEM = "text-xs [&_svg:not([class*='size-'])]:size-(--icon)";
 
 const buttonClass = ({ size = "default", block }: ButtonLook, className?: string) => cn(
-  "text-xs shadow-none [&_svg:not([class*='size-'])]:size-[13px]", size === "sm" ? "h-7 px-2.5 has-[>svg]:px-2 gap-1.5" : "h-8 px-3",
+  "text-xs shadow-none [&_svg:not([class*='size-'])]:size-(--icon)", size === "sm" ? "h-7 px-2.5 has-[>svg]:px-2 gap-1.5" : "h-8 px-3",
   block && "h-auto min-h-8 w-full py-1.5 text-balance whitespace-normal", className,
 );
 
@@ -152,7 +152,7 @@ export function Select({ label, hideLabel, className, children, ...rest }:
   const id = useId();
   return (
     <Field id={id} label={label} hideLabel={hideLabel}>
-      <div className="*:w-full [&_svg]:size-3.5">
+      <div className="*:w-full [&_svg]:size-(--icon)">
         <NativeSelect {...rest} id={id} size="sm"
           className={cn("rounded-md bg-background px-2 pr-8 text-xs text-ellipsis shadow-none", className)}>
           {children}
@@ -177,7 +177,7 @@ export function Checkbox({ checked, onChange, children }: {
   const id = useId();
   return (
     <div className="flex items-center gap-2">
-      <UiCheckbox id={id} checked={checked} onCheckedChange={(next) => onChange(next === true)} className="shadow-none [&_svg]:size-3" />
+      <UiCheckbox id={id} checked={checked} onCheckedChange={(next) => onChange(next === true)} className="shadow-none [&_svg]:size-(--icon)" />
       <Label htmlFor={id} className="text-xs font-normal">{children}</Label>
     </div>
   );

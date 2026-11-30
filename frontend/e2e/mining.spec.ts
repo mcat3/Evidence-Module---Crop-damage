@@ -149,9 +149,10 @@ test("icons are small, their buttons stay easy to click, and the icon strip has 
     await tab(page, name).click();
     const widths = await page.locator(".mining-app svg.lucide:visible").evaluateAll((all) => all.map((i) => i.getBoundingClientRect().width));
     expect(widths.length).toBeGreaterThan(0);
-    expect(Math.max(...widths), name).toBeLessThanOrEqual(15);
+    expect([...new Set(widths)], name).toEqual([12]);
   }
-  expect((await tab(page, "Analyses").boundingBox())!.width).toBe(32);
+  expect((await tab(page, "Analyses").boundingBox())!.width).toBe(28);
+  expect((await page.getByRole("button", { name: "Zoom in" }).boundingBox())!.width).toBe(28);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const borders = await page.locator(".rail-apps").evaluate((el) => [getComputedStyle(el).borderTopWidth, getComputedStyle(el).borderLeftWidth]);
@@ -393,8 +394,9 @@ test("an uploaded area appears on the map, can be edited and replaced, and is su
     return route.fulfill({ status: 422, json: { detail: "stand-in reply" } });
   });
   await page.goto("/mining");
+  await tab(page, "New").click();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Upload AOI" }).click();
+  await sidebar(page).getByRole("button", { name: "Upload", exact: true }).click();
   const withHeight = square().map((point) => [...point, 250]);
   await (await chooser).setFiles({
     name: "area.geojson", mimeType: "application/geo+json",
@@ -463,17 +465,15 @@ test("files that can't be used are explained, and the current area is kept", asy
   await expect(page.getByRole("button", { name: "Run live analysis" })).toBeDisabled();
 });
 
-test("the Draw AOI menu starts each drawing tool", async ({ page }) => {
+test("the drawing tools are in the sidebar, not the top bar", async ({ page }) => {
   await page.goto("/mining");
-  for (const name of ["Rectangle", "Polygon"]) {
-    await page.getByRole("button", { name: "Draw AOI" }).click();
-    await page.getByRole("menuitem", { name }).click();
-    await expect(tab(page, "New")).toHaveAttribute("aria-selected", "true");
-    await expect(sidebar(page).getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await tab(page, "New").click(); // starts the rectangle tool
+  await expect(page.locator(".topbar button")).toHaveCount(0);
+  for (const name of ["Polygon", "Rectangle"]) {
+    const tool = sidebar(page).getByRole("button", { name, exact: true });
+    await tool.click();
+    await expect(tool).toHaveAttribute("aria-pressed", "true");
   }
-  await page.getByRole("button", { name: "Draw AOI" }).click();
-  await page.getByRole("menuitem", { name: "Rectangle" }).click();
-  await expect(page.getByRole("menu")).toHaveCount(0);
   await drawRectangle(page, map(page), [0.3, 0.3], [0.5, 0.5]);
   await expect(page.locator(".aoi-area")).toContainText("limit");
 });

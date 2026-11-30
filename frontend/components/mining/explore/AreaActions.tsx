@@ -1,6 +1,5 @@
 import { Circle, Download, Info, MapPin, Pentagon, RectangleHorizontal, Save, Trash2, type LucideIcon } from "lucide-react";
 
-import { Button } from "@/components/common";
 import { areaGeoJSON, saveFile } from "@/lib/mining/explore";
 import IconButton from "../IconButton";
 import type { DrawTool } from "../map/MapView";
@@ -13,8 +12,8 @@ export const EXPLORE_TOOLS: { id: Exclude<DrawTool, "off">; label: string; Icon:
   { id: "polygon", label: "Polygon", Icon: Pentagon, hint: "Click to add corners. Click the first corner to finish." },
 ];
 
-/** What you can do with the current area. The top bar shows labels, except on phones; the sidebar shows icons only. */
-export default function AreaActions({ explore, labelled }: { explore: Explore; labelled?: boolean }) {
+/** What you can do with the current area. */
+export default function AreaActions({ explore }: { explore: Explore }) {
   const { area, saved, selected, setDialog, discard } = explore;
   if (!area) return null;
   const actions: { label: string; Icon: LucideIcon; onClick: () => void; disabled?: boolean }[] = [
@@ -28,13 +27,9 @@ export default function AreaActions({ explore, labelled }: { explore: Explore; l
   ];
   return (
     <>
-      {actions.map(({ label, Icon, ...rest }) => (labelled ? (
-        <Button key={label} size="sm" variant={label === "Save" ? "default" : "outline"} icon={<Icon aria-hidden />} {...rest}>
-          <span className="max-sm:sr-only">{label}</span>
-        </Button>
-      ) : (
+      {actions.map(({ label, Icon, ...rest }) => (
         <IconButton key={label} label={label} {...rest}><Icon aria-hidden /></IconButton>
-      )))}
+      ))}
     </>
   );
 }

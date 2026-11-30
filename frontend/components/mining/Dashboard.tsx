@@ -205,11 +205,6 @@ export default function Dashboard() {
       return next;
     });
 
-  const draw = (tool: DrawTool) => {
-    if (!exploring) goTo("new");
-    setDrawTool(tool);
-  };
-
   const startDraw = () => {
     if (section === "new" && sidebarOpen) return;
     goTo("new");
@@ -254,7 +249,7 @@ export default function Dashboard() {
       data-size={section === "analyses" || exploring ? "list" : "wide"}>
       <Rail section={section} open={sidebarOpen} onSelect={(id) => (id === "new" ? startDraw() : goTo(id))}
         onToggle={toggleSidebar} />
-      <TopBar title={SECTIONS.find((s) => s.id === section)!.label} explore={exploring ? explore : null} onDraw={draw} onUpload={chooseFile} />
+      <TopBar title={SECTIONS.find((s) => s.id === section)!.label} />
       <input ref={fileInput} type="file" accept=".geojson,.json,application/geo+json,application/json" hidden
         data-testid="aoi-file" onChange={(e) => {
           const file = e.target.files?.[0];

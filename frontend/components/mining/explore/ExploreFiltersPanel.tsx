@@ -1,15 +1,14 @@
 import { X } from "lucide-react";
 
-import { Button, Input, Select, Slider } from "@/components/common";
+import { Button, Select, Slider } from "@/components/common";
 import { defaultFilters } from "@/lib/mining/explore";
-import { isoDate } from "@/lib/mining/format";
 import IconButton from "../IconButton";
+import DateRangePicker from "./DateRangePicker";
 import type { Explore } from "./useExplore";
 
 /** Floating box beside the images. Changes search again straight away. */
 export default function ExploreFiltersPanel({ explore, onClose }: { explore: Explore; onClose: () => void }) {
-  const { filters, changeFilters, satellites, problem } = explore;
-  const today = isoDate(new Date());
+  const { filters, changeFilters, satellites } = explore;
   const satellite = satellites.find((s) => s.id === filters.satellite);
   const hasCloud = satellite?.has_cloud ?? true;
   return (
@@ -19,16 +18,10 @@ export default function ExploreFiltersPanel({ explore, onClose }: { explore: Exp
         <IconButton label="Close filters" onClick={onClose}><X aria-hidden /></IconButton>
       </header>
       <div className="filters-body">
-        <fieldset className="grid gap-2">
-          <legend className="mb-2 text-xs font-medium">Date range</legend>
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Start date" hideLabel type="date" value={filters.start} max={filters.end || today} aria-invalid={!!problem}
-              onChange={(e) => changeFilters({ start: e.target.value })} />
-            <Input label="End date" hideLabel type="date" value={filters.end} min={filters.start || undefined} max={today}
-              aria-invalid={!!problem} onChange={(e) => changeFilters({ end: e.target.value })} />
-          </div>
-          {problem && <p className="error-text" role="alert">{problem}</p>}
-        </fieldset>
+        <div className="grid gap-2">
+          <span className="text-xs font-medium">Date range</span>
+          <DateRangePicker start={filters.start} end={filters.end} onChange={(start, end) => changeFilters({ start, end })} />
+        </div>
 
         <div className="grid gap-2">
           <Select label="Satellites" value={filters.satellite} disabled={!satellite} aria-describedby="satellite-about"

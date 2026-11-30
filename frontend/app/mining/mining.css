@@ -24,8 +24,8 @@
   .rail-home { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-bottom: 4px; border-radius: 4px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 600; }
   .rail-tabs { flex: 1; display: grid; align-content: start; gap: 6px; }
   .rail-apps { display: grid; gap: 6px; }
-  .rail-item { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; color: var(--muted-foreground); }
-  .rail-item svg { width: 15px; height: 15px; stroke-width: 1.75; }
+  .rail-item { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 4px; color: var(--muted-foreground); }
+  .rail-item svg { width: var(--icon); height: var(--icon); stroke-width: 1.75; }
   .rail-item:hover { background: var(--secondary); color: var(--foreground); }
   .rail-item[aria-selected="true"] { background: var(--accent); color: var(--foreground); }
   .rail-item[aria-current="page"] { color: var(--primary); }
@@ -35,13 +35,12 @@
     min-width: 0; padding: 0 16px 0 24px; border-bottom: 1px solid var(--border);
   }
   .topbar h2 { font-size: 13px; font-weight: 500; }
-  .topbar .actions { flex: none; flex-wrap: nowrap; }
 
   .sidebar { grid-area: side; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
   .sidebar-head { flex: none; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border); }
   .sidebar-tools { display: flex; gap: 2px; margin-left: auto; }
-  .tool-button { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; color: var(--muted-foreground); }
-  .tool-button svg { width: 14px; height: 14px; }
+  .tool-button { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 4px; color: var(--muted-foreground); }
+  .tool-button svg { width: var(--icon); height: var(--icon); }
   .tool-button:hover, .tool-button[aria-expanded="true"] { background: var(--secondary); color: var(--foreground); }
   .tool-dot { position: absolute; top: -1px; right: -1px; width: 7px; height: 7px; border-radius: 50%; background: var(--primary); }
   .sidebar-body {
@@ -90,7 +89,7 @@
   .image-remove { left: 92px; background: var(--destructive); }
   .image-tick svg, .image-remove svg { width: 10px; height: 10px; stroke-width: 3; }
   .image-menu { position: absolute; top: 6px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; color: var(--muted-foreground); opacity: 0; }
-  .image-menu svg { width: 13px; height: 13px; }
+  .image-menu svg { width: var(--icon); height: var(--icon); }
   .image-menu:hover { background: var(--accent); }
   .image-row:hover .image-menu, .image-menu:focus-visible, .image-menu[data-state="open"] { opacity: 1; }
   @media (hover: none) { .image-menu { opacity: 1; } }
@@ -119,7 +118,7 @@
   .job-text strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
   .job-fact { display: flex; align-items: center; gap: 8px; max-width: 100%; }
   .job-fact > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .job-fact svg { flex: none; width: 12px; height: 12px; stroke-width: 1.75; color: var(--muted-foreground); }
+  .job-fact svg { flex: none; width: var(--icon); height: var(--icon); stroke-width: 1.75; color: var(--muted-foreground); }
 
   .link { background: none; border: 0; padding: 0; color: var(--primary); cursor: pointer; font-size: 13px; }
   .link:hover { text-decoration: underline; }
@@ -129,11 +128,11 @@
   .map-loading { display: grid; place-items: center; color: var(--muted-foreground); }
   .tp-pixelated { image-rendering: pixelated; }
   .map-controls { position: absolute; z-index: 940; right: 12px; bottom: 34px; display: grid; gap: 8px; }
-  .map-button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; background: var(--popover); color: var(--foreground); box-shadow: var(--shadow-control); }
-  .map-button svg { width: 14px; height: 14px; stroke-width: 1.75; }
+  .map-button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 4px; background: var(--popover); color: var(--foreground); box-shadow: var(--shadow-control); }
+  .map-button svg { width: var(--icon); height: var(--icon); stroke-width: 1.75; }
   .map-button:hover, .map-button[aria-expanded="true"] { background: var(--secondary); }
   .map-button:disabled { color: var(--muted-foreground); }
-  .map-readout { position: absolute; z-index: 900; right: 56px; bottom: 34px; padding: 4px 8px; border-radius: 4px; background: var(--popover); box-shadow: var(--shadow-control); color: var(--muted-foreground); font-size: 12px; pointer-events: none; }
+  .map-readout { position: absolute; z-index: 900; right: 52px; bottom: 34px; padding: 4px 8px; border-radius: 4px; background: var(--popover); box-shadow: var(--shadow-control); color: var(--muted-foreground); font-size: 12px; pointer-events: none; }
   .tp-popup strong { display: block; font-size: 13px; margin-bottom: 6px; }
   .tp-popup dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; font-size: 12px; }
   .tp-popup dt { color: var(--muted-foreground); }

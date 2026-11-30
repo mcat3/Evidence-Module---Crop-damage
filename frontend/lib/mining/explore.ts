@@ -83,11 +83,6 @@ export function defaultFilters(): ExploreFilters {
   return { satellite: "sentinel-2", start: shiftYears(today, -1), end: today, maxCloud: 100 };
 }
 
-export function dateProblem({ start, end }: ExploreFilters): string | null {
-  if (!start || !end) return "Choose a start date and an end date.";
-  return start > end ? "The start date must not be after the end date." : null;
-}
-
 export type ImageSort = "date" | "cloud";
 export const IMAGE_SORTS: Record<ImageSort, string> = { date: "Date", cloud: "Cloud coverage" };
 
