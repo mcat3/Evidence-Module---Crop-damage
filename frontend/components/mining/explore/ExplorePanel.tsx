@@ -4,20 +4,18 @@ import { Upload } from "lucide-react";
 import { useCallback, useMemo, useRef } from "react";
 
 import { Button, Note, Spinner } from "@/components/common";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { areaSize, exportJpg, imageKey, sortImages, type ExploreImage } from "@/lib/mining/explore";
 import IconButton from "../IconButton";
 import type { DrawTool } from "../map/MapView";
 import AreaActions, { EXPLORE_TOOLS } from "./AreaActions";
 import ImageRow, { type ImageAction } from "./ImageRow";
-import type { Explore, ExploreTab } from "./useExplore";
+import type { Explore } from "./useExplore";
 
 /** Explore's sidebar: the area, saved areas, and the images found or selected. */
 export default function ExplorePanel({ explore, tool, onTool, onUpload }: {
   explore: Explore; tool: DrawTool; onTool: (tool: DrawTool) => void; onUpload: () => void;
 }) {
-  const { area, saved, savedAreas, opening, images, truncated, pending, error, problem, notice, selected, current, sort } = explore;
-  const tab = area ? explore.tab : "all";
+  const { area, saved, savedAreas, opening, images, truncated, pending, error, problem, notice, selected, current, sort, tab } = explore;
   const shown = useMemo(() => sortImages(tab === "all" ? images : selected, sort), [tab, images, selected, sort]);
   const selectedKeys = useMemo(() => new Set(selected.map(imageKey)), [selected]);
   const currentKey = current && imageKey(current);
@@ -48,7 +46,6 @@ export default function ExplorePanel({ explore, tool, onTool, onUpload }: {
   const onAction = useCallback((action: ImageAction, image: ExploreImage) => void latest.current(action, image), []);
 
   const hint = EXPLORE_TOOLS.find(({ id }) => id === tool)?.hint;
-  const all = `All (${pending ? "…" : `${images.length}${truncated ? "+" : ""}`})`;
 
   return (
     <>
@@ -102,14 +99,6 @@ export default function ExplorePanel({ explore, tool, onTool, onUpload }: {
         </details>
       )}
 
-      {area && (
-        <ToggleGroup type="single" variant="outline" size="sm" className="w-full" aria-label="Images to show" value={tab}
-          onValueChange={(next) => { if (next) explore.setTab(next as ExploreTab); }}>
-          <ToggleGroupItem value="all" className="flex-1 text-xs">{all}</ToggleGroupItem>
-          <ToggleGroupItem value="selected" className="flex-1 text-xs">Selected ({selected.length})</ToggleGroupItem>
-        </ToggleGroup>
-      )}
-
       {tab === "all" && pending ? (
         <div className="image-list" role="status" aria-label="Searching for images">
           {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="image-skeleton" />)}
@@ -121,7 +110,7 @@ export default function ExplorePanel({ explore, tool, onTool, onUpload }: {
       ) : (
         <>
           <p className="job-count" role="status">
-            {tab === "selected" ? (selected.length === 0 && "No images selected. Choose some in All.")
+            {tab === "selected" ? (!area ? "Create an AOI to select images." : selected.length === 0 && "No images selected. Choose some in All.")
               : problem ? "Fix the dates in Filters to see images."
                 : truncated ? `Too many results to display. Showing the newest ${images.length}. ${area ? "Adjust your filters" : "Zoom in or adjust your filters"} to see the rest.`
                   : images.length === 0 ? "No images found. Try different dates, another satellite or more cloud."

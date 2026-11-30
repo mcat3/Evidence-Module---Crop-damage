@@ -82,7 +82,17 @@ test("Explore is the first button, and opening it searches the map view over the
   await expect(filters(page).getByRole("radio")).toHaveCount(6);
   await expect(filters(page).getByRole("radio", { name: "Sentinel-2", exact: true })).toBeChecked();
   await expect(rows(page)).toHaveCount(3);
-  await expect(switcher(page, /^All/)).toHaveCount(0); // the switcher needs an AOI
+
+  // The top bar names the section, and the tabs sit beside the sort and filter buttons.
+  await expect(page.locator(".topbar").getByRole("heading", { level: 2, name: "Explore" })).toBeVisible();
+  const head = page.locator(".sidebar-head");
+  await expect(head).not.toContainText(/Explore|Online/);
+  await expect(head.getByRole("radio", { name: "All (3)" })).toBeChecked();
+  await head.getByRole("radio", { name: "Selected (0)" }).click();
+  await expect(sidebar(page).getByText("Create an AOI to select images.", { exact: true })).toBeVisible();
+  await expect(rows(page)).toHaveCount(0);
+  await head.getByRole("radio", { name: "All (3)" }).click();
+  await expect(rows(page)).toHaveCount(3);
 });
 
 test("creating an AOI searches it, and changing the filters searches it again", async ({ page }) => {

@@ -1,0 +1,18 @@
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { Explore, ExploreTab } from "./useExplore";
+
+const TAB = "h-7 flex-1 rounded-sm px-2 text-xs text-muted-foreground tabular-nums data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs";
+
+/** Switches Explore's list between the search results and the selected images. */
+export default function ImageTabs({ explore }: { explore: Explore }) {
+  const { tab, setTab, images, truncated, pending, selected } = explore;
+  return (
+    <ToggleGroup type="single" spacing={1} className="min-w-0 flex-1 bg-accent p-0.5" aria-label="Images to show" value={tab}
+      onValueChange={(next) => { if (next) setTab(next as ExploreTab); }}>
+      <ToggleGroupItem value="all" className={TAB}>
+        All ({pending ? "…" : `${images.length}${truncated ? "+" : ""}`})
+      </ToggleGroupItem>
+      <ToggleGroupItem value="selected" className={TAB}>Selected ({selected.length})</ToggleGroupItem>
+    </ToggleGroup>
+  );
+}

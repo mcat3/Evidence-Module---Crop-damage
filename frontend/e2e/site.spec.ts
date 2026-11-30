@@ -67,7 +67,9 @@ for (const [off, on] of [["agri", "mining"], ["mining", "agri"]] as const) {
     await page.goto(`/${off}`);
     await expect(page.getByText(`The ${off} app is offline.`)).toBeVisible();
     await page.goto(`/${on}`);
-    await expect(page.locator(`.${on}-app`).getByText("Online", { exact: true })).toBeVisible();
+    if (on === "agri") await expect(page.locator(".agri-app").getByText("Online", { exact: true })).toBeVisible();
+    else await expect(page.locator(".job-item").first()).toBeVisible(); // mining only shows a status when it's offline
+    await expect(page.getByText(`The ${on} app is offline.`)).toHaveCount(0);
   });
 }
 

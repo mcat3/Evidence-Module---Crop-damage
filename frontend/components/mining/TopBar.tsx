@@ -9,16 +9,14 @@ import type { DrawTool } from "./map/MapView";
 /** Analyses need an area they can measure, so circles and points are only for Explore. */
 const ANALYSIS_TOOLS = EXPLORE_TOOLS.filter(({ id }) => id === "rectangle" || id === "polygon");
 
-/** Page title, with shortcuts to tools that are also in the sidebar. `explore` is null outside Explore. */
-export default function TopBar({ explore, onDraw, onUpload }: {
-  explore: Explore | null; onDraw: (tool: DrawTool) => void; onUpload: () => void;
+/** The open section's name, with shortcuts to tools that are also in the sidebar. `explore` is null outside Explore. */
+export default function TopBar({ title, explore, onDraw, onUpload }: {
+  title: string; explore: Explore | null; onDraw: (tool: DrawTool) => void; onUpload: () => void;
 }) {
   return (
     <header className="topbar">
-      <div className="topbar-title">
-        <h1>TerraProof</h1>
-        <span>Mining intelligence · auditable evidence</span>
-      </div>
+      <h1 className="sr-only">TerraProof</h1>
+      <h2>{title}</h2>
       {explore?.area ? (
         <div className="actions" role="group" aria-label="AOI"><AreaActions explore={explore} labelled /></div>
       ) : (

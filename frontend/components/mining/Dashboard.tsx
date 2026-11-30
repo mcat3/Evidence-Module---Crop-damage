@@ -5,7 +5,7 @@ import { ArrowUpDown, ListFilter, Search } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ServiceStatusDot, useServiceStatus } from "@/components/AppStatus";
+import { useServiceStatus } from "@/components/AppStatus";
 import { Button, Note, Spinner } from "@/components/common";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
@@ -19,6 +19,7 @@ import CustomAoiPanel, { RunProgress } from "./CustomAoiPanel";
 import ExploreDialogs from "./explore/ExploreDialogs";
 import ExploreFiltersPanel from "./explore/ExploreFiltersPanel";
 import ExplorePanel from "./explore/ExplorePanel";
+import ImageTabs from "./explore/ImageTabs";
 import { useExplore } from "./explore/useExplore";
 import FiltersPanel from "./FiltersPanel";
 import IconButton from "./IconButton";
@@ -253,7 +254,7 @@ export default function Dashboard() {
       data-size={section === "analyses" || exploring ? "list" : "wide"}>
       <Rail section={section} open={sidebarOpen} onSelect={(id) => (id === "new" ? startDraw() : goTo(id))}
         onToggle={toggleSidebar} />
-      <TopBar explore={exploring ? explore : null} onDraw={draw} onUpload={chooseFile} />
+      <TopBar title={SECTIONS.find((s) => s.id === section)!.label} explore={exploring ? explore : null} onDraw={draw} onUpload={chooseFile} />
       <input ref={fileInput} type="file" accept=".geojson,.json,application/geo+json,application/json" hidden
         data-testid="aoi-file" onChange={(e) => {
           const file = e.target.files?.[0];
@@ -262,9 +263,9 @@ export default function Dashboard() {
         }} />
 
       <div id="mining-sidebar" className="sidebar" hidden={!sidebarOpen}>
+        {(exploring || section === "analyses") && (
         <div className="sidebar-head">
-          <h2>{SECTIONS.find((s) => s.id === section)?.label}</h2>
-          <ServiceStatusDot status={status} />
+          {exploring && <ImageTabs explore={explore} />}
           {exploring && (
             <div className="sidebar-tools">
               <SortMenu<ImageSort> value={explore.sort} options={IMAGE_SORTS} onChange={explore.setSort} />
@@ -285,6 +286,7 @@ export default function Dashboard() {
             </div>
           )}
         </div>
+        )}
 
         <div className="sidebar-body" ref={sidebarBody}>
           {/* Messages and progress stay visible in every section. */}

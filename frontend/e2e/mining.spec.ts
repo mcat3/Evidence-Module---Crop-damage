@@ -42,7 +42,7 @@ test("every control is in the sidebar", async ({ page }) => {
   await tab(page, "Analyses").click();
   await expect(sidebar(page).getByRole("button", { name: /^Load Pre-Computed Demo/ })).toBeVisible();
   await expect(sidebar(page).getByRole("button", { name: "Draw a custom AOI for a live run" })).toBeVisible();
-  await expect(sidebar(page).getByText("Online", { exact: true })).toBeVisible();
+  await expect(page.locator(".mining-app").getByText("Online", { exact: true })).toHaveCount(0); // removed at the user's request
 
   await tab(page, "New").click();
   for (const name of ["Rectangle", "Polygon", "Upload", "Run live analysis"]) {
@@ -132,6 +132,15 @@ test("hiding the sidebar enlarges the map and keeps the swipe aligned", async ({
   await expect(sidebar(page)).toBeVisible();
   expect((await map(page).boundingBox())!.width).toBe(before);
   await expect.poll(gap).toBeLessThan(2);
+});
+
+test("the top bar names the open section", async ({ page }) => {
+  await page.goto("/mining");
+  for (const name of ["Analyses", "New", "Layers", "Report"]) {
+    await tab(page, name).click();
+    await expect(page.locator(".topbar").getByRole("heading", { level: 2 })).toHaveText(name);
+    await expect(page.locator(".sidebar-head")).toHaveCount(name === "Analyses" ? 1 : 0); // no empty row
+  }
 });
 
 test("the sections work with a keyboard", async ({ page }) => {
