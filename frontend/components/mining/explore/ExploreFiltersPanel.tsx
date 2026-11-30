@@ -4,6 +4,7 @@ import { Button, Select, Slider } from "@/components/common";
 import { defaultFilters } from "@/lib/mining/explore";
 import IconButton from "../IconButton";
 import DateRangePicker from "./DateRangePicker";
+import FrequencyFilter from "./FrequencyFilter";
 import type { Explore } from "./useExplore";
 
 /** Floating box beside the images. Changes search again straight away. */
@@ -32,6 +33,8 @@ export default function ExploreFiltersPanel({ explore, onClose }: { explore: Exp
           <p id="satellite-about" className="text-[11px] text-muted-foreground" aria-live="polite">{satellite?.about}</p>
         </div>
 
+        <FrequencyFilter explore={explore} hasCloud={hasCloud} />
+
         <div className="grid gap-3">
           <div className="flex justify-between text-xs font-medium">
             <span>Cloud coverage</span>
@@ -40,7 +43,7 @@ export default function ExploreFiltersPanel({ explore, onClose }: { explore: Exp
           <Slider aria-label="Highest cloud coverage" value={[filters.maxCloud]} min={0} max={100} step={1}
             disabled={!hasCloud} onValueChange={([maxCloud]) => changeFilters({ maxCloud })} />
           <p className="text-[11px] text-muted-foreground">
-            {hasCloud ? "Measured over the whole image, not just your area." : "Radar sees through cloud, so every image is shown."}
+            {hasCloud ? "Measured over the whole image, not just your area." : "Radar sees through cloud, so this doesn't apply."}
           </p>
         </div>
 

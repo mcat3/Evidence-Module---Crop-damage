@@ -36,7 +36,7 @@ def catalogue(monkeypatch):
 
 def test_search_sends_the_area_dates_satellite_and_cloud_limit(catalogue):
     response = client.post("/api/explore/search", json={**SEARCH, "max_cloud": 20})
-    assert response.status_code == 200 and response.json() == {"images": [], "truncated": False}
+    assert response.status_code == 200 and response.json() == {"images": [], "truncated": False, "checked": 0}
     assert len(catalogue) == 1
     sent = catalogue[0]
     assert sent["collections"] == ["sentinel-2-l2a"]
@@ -64,6 +64,77 @@ def test_results_are_newest_first_and_say_when_there_are_more(catalogue):
     assert [image["id"] for image in body["images"]] == ["b", "a"]
     assert body["truncated"] is True
     assert catalogue[0]["max_items"] == 3
+
+
+def search_by_frequency(frequency, days=None, **change):
+    body = client.post("/api/explore/search", json={
+        **SEARCH, "start_date": "2026-01-01", "frequency": frequency, "frequency_days": days, **change}).json()
+    return [image["id"] for image in body["images"]], body
+
+
+@pytest.mark.parametrize("frequency, days, kept", [
+    ("all", None, ["feb3", "feb1", "jan31", "jan9", "jan8", "jan7", "jan1b", "jan1a"]),
+    ("daily", None, ["feb3", "feb1", "jan31", "jan9", "jan8", "jan7", "jan1b"]),
+    ("weekly", None, ["feb3", "jan9", "jan7"]),  # weeks from 1 Jan: 1-7, 8-14, then 29 Jan-4 Feb
+    ("monthly", None, ["feb3", "jan9"]),
+    ("custom", 8, ["feb3", "jan31", "jan9", "jan7"]),
+    ("custom", 365, ["feb3"]),
+])
+def test_frequency_keeps_one_image_for_each_period(catalogue, frequency, days, kept):
+    clouds = {"2026-01-01a": 50, "2026-01-01b": 40, "2026-01-07": 10, "2026-01-08": 30, "2026-01-09": 5,
+              "2026-01-31": 20, "2026-02-01": 60, "2026-02-03": 1}
+    names = {"2026-01-01a": "jan1a", "2026-01-01b": "jan1b", "2026-01-07": "jan7", "2026-01-08": "jan8",
+             "2026-01-09": "jan9", "2026-01-31": "jan31", "2026-02-01": "feb1", "2026-02-03": "feb3"}
+    catalogue.items = [item(names[key], f"{key[:10]}T0{5 + (key[10:] == 'b')}:00:00Z", **{"eo:cloud_cover": cloud})
+                       for key, cloud in clouds.items()]
+    ids, body = search_by_frequency(frequency, days)
+    assert ids == kept
+    assert body["checked"] == 8 and body["truncated"] is False
+    assert catalogue[0]["max_items"] == (501 if frequency == "all" else explore.MAX_CHECKED + 1)
+
+
+def test_frequency_weighs_how_much_of_the_area_is_covered_and_how_cloudy_it_is(catalogue):
+    corner = {"type": "Polygon", "coordinates": [[[82.5, 22.3], [82.51, 22.3], [82.51, 22.31], [82.5, 22.31], [82.5, 22.3]]]}
+    catalogue.items = [
+        {**item("clear-corner", "2026-03-03T00:00:00Z", **{"eo:cloud_cover": 0}), "geometry": corner},
+        item("cloudy", "2026-03-02T00:00:00Z", **{"eo:cloud_cover": 100}),
+        item("half-clear", "2026-03-01T00:00:00Z", **{"eo:cloud_cover": 50}),
+        {**item("no-footprint", "2026-03-04T00:00:00Z", **{"eo:cloud_cover": 0}), "geometry": None},
+    ]
+    assert search_by_frequency("monthly")[0] == ["half-clear"]
+
+
+def test_frequency_keeps_the_newest_when_images_are_equal_including_radar_and_points(catalogue):
+    catalogue.items = [item("older", "2026-03-01T00:00:00Z"), item("newer", "2026-03-05T00:00:00Z")]
+    assert search_by_frequency("monthly", satellite="sentinel-1")[0] == ["newer"]
+    assert search_by_frequency("monthly", geometry={"type": "Point", "coordinates": [82.55, 22.35]})[0] == ["newer"]
+
+
+def test_images_that_begin_before_the_start_date_are_in_the_first_period(catalogue):
+    catalogue.items = [
+        {"id": name, "geometry": SQUARE, "properties": {"datetime": None, "start_datetime": f"{day}T00:00:00Z"}}
+        for name, day in (("early", "2025-12-27"), ("first", "2026-01-02"))]
+    for frequency in ("weekly", "monthly"):
+        assert search_by_frequency(frequency, satellite="modis-sr")[0] == ["first"]
+
+
+def test_a_cut_short_search_leaves_out_the_oldest_period(catalogue, monkeypatch):
+    monkeypatch.setattr(explore, "MAX_CHECKED", 2)
+    catalogue.items = [item("mar", "2026-03-01T00:00:00Z"), item("feb", "2026-02-01T00:00:00Z"), item("feb-unchecked", "2026-02-01T00:00:00Z")]
+    ids, body = search_by_frequency("monthly")
+    assert ids == ["mar"]
+    assert body["truncated"] is True and body["checked"] == 2
+
+
+def test_the_image_limit_applies_after_frequency(catalogue):
+    catalogue.items = [item(str(day), f"2026-03-0{day}T00:00:00Z") for day in (3, 2, 1)]
+    ids, body = search_by_frequency("daily", limit=2)
+    assert ids == ["3", "2"]
+    assert body["truncated"] is True
+
+
+def test_days_are_ignored_unless_the_frequency_is_custom():
+    assert explore.Filters(**{k: v for k, v in SEARCH.items() if k != "geometry"}, frequency="weekly", frequency_days=3).frequency_days is None
 
 
 def test_summary_uses_the_catalogues_values_and_never_guesses():
@@ -117,6 +188,11 @@ def test_platform_names(platform, name):
     ({"start_date": "2026-12-01"}, "must not be after"),
     ({"satellite": "pixxel-firefly"}, "Input should be"),
     ({"max_cloud": 101}, "less than or equal to 100"),
+    ({"frequency": "hourly"}, "Input should be"),
+    ({"frequency": "custom"}, "needs a number of days"),
+    ({"frequency": "custom", "frequency_days": 0}, "greater than or equal to 1"),
+    ({"frequency": "custom", "frequency_days": 366}, "less than or equal to 365"),
+    ({"frequency": "custom", "frequency_days": 2.5}, "valid integer"),
     ({"limit": 501}, "less than or equal to 500"),
 ])
 def test_invalid_searches_are_rejected_before_reaching_the_catalogue(catalogue, change, message):

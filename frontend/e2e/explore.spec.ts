@@ -18,6 +18,7 @@ const day = (page: Page, date: string) => calendar(page).locator(`button[data-da
 const switcher = (page: Page, name: RegExp) => sidebar(page).getByRole("radio", { name });
 const filters = (page: Page) => page.getByRole("region", { name: "Image filters" });
 const satellite = (page: Page) => filters(page).getByLabel("Satellites", { exact: true });
+const frequency = (page: Page) => filters(page).getByLabel("Frequency", { exact: true });
 const areaLayers = async (page: Page) => (await layersOn(map(page))).filter((id) => id === "explore-aoi-0").length;
 const footprints = async (page: Page) => (await layersOn(map(page))).filter((id) => id === "explore-footprint-0").length;
 
@@ -41,10 +42,10 @@ const FOUND = [
 
 interface Search {
   geometry: { type: string; coordinates: number[][][] };
-  satellite: string; start_date: string; end_date: string; max_cloud: number;
+  satellite: string; start_date: string; end_date: string; max_cloud: number; frequency: string; frequency_days: number | null;
 }
 
-async function openExplore(page: Page, { reply = { images: FOUND, truncated: false }, areas = [] as unknown[] } = {}) {
+async function openExplore(page: Page, { reply = { images: FOUND, truncated: false, checked: 88 }, areas = [] as unknown[] } = {}) {
   const searches: Search[] = [];
   await page.route("https://planetarycomputer.microsoft.com/**", (route) => route.fulfill({
     body: PIXEL, contentType: "image/png", headers: { "access-control-allow-origin": "*" },
@@ -173,6 +174,47 @@ for (const timezoneId of ["America/Los_Angeles", "Asia/Kolkata"]) {
     });
   });
 }
+
+test("frequency can be all, daily, weekly, monthly or a custom number of days", async ({ page }) => {
+  const searches = await openExplore(page);
+  expect(searches[0]).toMatchObject({ frequency: "all", frequency_days: null });
+  await drawArea(page);
+  await expect(frequency(page).getByRole("option")).toHaveText(["All", "Daily", "Weekly", "Monthly", "Custom"]);
+  await expect(frequency(page)).toHaveAccessibleDescription("Shows every image.");
+  const days = filters(page).getByLabel("Number of days");
+
+  for (const [id, text] of [["daily", "one image per day:"], ["weekly", "one image per 7 days, counted from your start date:"], ["monthly", "one image per calendar month:"]]) {
+    await frequency(page).selectOption(id);
+    await expect.poll(() => searches.at(-1)).toMatchObject({ frequency: id, frequency_days: null });
+    await expect(filters(page).locator("#frequency-about")).toContainText(text);
+    await expect(days).toHaveCount(0);
+  }
+  await expect(sidebar(page).getByText("3 of 88 images shown, based on your frequency.")).toBeVisible();
+
+  await frequency(page).selectOption("custom");
+  await expect(days).toHaveValue("10");
+  await expect.poll(() => searches.at(-1)).toMatchObject({ frequency: "custom", frequency_days: 10 });
+  await days.fill("45");
+  await expect.poll(() => searches.at(-1)).toMatchObject({ frequency: "custom", frequency_days: 45 });
+  await expect(filters(page).locator("#frequency-about")).toContainText("one image per 45 days, counted from your start date:");
+
+  const sent = searches.length;
+  for (const invalid of ["", "0", "366", "2.5", "-1", "abc"]) {
+    await days.fill(invalid);
+    await expect(filters(page).getByRole("alert"), invalid).toHaveText("Enter a whole number from 1 to 365.");
+  }
+  await page.waitForTimeout(900);
+  expect(searches).toHaveLength(sent); // invalid days are never sent
+  await days.blur();
+  await expect(days).toHaveValue("45");
+  await expect(filters(page).getByRole("alert")).toHaveCount(0);
+
+  await satellite(page).selectOption("sentinel-1");
+  await expect(filters(page).locator("#frequency-about")).toContainText("the one covering the most of your area.");
+  await filters(page).getByRole("button", { name: "Reset filters" }).click();
+  await expect(frequency(page)).toHaveValue("all");
+  await expect.poll(() => searches.at(-1)).toMatchObject({ frequency: "all", frequency_days: null });
+});
 
 test("text and icon sizes follow the chosen scale", async ({ page }) => {
   await openExplore(page);
@@ -484,7 +526,7 @@ test("an AOI is saved, then updated", async ({ page }) => {
   await expect(sidebar(page).getByText("Saved “North pit”.")).toBeVisible();
   expect(sent[0].url).toBe("/api/mining/explore/areas");
   expect(sent[0].body).toMatchObject({
-    name: "North pit", satellite: "sentinel-2", max_cloud: 100, geometry: { type: "Polygon" },
+    name: "North pit", satellite: "sentinel-2", max_cloud: 100, frequency: "all", frequency_days: null, geometry: { type: "Polygon" },
     images: [{ satellite: "sentinel-2", id: "NEWEST" }],
   });
 
@@ -504,7 +546,7 @@ test("a saved area reopens with its filters and images, and missing images are e
   const searches = await openExplore(page, {
     areas: [{
       id: "area-1", name: "North pit", geometry: FOOTPRINT, satellite: "landsat-8-9", start_date: "2025-01-01",
-      end_date: "2025-06-30", max_cloud: 30, updated_at: "2026-11-30T00:00:00Z",
+      end_date: "2025-06-30", max_cloud: 30, frequency: "custom", frequency_days: 21, updated_at: "2026-11-30T00:00:00Z",
       images: [{ satellite: "sentinel-2", id: "OLDEST" }, { satellite: "sentinel-2", id: "GONE" }],
     }],
   });
@@ -515,12 +557,15 @@ test("a saved area reopens with its filters and images, and missing images are e
   await expect(sidebar(page).getByText("No longer in the catalogue: GONE")).toBeVisible();
   await expect.poll(() => searches.at(-1)).toEqual({
     geometry: FOOTPRINT, satellite: "landsat-8-9", start_date: "2025-01-01", end_date: "2025-06-30", max_cloud: 30,
+    frequency: "custom", frequency_days: 21,
   });
+  await expect(frequency(page)).toHaveValue("custom");
+  await expect(filters(page).getByLabel("Number of days")).toHaveValue("21");
   await expect(satellite(page)).toHaveValue("landsat-8-9");
 });
 
 test("loading, errors, no results and too many results are explained", async ({ page }) => {
-  await openExplore(page, { reply: { images: FOUND, truncated: true } });
+  await openExplore(page, { reply: { images: FOUND, truncated: true, checked: 3 } });
   await expect(sidebar(page).getByText("Too many results to display. Showing the newest 3.")).toBeVisible();
 
   let release = () => {};

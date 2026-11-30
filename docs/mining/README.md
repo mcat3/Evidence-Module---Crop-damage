@@ -75,14 +75,16 @@ Explore finds public satellite images. It doesn't start analyses, and its AOI is
 3. Click images to select them, and click again to deselect them. The **All** and **Selected** tabs appear at the top of the sidebar once there is an AOI. **All** shows the search results, and **Selected** shows your choices, even if they came from another satellite. The map shows one image at a time.
 4. **Save** keeps the AOI, filters and selected image IDs, but not the images. Reopen it from **Saved areas**, which appears when there is no AOI. **Download** saves the AOI as GeoJSON. **Discard** clears the AOI and selection without asking, but doesn't delete a saved area. Saved areas can't be deleted from the site yet.
 
-To change the dates, choose the first and last day in the calendar, in either order. The default filters are Sentinel-2, the last 12 months and up to 100% cloud. The other satellites are Landsat 8-9, MODIS SR 8-Day 250m, MODIS NBAR Daily, MODIS LST/E 8-Day and Sentinel-1 (RTC). Cloud cover is for the whole image, not just your AOI, and radar (Sentinel-1) has none. A search shows up to 500 of the newest images and says if there are more.
+To change the dates, choose the first and last day in the calendar, in either order. The default filters are Sentinel-2, the last 12 months, every image and up to 100% cloud. The other satellites are Landsat 8-9, MODIS SR 8-Day 250m, MODIS NBAR Daily, MODIS LST/E 8-Day and Sentinel-1 (RTC). Cloud cover is for the whole image, not just your AOI, and radar (Sentinel-1) has none. A search shows up to 500 of the newest images and says if there are more.
+
+**Frequency** can be All (every image), Daily, Weekly, Monthly or Custom (1 to 365 days). Except for All, it keeps up to one image per period: the one likely to show the most of the area clearly, or the newest if there's a tie. This is an estimate based on how much of the area the image covers and the cloud cover of the whole image. Days and months use UTC dates. Weekly and Custom periods are counted from the start date. Because only one image is kept, it may not cover all of a large area. These searches check up to the newest 3,000 images. If there are more, they leave out the oldest period they reached, because it may be incomplete, and say the search was cut short.
 
 **What is sent:** the mining API sends the area, dates, satellite and cloud limit to Microsoft's Planetary Computer. Your browser loads previews and map tiles from Microsoft directly. Nothing is sent until you open Explore.
 
 | Endpoint | Purpose |
 |----------|---------|
 | `GET /api/explore/satellites` | Available satellites |
-| `POST /api/explore/search` | Find images by area, dates, satellite and cloud cover |
+| `POST /api/explore/search` | Find images by area, dates, satellite, cloud cover and frequency |
 | `POST /api/explore/images` | Look up saved images by ID |
 | `GET` or `POST /api/explore/areas` | List or save AOIs |
 | `POST /api/explore/areas/{id}` | Update a saved AOI |

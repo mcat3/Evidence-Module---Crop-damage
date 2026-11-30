@@ -4,7 +4,7 @@ import type { Geometry } from "geojson";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
-  defaultFilters, exploreApi, extentPolygon, hasMoved, imageKey,
+  DEFAULT_FREQUENCY_DAYS, defaultFilters, exploreApi, extentPolygon, filterRequest, hasMoved, imageKey,
   type Area, type ExploreFilters, type ExploreImage, type ImageSort, type MapExtent, type SavedArea, type Satellite,
   type SearchRequest,
 } from "@/lib/mining/explore";
@@ -16,6 +16,8 @@ interface Outcome {
   search: SearchRequest;
   images: ExploreImage[];
   truncated: boolean;
+  /** How many images were found before the frequency was applied. */
+  checked: number;
   error: string | null;
 }
 
@@ -49,9 +51,7 @@ export function useExplore(active: boolean) {
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
   const geometry = useMemo(() => area ?? (searchedView && extentPolygon(searchedView)), [area, searchedView]);
-  const search = useMemo<SearchRequest | null>(() => (geometry ? {
-    geometry, satellite: filters.satellite, start_date: filters.start, end_date: filters.end, max_cloud: filters.maxCloud,
-  } : null),
+  const search = useMemo<SearchRequest | null>(() => (geometry ? { geometry, ...filterRequest(filters) } : null),
   // `attempt` makes a new request when the user tries again
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [geometry, filters, attempt]);
@@ -67,7 +67,7 @@ export function useExplore(active: boolean) {
     const timer = setTimeout(() => {
       exploreApi.search(search, controller.signal).then(
         (reply) => finish({ ...reply, error: null }),
-        (e: Error) => finish({ images: [], truncated: false, error: e.message }),
+        (e: Error) => finish({ images: [], truncated: false, checked: 0, error: e.message }),
       );
     }, SEARCH_DELAY_MS);
     return () => {
@@ -144,8 +144,7 @@ export function useExplore(active: boolean) {
     if (!area) return;
     const started = version.current;
     const reply = await exploreApi.saveArea(saved?.id ?? null, {
-      name, geometry: area, satellite: filters.satellite, start_date: filters.start, end_date: filters.end,
-      max_cloud: filters.maxCloud, images: selected.map(({ satellite, id }) => ({ satellite, id })),
+      name, geometry: area, ...filterRequest(filters), images: selected.map(({ satellite, id }) => ({ satellite, id })),
     });
     setSavedAreas((all) => [reply, ...all.filter((other) => other.id !== reply.id)]);
     if (version.current !== started) return;
@@ -166,6 +165,7 @@ export function useExplore(active: boolean) {
       createArea(target.geometry, true);
       setFilters({
         satellite: target.satellite, start: target.start_date, end: target.end_date, maxCloud: target.max_cloud,
+        frequency: target.frequency, frequencyDays: target.frequency_days ?? DEFAULT_FREQUENCY_DAYS,
       });
       setSaved({ id: target.id, name: target.name });
       setSelected(images);
@@ -187,7 +187,7 @@ export function useExplore(active: boolean) {
   return {
     satellites, savedAreas, filters, changeFilters, sort, setSort, tab, setTab, dialog, setDialog, notice, setNotice,
     area, createArea, discard, saved, save, open, opening, selected, choose, remove, current, setCurrent, focus,
-    images: found?.images ?? [], truncated: found?.truncated ?? false, error: found?.error ?? null, pending,
+    images: found?.images ?? [], truncated: found?.truncated ?? false, checked: found?.checked ?? 0, error: found?.error ?? null, pending,
     retry: () => setAttempt((n) => n + 1),
     onView, searchView, moved: !area && !!view && !!searchedView && hasMoved(searchedView, view),
   };

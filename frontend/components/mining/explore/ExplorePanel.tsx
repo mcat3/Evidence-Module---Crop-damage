@@ -15,7 +15,7 @@ import type { Explore } from "./useExplore";
 export default function ExplorePanel({ explore, tool, onTool, onUpload }: {
   explore: Explore; tool: DrawTool; onTool: (tool: DrawTool) => void; onUpload: () => void;
 }) {
-  const { area, saved, savedAreas, opening, images, truncated, pending, error, notice, selected, current, sort, tab } = explore;
+  const { area, saved, savedAreas, opening, images, truncated, checked, filters, pending, error, notice, selected, current, sort, tab } = explore;
   const shown = useMemo(() => sortImages(tab === "all" ? images : selected, sort), [tab, images, selected, sort]);
   const selectedKeys = useMemo(() => new Set(selected.map(imageKey)), [selected]);
   const currentKey = current && imageKey(current);
@@ -111,8 +111,10 @@ export default function ExplorePanel({ explore, tool, onTool, onUpload }: {
         <>
           <p className="job-count" role="status">
             {tab === "selected" ? (selected.length === 0 && "No images selected. Choose some in All.")
+              : truncated && filters.frequency !== "all" ? `Too many images to check or show them all. Showing the newest ${images.length} of those chosen. Use a shorter date range to see the rest.`
               : truncated ? `Too many results to display. Showing the newest ${images.length}. ${area ? "Adjust your filters" : "Zoom in or adjust your filters"} to see the rest.`
                   : images.length === 0 ? "No images found. Try different dates, another satellite or more cloud."
+                  : filters.frequency !== "all" ? `${images.length} of ${checked} images shown, based on your frequency.${area ? "" : " Create an AOI to select images."}`
                     : !area && `${images.length} ${images.length === 1 ? "image" : "images"} in this part of the map. Create an AOI to select images.`}
           </p>
           <ul className="image-list" aria-label={tab === "all" ? "Images" : "Selected images"}>

@@ -35,11 +35,21 @@ export interface ExploreImage {
   credit: string;
 }
 
+export type Frequency = "all" | "daily" | "weekly" | "monthly" | "custom";
+export const FREQUENCIES: Record<Frequency, string> = {
+  all: "All", daily: "Daily", weekly: "Weekly", monthly: "Monthly", custom: "Custom",
+};
+export const MAX_FREQUENCY_DAYS = 365;
+export const DEFAULT_FREQUENCY_DAYS = 10;
+
 export interface ExploreFilters {
   satellite: string;
   start: string;
   end: string;
   maxCloud: number;
+  frequency: Frequency;
+  /** Only used, and sent, when the frequency is custom. */
+  frequencyDays: number;
 }
 
 export interface SavedArea {
@@ -50,6 +60,8 @@ export interface SavedArea {
   start_date: string;
   end_date: string;
   max_cloud: number;
+  frequency: Frequency;
+  frequency_days: number | null;
   images: { satellite: string; id: string }[];
   updated_at: string;
 }
@@ -60,6 +72,8 @@ export interface SearchRequest {
   start_date: string;
   end_date: string;
   max_cloud: number;
+  frequency: Frequency;
+  frequency_days: number | null;
 }
 
 export type AreaRequest = Omit<SavedArea, "id" | "updated_at">;
@@ -71,17 +85,26 @@ const post = <T>(path: string, body: unknown, signal?: AbortSignal) => request<T
 export const exploreApi = {
   satellites: () => request<Satellite[]>("/explore/satellites"),
   search: (search: SearchRequest, signal: AbortSignal) =>
-    post<{ images: ExploreImage[]; truncated: boolean }>("/search", search, signal),
+    post<{ images: ExploreImage[]; truncated: boolean; checked: number }>("/search", search, signal),
   images: (images: SavedArea["images"]) => post<{ images: ExploreImage[]; missing: string[] }>("/images", { images }),
   areas: () => request<SavedArea[]>("/explore/areas"),
   saveArea: (id: string | null, area: AreaRequest) => post<SavedArea>(id ? `/areas/${id}` : "/areas", area),
 };
 
-/** Sentinel-2 over the last 12 months, with any amount of cloud. */
+/** Every Sentinel-2 image from the last 12 months, with any amount of cloud. */
 export function defaultFilters(): ExploreFilters {
   const today = isoDate(new Date());
-  return { satellite: "sentinel-2", start: shiftYears(today, -1), end: today, maxCloud: 100 };
+  return {
+    satellite: "sentinel-2", start: shiftYears(today, -1), end: today, maxCloud: 100,
+    frequency: "all", frequencyDays: DEFAULT_FREQUENCY_DAYS,
+  };
 }
+
+/** The filters as the API expects them. */
+export const filterRequest = (f: ExploreFilters) => ({
+  satellite: f.satellite, start_date: f.start, end_date: f.end, max_cloud: f.maxCloud,
+  frequency: f.frequency, frequency_days: f.frequency === "custom" ? f.frequencyDays : null,
+});
 
 export type ImageSort = "date" | "cloud";
 export const IMAGE_SORTS: Record<ImageSort, string> = { date: "Date", cloud: "Cloud coverage" };

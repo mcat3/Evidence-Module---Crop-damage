@@ -14,7 +14,9 @@ from urllib.parse import quote, urlencode
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 from pystac_client import Client
+from shapely import make_valid
 from shapely.geometry import shape
+from shapely.geometry.base import BaseGeometry
 
 from . import db
 
@@ -25,8 +27,11 @@ CATALOGUE_URL = "https://planetarycomputer.microsoft.com/api/stac/v1"
 IMAGES_URL = "https://planetarycomputer.microsoft.com/api/data/v1/item"
 TIMEOUT_S = 30
 MAX_IMAGES = 500
+# With a frequency, up to this many images are checked to choose one for each period. This takes about 10 seconds.
+MAX_CHECKED = 3000
 MAX_POINTS = 5000
 
+Frequency = Literal["all", "daily", "weekly", "monthly", "custom"]
 SatelliteId = Literal["sentinel-2", "landsat-8-9", "modis-sr", "modis-nbar", "modis-lst", "sentinel-1"]
 
 # `render` says how to draw each collection. Landsat and MODIS use the Planetary Computer's own settings, and Sentinel-2
@@ -89,6 +94,16 @@ class Filters(BaseModel):
     start_date: date
     end_date: date
     max_cloud: int = Field(default=100, ge=0, le=100)
+    frequency: Frequency = "all"
+    frequency_days: int | None = Field(default=None, ge=1, le=365, description="Only used when frequency is custom")
+
+    @model_validator(mode="after")
+    def _frequency(self):
+        if self.frequency != "custom":
+            self.frequency_days = None
+        elif self.frequency_days is None:
+            raise ValueError("a custom frequency needs a number of days")
+        return self
 
     @model_validator(mode="after")
     def _dates(self):
@@ -186,6 +201,39 @@ def image_summary(satellite: str, item: dict) -> dict:
     }
 
 
+def clear_share(area: BaseGeometry, image: dict) -> float:
+    """Roughly how much of the area the image shows clearly, from 0 to 1. Cloud is for the whole image, so it's an estimate."""
+    if not image["geometry"]:
+        return 0.0
+    footprint = make_valid(shape(image["geometry"]))
+    covered = footprint.intersection(area).area / area.area if area.area else float(footprint.intersects(area))
+    return round(covered * (1 - (image["cloud"] or 0) / 100), 4)
+
+
+def period_of(taken: date, req: Filters) -> Any:
+    """The period an image belongs to. Weekly and custom periods are counted from the start date."""
+    taken = max(taken, req.start_date)  # MODIS images can begin before the dates they overlap
+    if req.frequency == "monthly":
+        return taken.year, taken.month
+    days = {"daily": 1, "weekly": 7}.get(req.frequency) or req.frequency_days
+    return (taken - req.start_date).days // days
+
+
+def pick_by_frequency(images: list[dict], req: SearchRequest, cut_short: bool) -> list[dict]:
+    """The image showing most of the area clearly in each period. `images` is newest first, and the newest wins a tie."""
+    area = shape(req.geometry)
+    best: dict[Any, tuple[float, dict]] = {}
+    for image in images:
+        if not image["date"]:
+            continue
+        period, share = period_of(date.fromisoformat(image["date"][:10]), req), clear_share(area, image)
+        if period not in best or share > best[period][0]:
+            best[period] = (share, image)
+    if cut_short and len(best) > 1:
+        del best[min(best)]  # some of the oldest period's images weren't checked
+    return sorted((image for _, image in best.values()), key=lambda image: image["date"], reverse=True)
+
+
 @router.get("/satellites")
 def list_satellites() -> list[dict]:
     return [{"id": key, "name": s["name"], "about": s["about"], "has_cloud": s.get("has_cloud", True)}
@@ -194,18 +242,25 @@ def list_satellites() -> list[dict]:
 
 @router.post("/search")
 def search_images(req: SearchRequest) -> dict:
-    """Images that overlap the area, newest first. `truncated` means there are more than `limit`."""
+    """Images that overlap the area, newest first. A frequency keeps one for each period.
+
+    `checked` is how many images were found before that, and `truncated` means there are more than could be shown or checked.
+    """
     sat = SATELLITES[req.satellite]
     query = dict(sat.get("query", {}))
     if sat.get("has_cloud", True) and req.max_cloud < 100:
         query["eo:cloud_cover"] = {"lte": req.max_cloud}
+    most = req.limit if req.frequency == "all" else MAX_CHECKED
     items = _fetch(
-        collections=[sat["collection"]], intersects=req.geometry, query=query or None, max_items=req.limit + 1,
+        collections=[sat["collection"]], intersects=req.geometry, query=query or None, max_items=most + 1,
         datetime=f"{req.start_date.isoformat()}/{req.end_date.isoformat()}",
         sortby=[{"field": "datetime", "direction": "desc"}])
-    images = [image_summary(req.satellite, item) for item in items[:req.limit]]
+    images = [image_summary(req.satellite, item) for item in items[:most]]
     images.sort(key=lambda image: image["date"] or "", reverse=True)
-    return {"images": images, "truncated": len(items) > req.limit}
+    cut_short, checked = len(items) > most, len(images)
+    if req.frequency != "all":
+        images = pick_by_frequency(images, req, cut_short)
+    return {"images": images[:req.limit], "truncated": cut_short or len(images) > req.limit, "checked": checked}
 
 
 @router.post("/images")
