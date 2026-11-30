@@ -100,7 +100,11 @@ def list_jobs(limit: int = 50) -> list[dict]:
     with connect() as conn:
         return conn.execute(
             "SELECT j.id, j.status, j.stage, j.is_demo, j.target_date, j.baseline_date, j.evidence_sha256, "
-            "j.created_at, j.updated_at, a.name AS site_name FROM analysis_jobs j JOIN aois a ON a.id = j.aoi_id "
+            "j.created_at, j.updated_at, a.name AS site_name, "
+            # Shown in the job list; null until a job has finished.
+            "j.result->'scenes'->'target'->>'scene_id' AS target_scene_id, "
+            "j.result->'scenes'->'target'->'aoi_cloud_pct' AS target_cloud_pct "
+            "FROM analysis_jobs j JOIN aois a ON a.id = j.aoi_id "
             "ORDER BY j.created_at DESC LIMIT %s", (limit,)).fetchall()
 
 
