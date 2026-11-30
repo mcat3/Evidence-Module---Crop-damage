@@ -37,6 +37,13 @@ test("the Gevra demo shows its report and map images", async ({ page }) => {
   await expect.poll(() => images.evaluateAll((all) => all.every((i) => (i as HTMLImageElement).naturalWidth > 0))).toBe(true);
 });
 
+test("the report's large numbers don't touch their labels, and their icon keeps its own line height", async ({ page }) => {
+  await loadGevra(page);
+  const lines = await page.locator(".kpi-value").evaluateAll((all) => all.map((el) => getComputedStyle(el).lineHeight));
+  expect(new Set(lines)).toEqual(new Set(["30px"])); // taller than the 24px numbers
+  await expect(page.locator(".kpi-value .status-icon")).toHaveCSS("line-height", "10px"); // or its tick drops out of the circle
+});
+
 test("every control is in the sidebar", async ({ page }) => {
   await loadGevra(page);
   await tab(page, "Analyses").click();

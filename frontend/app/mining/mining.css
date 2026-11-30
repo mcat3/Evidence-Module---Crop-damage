@@ -211,14 +211,14 @@
   .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .kpi { background: var(--background); border: 1px solid var(--border); border-radius: 8px; padding: 10px 11px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .kpi-label { font-size: 11px; color: var(--muted-foreground); font-weight: 550; }
-  .kpi-value { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 4px; }
+  .kpi-value { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 4px; }
   .kpi-unit { font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
   .kpi-note { font-size: 11px; color: var(--muted-foreground); line-height: 1.3; }
   .kpi-grade .kpi-value { align-items: center; gap: 8px; }
   .kpi-grade.good { border-color: color-mix(in oklab, var(--success) 50%, transparent); }
   .kpi-grade.warning { border-color: color-mix(in oklab, var(--warning) 50%, transparent); }
   .kpi-grade.critical { border-color: color-mix(in oklab, var(--destructive) 55%, transparent); }
-  .status-icon { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 800; color: #0e1013; }
+  .status-icon { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; line-height: 1; font-weight: 800; color: #0e1013; }
   .status-icon.good { background: var(--success); color: #fff; }
   .status-icon.warning { background: var(--warning); }
   .status-icon.critical { background: var(--destructive); color: #fff; }
