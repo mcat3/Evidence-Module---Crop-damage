@@ -1,8 +1,11 @@
 import type { Page } from "@playwright/test";
 
-import { drawRectangle, expect, overflowsSideways, test } from "./helpers";
+import { boxOnMap, drawRectangle, expect, imagesOn, layersOn, overflowsSideways, test } from "./helpers";
 
-const map = (page: Page) => page.locator(".tp-map.leaflet-container");
+const map = (page: Page) => page.locator(".tp-map.maplibregl-map");
+/** The map on the left of the swipe, which covers the main one. */
+const baseline = (page: Page) => page.locator(".tp-baseline");
+const corners = (page: Page) => map(page).locator(".area-corner");
 const sidebar = (page: Page) => page.locator("#mining-sidebar");
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 
@@ -32,9 +35,12 @@ test("the Gevra demo shows its report and map images", async ({ page }) => {
   }
   await expect(page.getByText("not accuracy against ground truth")).toBeVisible();
   await expect(page).toHaveURL(/\/mining\?job=/);
-  const images = page.locator('.tp-map img[src*="/api/mining/jobs/"]');
-  await expect(images).toHaveCount(2);
-  await expect.poll(() => images.evaluateAll((all) => all.every((i) => (i as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  await expect.poll(() => layersOn(baseline(page))).toContain("image-baseline_rgb.png");
+  await expect.poll(() => layersOn(map(page))).toContain("image-target_rgb.png");
+  expect(await layersOn(baseline(page))).not.toContain("image-target_rgb.png");
+  for (const url of [...await imagesOn(map(page)), ...await imagesOn(baseline(page))].filter((u) => u.includes("/api/mining/jobs/"))) {
+    expect((await page.request.get(url)).headers()["content-type"]).toBe("image/png");
+  }
 });
 
 test("the report's large numbers don't touch their labels, and their icon keeps its own line height", async ({ page }) => {
@@ -60,7 +66,7 @@ test("every control is in the sidebar", async ({ page }) => {
   }
 
   await tab(page, "Layers").click();
-  for (const name of ["Satellite (Esri)", "Streets (OSM)", "Split-screen swipe", "Single date"]) {
+  for (const name of ["Satellite (Esri)", "Streets (OpenFreeMap)", "Split-screen swipe", "Single date"]) {
     await expect(sidebar(page).getByRole("radio", { name })).toBeVisible();
   }
   await expect(sidebar(page).locator(".toggle-row")).toHaveCount(9);
@@ -96,8 +102,8 @@ test("integrity passes, its result is kept, and the report downloads", async ({ 
 
 test("swipe and layers change the map", async ({ page }) => {
   await loadGevra(page);
-  const clip = () => page.locator(".leaflet-tp-before-pane").evaluate((el) => (el as HTMLElement).style.clipPath);
-  await expect.poll(clip).toContain("polygon");
+  const clip = () => baseline(page).evaluate((el) => el.style.clipPath);
+  await expect.poll(clip).toContain("inset");
   await page.waitForTimeout(1200); // let the fly-to animation finish
   const before = await clip();
   const bar = (await page.locator(".swipe-bar").boundingBox())!;
@@ -108,15 +114,22 @@ test("swipe and layers change the map", async ({ page }) => {
   expect(await clip()).not.toBe(before);
   await tab(page, "Layers").click();
   await page.locator(".toggle-row", { hasText: "NDVI" }).first().click();
-  await expect(page.locator('.tp-map img[src*="ndvi"]')).toHaveCount(2);
+  await expect.poll(() => layersOn(map(page))).toContain("image-target_ndvi.png");
+  await expect.poll(() => layersOn(baseline(page))).toContain("image-baseline_ndvi.png");
   await expect(sidebar(page).getByText("0.8 dense veg.")).toBeVisible();
   await page.locator(".toggle-row", { hasText: "Hyperspectral mineral tags" }).click();
   await expect(sidebar(page).getByText("Dominant mineral (SAM)")).toBeVisible();
   await page.getByRole("radio", { name: "Single date" }).click();
   await expect(page.locator(".swipe-bar")).toHaveCount(0);
-  await expect(page.locator('.tp-map img[src*="ndvi"]')).toHaveCount(1);
-  await page.getByRole("radio", { name: "Streets (OSM)" }).click();
-  await expect(page.locator('.tp-map img[src*="openstreetmap"]').first()).toBeAttached();
+  await expect(baseline(page)).toHaveCount(0);
+  expect((await layersOn(map(page))).filter((id) => id.startsWith("image-"))).toEqual(["image-target_ndvi.png"]);
+  await page.getByRole("radio", { name: "Satellite (Esri)" }).click();
+  await expect.poll(() => layersOn(map(page))).toContain("satellite:imagery");
+  expect((await layersOn(map(page))).filter((id) => id.startsWith("streets:"))).toEqual([]);
+  await page.getByRole("radio", { name: "Streets (OpenFreeMap)" }).click();
+  await expect.poll(() => layersOn(map(page))).toContain("streets:water");
+  expect(await layersOn(map(page))).not.toContain("satellite:imagery");
+  expect(await layersOn(map(page))).toContain("image-target_ndvi.png"); // changing the background keeps the rest
 });
 
 test("hiding the sidebar enlarges the map and keeps the swipe aligned", async ({ page }) => {
@@ -124,10 +137,11 @@ test("hiding the sidebar enlarges the map and keeps the swipe aligned", async ({
   await page.waitForTimeout(1200);
   /** Gap in pixels between the divider and the edge where the baseline image is cut off. */
   const gap = () => page.evaluate(() => {
-    const pane = document.querySelector<HTMLElement>(".leaflet-tp-before-pane")!;
-    const edge = Math.max(...pane.style.clipPath.match(/-?[\d.]+px/g)!.filter((_, i) => i % 2 === 0).map(parseFloat));
+    const pane = document.querySelector<HTMLElement>(".tp-baseline")!;
+    const cut = parseFloat(pane.style.clipPath.split(" ")[1]) / 100;
+    const { left, width } = pane.getBoundingClientRect();
     const bar = document.querySelector(".swipe-bar")!.getBoundingClientRect();
-    return Math.abs(pane.getBoundingClientRect().left + edge - (bar.left + bar.width / 2));
+    return Math.abs(left + width * (1 - cut) - (bar.left + bar.width / 2));
   });
   expect(await gap()).toBeLessThan(2);
   const before = (await map(page).boundingBox())!.width;
@@ -252,7 +266,7 @@ test("a drawn area is kept between sections, then submitted, and API errors are 
   const area = await page.locator(".aoi-area").textContent();
 
   await tab(page, "Layers").click();
-  await page.getByRole("radio", { name: "Streets (OSM)" }).click();
+  await page.getByRole("radio", { name: "Streets (OpenFreeMap)" }).click();
   await tab(page, "New").click();
   await expect(page.getByLabel("Site name")).toHaveValue("Browser test");
   await expect(page.getByLabel("Target date", { exact: true })).toHaveValue("2025-03-01");
@@ -411,7 +425,7 @@ test("an uploaded area appears on the map, can be edited and replaced, and is su
   });
   await expect(tab(page, "New")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".aoi-area")).toContainText("18.3 km²");
-  await expect(map(page).locator(".marker-icon:not(.marker-icon-middle)")).toHaveCount(4); // editable corners
+  await expect(corners(page)).toHaveCount(4); // editable corners
   expect(sent).toHaveLength(0); // choosing a file sends nothing
 
   const submit = page.getByRole("button", { name: "Run live analysis" });
@@ -420,7 +434,7 @@ test("an uploaded area appears on the map, can be edited and replaced, and is su
   expect(sent[0].aoi_geojson).toEqual(polygon());
 
   await page.waitForTimeout(800); // let the zoom finish
-  const corner = (await map(page).locator(".marker-icon:not(.marker-icon-middle)").first().boundingBox())!;
+  const corner = (await corners(page).first().boundingBox())!;
   await page.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2);
   await page.mouse.down();
   await page.mouse.move(corner.x + 30, corner.y - 20, { steps: 8 });
@@ -432,13 +446,13 @@ test("an uploaded area appears on the map, can be edited and replaced, and is su
 
   await uploadFile(page, JSON.stringify(feature({ type: "MultiPolygon", coordinates: [[square(82.6, 22.4, 0.02)]] })));
   await expect(page.locator(".aoi-area")).toContainText("4.6 km²");
-  await expect(map(page).locator(".marker-icon:not(.marker-icon-middle)")).toHaveCount(4); // replaced, not added
+  await expect(corners(page)).toHaveCount(4); // replaced, not added
   await sidebar(page).getByRole("button", { name: "Clear" }).click();
   await expect(page.locator(".aoi-area")).toContainText("No AOI drawn yet");
-  await expect(map(page).locator(".leaflet-overlay-pane path")).toHaveCount(0);
-  // Clear also starts the rectangle tool, which has its own markers. Turn it off to check none are left.
+  await expect.poll(() => boxOnMap(map(page), "drawn-aoi")).toBeNull();
+  // Clear also starts the rectangle tool, which hides handles. Turn it off to check none are left.
   await sidebar(page).getByRole("button", { name: "Rectangle", exact: true }).click();
-  await expect(map(page).locator(".marker-icon")).toHaveCount(0);
+  await expect(corners(page)).toHaveCount(0);
 });
 
 test("files that can't be used are explained, and the current area is kept", async ({ page }) => {
@@ -488,12 +502,11 @@ test("the drawing tools are in the sidebar, not the top bar", async ({ page }) =
 test("the map buttons work and never draw on the map", async ({ page }) => {
   await loadGevra(page);
   await page.waitForTimeout(1500);
-  const image = page.locator(".tp-map .tp-corner-image").first();
-  const width = async () => (await image.boundingBox())!.width;
+  const width = async () => (await boxOnMap(map(page), "image-target_rgb.png"))!.width;
   const start = await width();
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect.poll(width).toBeGreaterThan(start * 1.2);
-  await page.waitForTimeout(500); // Leaflet ignores clicks while it is zooming
+  await page.waitForTimeout(500); // let the zoom finish
   await page.getByRole("button", { name: "Zoom out" }).click();
   await expect.poll(async () => Math.round(await width())).toBe(Math.round(start));
   await page.waitForTimeout(500);
@@ -505,7 +518,8 @@ test("the map buttons work and never draw on the map", async ({ page }) => {
 
   await page.getByRole("button", { name: "Background map" }).click();
   await page.getByRole("button", { name: "Satellite", exact: true }).click();
-  await expect(map(page).locator('img[src*="World_Imagery"]').first()).toBeAttached();
+  await expect.poll(() => layersOn(map(page))).toContain("satellite:imagery");
+  await expect.poll(() => layersOn(baseline(page))).toContain("satellite:imagery"); // both sides change
   await page.keyboard.press("Escape");
   await tab(page, "Layers").click();
   await expect(page.getByRole("radio", { name: "Satellite (Esri)" })).toBeChecked(); // same setting as the sidebar
@@ -524,4 +538,89 @@ test("with nothing open, there is no area to zoom to", async ({ page }) => {
   await page.goto("/mining");
   await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Zoom to area" })).toBeDisabled();
+});
+
+test("the baseline side hides the target image, and both sides stay aligned", async ({ page }) => {
+  await loadGevra(page);
+  await page.waitForTimeout(1500);
+  const main = (await map(page).boundingBox())!;
+  expect(await baseline(page).boundingBox()).toEqual(main);
+  await expect(baseline(page)).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)"); // even before its map loads
+  const drift = async () => {
+    const [a, b] = [(await boxOnMap(map(page), "image-target_rgb.png"))!, (await boxOnMap(baseline(page), "image-baseline_rgb.png"))!];
+    return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+  };
+  expect(await drift()).toBeLessThan(1);
+  const start = (await boxOnMap(map(page), "image-target_rgb.png"))!.x;
+  await page.mouse.move(main.x + 120, main.y + 300); // dragging the baseline side moves both
+  await page.mouse.down();
+  await page.mouse.move(main.x + 220, main.y + 360, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(800);
+  expect((await boxOnMap(map(page), "image-target_rgb.png"))!.x).toBeGreaterThan(start + 50);
+  expect(await drift()).toBeLessThan(1);
+});
+
+test("clicking a shape shows its details for the date on that side", async ({ page }) => {
+  await loadGevra(page);
+  await tab(page, "Layers").click();
+  await page.locator(".toggle-row", { hasText: "ML land classification polygons" }).click();
+  await expect.poll(() => layersOn(baseline(page))).toContain("landcover-baseline-0");
+  await expect.poll(() => layersOn(map(page))).toContain("landcover-target-0");
+  await page.waitForTimeout(2500);
+  const bar = (await page.locator(".swipe-bar").boundingBox())!;
+  const image = (await boxOnMap(map(page), "image-target_rgb.png"))!;
+  const popup = page.locator(".tp-popup");
+  for (const [side, date] of [[-1, "Baseline"], [1, "Target"]] as const) {
+    await expect(async () => { // not every pixel is inside a polygon
+      await page.mouse.click(bar.x + side * (60 + Math.random() * 120), image.y + image.height * (0.3 + Math.random() * 0.4));
+      await expect(popup).toContainText(date, { timeout: 500 });
+    }).toPass();
+    await expect(popup).toContainText(/ ha$/);
+  }
+});
+
+test("areas with holes and precise coordinates can be edited and drawn over a comparison", async ({ page }) => {
+  const sent: { aoi_geojson: { coordinates: number[][][] } }[] = [];
+  await page.route("**/api/mining/jobs", (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ status: 422, json: { detail: "stand-in reply" } });
+  });
+  await loadGevra(page);
+  const outer = square(82.5001234567891, 22.3);
+  const hole = square(82.515, 22.315, 0.01);
+  await uploadFile(page, JSON.stringify({ type: "Polygon", coordinates: [outer, hole] }));
+  await expect(corners(page)).toHaveCount(8);
+  await expect(map(page).locator(".area-midpoint")).toHaveCount(8);
+  await expect.poll(() => boxOnMap(baseline(page), "drawn-aoi")).not.toBeNull(); // the baseline side shows it too
+  await page.waitForTimeout(1000);
+
+  const drag = async (handle: ReturnType<typeof corners>, dx: number, dy: number) => {
+    const box = (await handle.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 8 });
+    await page.mouse.up();
+  };
+  const size = page.locator(".aoi-area");
+  const before = await size.textContent();
+  const box = (await boxOnMap(map(page), "drawn-aoi"))!;
+  await drag(corners(page).first(), box.width * 0.5, -box.height * 1.3); // would cross itself
+  await expect(size).toHaveText(before!);
+  await drag(corners(page).first(), -20, 15);
+  await expect(size).not.toHaveText(before!);
+  await drag(map(page).locator(".area-midpoint").first(), 0, 15); // adds a corner
+  await expect(corners(page)).toHaveCount(9);
+  await corners(page).nth(1).click({ button: "right" }); // removes it
+  await expect(corners(page)).toHaveCount(8);
+
+  await page.getByRole("button", { name: "Run live analysis" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  const [ring, inner] = sent[0].aoi_geojson.coordinates;
+  expect(inner).toEqual(hole);
+  expect(ring.slice(1, 4)).toEqual(outer.slice(1, 4));
+  expect(ring[0]).not.toEqual(outer[0]);
+  expect(ring[4]).toEqual(ring[0]);
 });

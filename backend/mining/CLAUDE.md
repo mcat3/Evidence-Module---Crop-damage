@@ -12,7 +12,7 @@ Build the system using modular, production-ready components:
 * **Geospatial & ML Processing:** Python (`scikit-learn`, `pytorch` / `segmentation-models-pytorch`, `pysptools`, `geopandas`, `shapely`).
 * **Backend API & Async Workers:** `FastAPI` + `Celery` + `Redis` for asynchronous background processing of satellite scenes.
 * **Database & Storage:** `PostgreSQL` + `PostGIS` for spatial metadata/AOIs; local S3-compatible storage (`MinIO` or `AWS S3`) for Cloud-Optimized GeoTIFFs (COGs) and generated reports.
-* **Frontend Interface:** `Next.js` (React) + `Leaflet` or `Mapbox GL JS` with polygon drawing tools (`Geoman`), timeline slider, layer toggles, and evidence download dashboard.
+* **Frontend Interface:** `Next.js` (React) + `MapLibre GL JS` with polygon drawing tools (`Terra Draw`), timeline slider, layer toggles, and evidence download dashboard.
 
 ---
 
@@ -80,7 +80,7 @@ Build a dedicated **"Interview Demo Mode"** directly into the Next.js frontend a
    - Real-time KPI cards (e.g., *+42.5 ha Pit Expansion*, *-38.2 ha Forest Loss*, *3 New Stockpiles Detected*, *Confidence: 91.4%*).
    - Interactive layer toggles (RGB, NDVI Heatmap, ML Segmentation Polygons, Hyperspectral Mineral Tags).
    - Instant download buttons for the generated **PDF Audit Report** and **JSON Evidence Payload**.
-3. **Live Custom AOI Mode:** Keep the polygon drawing tool (`Leaflet-Geoman`) active so the user can also draw any custom box on the map and trigger a live analysis job.
+3. **Live Custom AOI Mode:** Keep the polygon drawing tool (`Terra Draw`) active so the user can also draw any custom box on the map and trigger a live analysis job.
 
 ---
 

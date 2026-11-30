@@ -10,10 +10,11 @@ import { Button, Note, Spinner } from "@/components/common";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import type { Basemap } from "@/lib/map/basemaps";
 import { api, type Job, type JobSummary } from "@/lib/mining/api";
 import { IMAGE_SORTS, type ImageSort } from "@/lib/mining/explore";
 import { NO_FILTERS, SORT_LABELS, filterJobs, hasFilters, sortJobs, type SortOrder } from "@/lib/mining/jobs";
-import type { Basemap, RasterLayer, Role, VectorLayer } from "@/lib/mining/layers";
+import type { RasterLayer, Role, VectorLayer } from "@/lib/mining/layers";
 import { MAX_UPLOAD_BYTES, parseAoi } from "@/lib/mining/upload";
 import CustomAoiPanel, { RunProgress } from "./CustomAoiPanel";
 import ExploreDialogs from "./explore/ExploreDialogs";

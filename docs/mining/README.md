@@ -30,7 +30,7 @@ Keep the service names in that command. Without them, Compose also starts AgriPr
 
 | Service   | URL                          | Notes                                                   |
 |-----------|------------------------------|---------------------------------------------------------|
-| Dashboard | http://localhost:3000/mining | Next.js + Leaflet; proxies `/api/mining/*` to the API   |
+| Dashboard | http://localhost:3000/mining | Next.js + MapLibre; proxies `/api/mining/*` to the API   |
 | API       | http://localhost:8000/docs   | FastAPI (OpenAPI UI)                                    |
 | MinIO     | http://localhost:9001        | Object storage console (`MINING_MINIO_ROOT_*` in `.env`) |
 | PostGIS   | localhost:5433               | Port 5433 avoids clashing with a local PostgreSQL       |
@@ -58,13 +58,13 @@ The top bar only shows the open section's name. A message appears in the sidebar
 - **Load Pre-Computed Demo (Gevra Mine 2021 vs 2024)** in Analyses opens the showcase instantly. Use `/mining?demo=1` to deep-link to it, or `/mining?job=<id>` for any job.
 - **Saved jobs:** Analyses lists the demo, completed jobs, and jobs that are running or failed.
 - **Split-screen swipe:** compares baseline and target imagery. In Layers, turn on True-color RGB, False-color SWIR, NDVI or the ML classification raster, then drag the divider. ML land-classification polygons swipe with the comparison. Mineral tags, new stockpiles and low-confidence zones are target-date products, so they show on the target side only.
-- **Basemaps:** Esri World Imagery and OpenStreetMap. Neither needs an API key.
+- **Basemaps:** Esri World Imagery, and OpenFreeMap's Positron style (OpenStreetMap data). Neither needs an API key. Maps need a browser with WebGL 2.
 - **Raster placement:** the pipeline renders rasters on a UTM grid, which is rotated relative to lon/lat. The dashboard places each raster through its true corner coordinates (`image_corners_wgs84`) with an affine transform, so imagery and vector polygons stay registered.
 - **Report:**
   - the 6 core KPIs, risk alerts, the SAM mineral breakdown, land-cover change and the validation audit
   - **Verify Cryptographic Integrity**, which re-hashes every artifact stored in MinIO
   - PDF dossier and evidence JSON downloads
-- **Custom AOI:** in New, draw a rectangle or polygon (Leaflet-Geoman), choose the dates and run a live job. A stage tracker follows the Celery worker, and the results open automatically when it finishes (usually a few minutes, mostly spent downloading imagery).
+- **Custom AOI:** in New, draw a rectangle or polygon (Terra Draw), choose the dates and run a live job. A stage tracker follows the Celery worker, and the results open automatically when it finishes (usually a few minutes, mostly spent downloading imagery).
 
 ## Explore
 

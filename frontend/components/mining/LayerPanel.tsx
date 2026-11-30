@@ -2,7 +2,8 @@ import { Slider } from "@/components/common";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { JobResult } from "@/lib/mining/api";
-import { MINERAL_COLORS, RASTER_LAYERS, VECTOR_LAYERS, type Basemap, type RasterLayer, type Role, type VectorLayer } from "@/lib/mining/layers";
+import type { Basemap } from "@/lib/map/basemaps";
+import { MINERAL_COLORS, RASTER_LAYERS, VECTOR_LAYERS, type RasterLayer, type Role, type VectorLayer } from "@/lib/mining/layers";
 
 interface Props {
   result: JobResult | null;
@@ -82,7 +83,7 @@ export default function LayerPanel(p: Props) {
       <div className="lp-section">
         <div className="group-title">Basemap</div>
         <Segmented label="Basemap" value={p.basemap} onChange={p.onBasemap}
-          options={[{ id: "satellite", label: "Satellite (Esri)" }, { id: "streets", label: "Streets (OSM)" }]} />
+          options={[{ id: "satellite", label: "Satellite (Esri)" }, { id: "streets", label: "Streets (OpenFreeMap)" }]} />
       </div>
 
       <div className="lp-section">

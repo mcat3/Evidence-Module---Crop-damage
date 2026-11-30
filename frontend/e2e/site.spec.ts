@@ -1,4 +1,4 @@
-import { expect, overflowsSideways, test } from "./helpers";
+import { expect, layersOn, overflowsSideways, test } from "./helpers";
 
 test("home shows both apps online and the menu switches between them", async ({ page }) => {
   await page.goto("/");
@@ -74,9 +74,9 @@ for (const [off, on] of [["agri", "mining"], ["mining", "agri"]] as const) {
 }
 
 test("map credits are readable", async ({ page }) => {
-  for (const [path, map] of [["/agri", ".agri-map"], ["/mining", ".tp-map.leaflet-container"]]) {
+  for (const [path, map] of [["/agri", ".agri-map"], ["/mining", ".tp-map"]]) {
     await page.goto(path);
-    const credits = page.locator(`${map} .leaflet-control-attribution`);
+    const credits = page.locator(`${map} .maplibregl-ctrl-attrib`);
     await expect(credits).toContainText(/Esri|OpenStreetMap/);
     const [text, background] = await credits.evaluate((el) => {
       const style = getComputedStyle(el);
@@ -97,4 +97,27 @@ test("pages fit a phone screen", async ({ page }) => {
   await page.goto("/mining?demo=1");
   await expect(page.getByRole("heading", { name: "Key metrics" })).toBeVisible();
   expect(await overflowsSideways(page)).toBe(false);
+});
+
+test("if Streets can't be loaded, a message says so and Satellite still works", async ({ page }) => {
+  await page.route("https://tiles.openfreemap.org/**", (route) => route.abort());
+  await page.goto("/mining?demo=1");
+  await expect(page.getByText("The Streets map couldn't be loaded.")).toBeVisible();
+  await expect.poll(() => layersOn(page.locator(".tp-map"))).toContain("image-target_rgb.png"); // images don't depend on it
+  await page.getByRole("button", { name: "Background map" }).click();
+  await page.getByRole("button", { name: "Satellite", exact: true }).click();
+  await expect.poll(() => layersOn(page.locator(".tp-map"))).toContain("satellite:imagery");
+  await expect(page.getByText("The Streets map couldn't be loaded.")).toHaveCount(0);
+});
+
+test("without WebGL, a message replaces the map and the rest of the page works", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto("/mining?demo=1");
+  await expect(page.getByText(/WebGL isn't available/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Key metrics" })).toBeVisible();
+  await page.goto("/agri?demo=beed");
+  await expect(page.getByText(/WebGL isn't available/)).toBeVisible();
+  await expect(page.getByTestId("evidence")).toBeVisible();
 });

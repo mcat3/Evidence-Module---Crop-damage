@@ -1,4 +1,3 @@
-export type Basemap = "satellite" | "streets";
 export type RasterLayer = "rgb" | "false_color" | "ndvi" | "landcover" | "none";
 export type VectorLayer = "landcover_polygons" | "mineral_tags" | "new_stockpiles" | "low_confidence" | "aoi";
 export type Role = "baseline" | "target";
@@ -27,17 +26,7 @@ export const MINERAL_COLORS: Record<string, string> = {
 };
 export const mineralColor = (name: string) => MINERAL_COLORS[name] ?? "#8a8a85";
 
-export const BASEMAPS: Record<Basemap, { url: string; attribution: string; maxNativeZoom: number }> = {
-  satellite: {
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community",
-    maxNativeZoom: 18,
-  },
-  streets: {
-    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    maxNativeZoom: 19,
-  },
-};
-export const SATELLITE_LABELS_URL =
-  "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
+export const AREA_COLOR = "#3b5bdb";
+
+export const escapeHtml = (text: string) =>
+  text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

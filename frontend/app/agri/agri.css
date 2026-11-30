@@ -23,6 +23,9 @@
   .agri-map-frame { position: relative; flex: 1 0 340px; isolation: isolate; }
   .agri-map { position: absolute; inset: 0; }
   .map-loading { display: grid; place-items: center; color: var(--muted-foreground); background: var(--muted); }
+  .agri-map-tools, .agri-map-layers { position: absolute; z-index: 900; top: 10px; display: grid; gap: 6px; }
+  .agri-map-tools { left: 10px; }
+  .agri-map-layers { right: 10px; }
   .damage-legend {
     position: absolute; right: 10px; bottom: 26px; z-index: 900;
     display: grid; gap: 2px; padding: 8px 10px; font-size: 11px; line-height: 16px; pointer-events: none;

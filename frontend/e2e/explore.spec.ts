@@ -2,11 +2,11 @@ import { readFile } from "node:fs/promises";
 
 import type { Page } from "@playwright/test";
 
-import { drawRectangle, expect, overflowsSideways, test } from "./helpers";
+import { boxOnMap, drawRectangle, expect, imagesOn, layersOn, overflowsSideways, test } from "./helpers";
 
 /** Searches, saves, previews and map tiles are all answered by stand-ins, so nothing is sent to the catalogue or saved. */
 
-const map = (page: Page) => page.locator(".tp-map.leaflet-container");
+const map = (page: Page) => page.locator(".tp-map.maplibregl-map");
 const sidebar = (page: Page) => page.locator("#mining-sidebar");
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 const rows = (page: Page) => sidebar(page).locator(".image-item");
@@ -18,7 +18,8 @@ const day = (page: Page, date: string) => calendar(page).locator(`button[data-da
 const switcher = (page: Page, name: RegExp) => sidebar(page).getByRole("radio", { name });
 const filters = (page: Page) => page.getByRole("region", { name: "Image filters" });
 const satellite = (page: Page) => filters(page).getByLabel("Satellites", { exact: true });
-const drawnArea = (page: Page) => map(page).locator("path.explore-aoi");
+const areaLayers = async (page: Page) => (await layersOn(map(page))).filter((id) => id === "explore-aoi-0").length;
+const footprints = async (page: Page) => (await layersOn(map(page))).filter((id) => id === "explore-footprint-0").length;
 
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const IMAGES = "https://planetarycomputer.microsoft.com/api/data/v1/item";
@@ -243,7 +244,8 @@ test("images are selected, switched between All and Selected, and removed", asyn
   await expect(switcher(page, /^Selected \(2\)$/)).toBeVisible();
   await expect(sidebar(page).locator(".image-tick")).toHaveCount(2);
   await expect(save).toBeEnabled();
-  await expect(map(page).locator('.explore-image img[src*="CLEAR"]').first()).toBeAttached();
+  await expect.poll(async () => (await imagesOn(map(page))).join()).toContain("CLEAR");
+  expect(await layersOn(map(page))).toContain("explore-image");
   await expect(map(page).getByText("Stand-in credit")).toBeVisible();
 
   await rows(page).nth(0).click(); // clicking again deselects it
@@ -283,10 +285,10 @@ test("every AOI tool works and shows the size while drawing", async ({ page }) =
     await page.mouse.click(...at(0.6, 0.5));
     await expect(page.getByTestId("explore-area-size"), name).toHaveText(/^[1-9][\d.,]* km²$/);
     await expect(page.locator(".drawing-size")).toHaveCount(0);
-    await expect(drawnArea(page)).toHaveCount(1);
+    await expect.poll(() => areaLayers(page)).toBe(1);
     await expect.poll(() => searches.at(-1)!.geometry.coordinates[0].length, name).toBe(name === "Circle" ? 65 : 5);
     await discard();
-    await expect(drawnArea(page)).toHaveCount(0);
+    await expect.poll(() => areaLayers(page)).toBe(0);
   }
 
   await chooseTool(page, "Polygon");
@@ -306,13 +308,13 @@ test("every AOI tool works and shows the size while drawing", async ({ page }) =
   await page.mouse.click(...at(0.55, 0.5));
   await expect(page.getByTestId("explore-area-size")).toHaveText("Point");
   await expect.poll(() => searches.at(-1)!.geometry.type).toBe("Point");
-  await expect(drawnArea(page)).toHaveCount(1);
+  await expect.poll(() => areaLayers(page)).toBe(1);
 });
 
 /** Where the size label is compared with the AOI's outline on screen. */
 async function labelPosition(page: Page) {
   const label = (await page.locator(".aoi-size").boundingBox())!;
-  const area = (await drawnArea(page).boundingBox())!;
+  const area = (await boxOnMap(map(page), "explore-aoi"))!;
   return {
     inside: label.x >= area.x && label.y >= area.y && label.x + label.width <= area.x + area.width && label.y + label.height <= area.y + area.height,
     above: label.y + label.height <= area.y + 1,
@@ -339,7 +341,7 @@ test("the AOI's size is shown inside it, or above it when it's too small on scre
 
   for (let i = 0; i < 6; i++) {
     await page.getByRole("button", { name: "Zoom out" }).click();
-    await page.waitForTimeout(500); // Leaflet ignores clicks while it is zooming
+    await page.waitForTimeout(500); // let the zoom finish
   }
   expect((await labelPosition(page)).above).toBe(true);
   await page.getByRole("button", { name: "Zoom to area" }).click();
@@ -358,7 +360,7 @@ test("the size stays inside a U-shaped AOI, whose centre is outside it", async (
   await expect(page.locator(".aoi-size")).toHaveCount(1);
   await page.waitForTimeout(1000); // let the map finish moving
   const label = (await page.locator(".aoi-size").boundingBox())!;
-  const area = (await drawnArea(page).boundingBox())!;
+  const area = (await boxOnMap(map(page), "explore-aoi"))!;
   const middle = (label.x + label.width / 2 - area.x) / area.width;
   expect(middle).toBeGreaterThan(0.8); // the middle of the wider arm, which spans 0.7 to 1
   expect(middle).toBeLessThan(0.9);
@@ -395,9 +397,9 @@ test("AOI info, download and discard work, and every action is only in the sideb
 
   await rows(page).first().click();
   await areaActions(page).getByRole("button", { name: "Discard" }).click();
-  await expect(drawnArea(page)).toHaveCount(0);
+  await expect.poll(() => areaLayers(page)).toBe(0);
   await expect(areaActions(page)).toHaveCount(0);
-  await expect(map(page).locator(".explore-footprint")).toHaveCount(0);
+  await expect.poll(() => footprints(page)).toBe(0);
   await expect.poll(() => searches.at(-1)!.geometry).not.toEqual(FOOTPRINT); // back to the map view
 });
 
@@ -414,7 +416,7 @@ test("without an AOI, an image is shown on the map, and moving offers a new sear
   await rows(page).first().click();
   await expect(rows(page).first()).toHaveAttribute("aria-pressed", "true");
   await expect(sidebar(page).locator(".image-tick")).toHaveCount(0);
-  await expect(map(page).locator(".explore-footprint")).toHaveCount(1);
+  await expect.poll(() => footprints(page)).toBe(1);
   await expect(searchHere).toBeVisible(); // the map moved to the image
   expect(searches).toHaveLength(1); // but it only searches when asked
   await searchHere.click();
@@ -567,7 +569,7 @@ test("Explore and New keep separate areas, and Explore never starts an analysis"
     return route.fulfill({ status: 422, json: { detail: "stand-in" } });
   });
   const searches = await openExplore(page);
-  const corners = map(page).locator(".marker-icon:not(.marker-icon-middle)");
+  const corners = map(page).locator(".area-corner");
   await tab(page, "New").click();
   await page.keyboard.press("Escape");
   await page.getByTestId("aoi-file").setInputFiles({
@@ -587,7 +589,7 @@ test("Explore and New keep separate areas, and Explore never starts an analysis"
   await tab(page, "New").click();
   await expect(corners).toHaveCount(4); // still there, and still editable
   await expect(page.locator(".aoi-area")).toContainText("18.3 km²");
-  await expect(drawnArea(page)).toHaveCount(0);
+  await expect.poll(() => areaLayers(page)).toBe(0);
   await expect(areaActions(page)).toHaveCount(0);
   for (const name of ["Circle", "Point"]) { // these can't be analysed
     await expect(sidebar(page).getByRole("button", { name, exact: true })).toHaveCount(0);

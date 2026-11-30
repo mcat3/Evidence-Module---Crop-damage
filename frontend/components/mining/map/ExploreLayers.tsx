@@ -1,11 +1,12 @@
 "use client";
 
-import type { Geometry } from "geojson";
-import L from "@/lib/leaflet-global";
-import { useEffect, useMemo } from "react";
-import { CircleMarker, Polygon, TileLayer, useMap } from "react-leaflet";
+import type { Map as MapLibreMap } from "maplibre-gl";
+import { useEffect } from "react";
 
+import GeoLayer, { type ShapeStyle } from "@/components/map/GeoLayer";
+import { geometryBounds, isRemoved, SLOTS } from "@/lib/map/map";
 import type { Area, ExploreImage, MapExtent } from "@/lib/mining/explore";
+import { AREA_COLOR, escapeHtml } from "@/lib/mining/layers";
 
 export interface ExploreMap {
   area: Area | null;
@@ -15,20 +16,34 @@ export interface ExploreMap {
 }
 
 const SOURCE = '<a href="https://planetarycomputer.microsoft.com/">Microsoft Planetary Computer</a>';
+const IMAGE = "explore-image";
 
-/** An outline that never blocks clicks on the map. Leaflet only reads `className` when it creates the shape. */
-function Outline({ geometry, options, className }: { geometry: Geometry; options: L.PathOptions; className: string }) {
-  const positions = useMemo(() => {
-    if (geometry.type === "Polygon") return L.GeoJSON.coordsToLatLngs(geometry.coordinates, 1) as L.LatLng[][];
-    if (geometry.type === "MultiPolygon") return L.GeoJSON.coordsToLatLngs(geometry.coordinates, 2) as L.LatLng[][][];
-    return null;
-  }, [geometry]);
-  return positions && <Polygon positions={positions} pathOptions={options} className={className} interactive={false} />;
+const FOOTPRINT: ShapeStyle[] = [{ type: "line", paint: { "line-color": AREA_COLOR, "line-width": 1.5 } }];
+const OUTLINE: ShapeStyle[] = [{ type: "line", paint: { "line-color": AREA_COLOR, "line-width": 2.5 } }];
+const POINT: ShapeStyle[] = [{
+  type: "circle",
+  paint: { "circle-radius": 7, "circle-color": AREA_COLOR, "circle-stroke-color": "#fff", "circle-stroke-width": 2 },
+}];
+
+function ImageTiles({ map, image }: { map: MapLibreMap; image: ExploreImage }) {
+  useEffect(() => {
+    map.addSource(IMAGE, {
+      type: "raster", tiles: [image.tiles], tileSize: 256, maxzoom: image.max_zoom,
+      attribution: `${escapeHtml(image.credit)}, via ${SOURCE}`, // MapLibre shows credits as HTML
+      ...(image.geometry && { bounds: geometryBounds(image.geometry).toArray().flat() as [number, number, number, number] }),
+    });
+    map.addLayer({ id: IMAGE, type: "raster", source: IMAGE }, SLOTS.images);
+    return () => {
+      if (isRemoved(map)) return;
+      map.removeLayer(IMAGE);
+      map.removeSource(IMAGE);
+    };
+  }, [map, image]);
+  return null;
 }
 
 /** Explore's area, the image being shown and its footprint. Also reports what the map is showing. */
-export default function ExploreLayers({ explore: { area, image, onView }, color }: { explore: ExploreMap; color: string }) {
-  const map = useMap();
+export default function ExploreLayers({ map, explore: { area, image, onView } }: { map: MapLibreMap; explore: ExploreMap }) {
   useEffect(() => {
     const report = () => {
       const b = map.getBounds();
@@ -41,19 +56,13 @@ export default function ExploreLayers({ explore: { area, image, onView }, color 
     };
   }, [map, onView]);
 
-  const bounds = useMemo(() => (image?.geometry ? L.geoJSON(image.geometry).getBounds() : undefined), [image]);
   return (
     <>
-      {image && (
-        <TileLayer key={image.tiles} url={image.tiles} bounds={bounds} maxNativeZoom={image.max_zoom} maxZoom={19} zIndex={5}
-          attribution={`${image.credit}, via ${SOURCE}`} className="explore-image" />
+      {image && <ImageTiles map={map} image={image} />}
+      {image?.geometry && <GeoLayer map={map} id="explore-footprint" data={image.geometry} styles={FOOTPRINT} slot="shapes" />}
+      {area && (
+        <GeoLayer key={area.type} map={map} id="explore-aoi" data={area} styles={area.type === "Point" ? POINT : OUTLINE} slot="areas" />
       )}
-      {image?.geometry && <Outline geometry={image.geometry} options={{ color, weight: 1.5, fill: false }} className="explore-footprint" />}
-      {area?.type === "Point" && (
-        <CircleMarker center={[area.coordinates[1], area.coordinates[0]]} radius={7} interactive={false} className="explore-aoi"
-          pathOptions={{ color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 }} />
-      )}
-      {area?.type === "Polygon" && <Outline geometry={area} options={{ color, weight: 2.5, fill: false }} className="explore-aoi" />}
     </>
   );
 }

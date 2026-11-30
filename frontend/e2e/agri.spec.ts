@@ -1,9 +1,11 @@
 import type { Page } from "@playwright/test";
+import type { Map as MapLibreMap } from "maplibre-gl";
 
-import { drawRectangle, expect, test } from "./helpers";
+import { boxOnMap, drawRectangle, expect, layersOn, test } from "./helpers";
 
 const evidence = (page: Page) => page.getByTestId("evidence");
 const response = (page: Page) => page.getByTestId("response");
+const map = (page: Page) => page.locator(".agri-map");
 const run = (page: Page) => page.getByRole("button", { name: "Run assessment" });
 
 async function loadBeed(page: Page): Promise<string> {
@@ -33,7 +35,9 @@ test("the Beed demo shows all the evidence and its warnings", async ({ page }) =
   await expect(evidence(page).locator(".not-measured-row").first()).toContainText("NOT MEASURED");
   await expect(page.getByRole("region", { name: "Held-out evaluation" }).locator("tbody tr")).toHaveCount(2);
   await expect(page.locator(".disclosures li").first()).toBeVisible();
-  expect(await page.locator(".agri-map path.leaflet-interactive").count()).toBeGreaterThan(100);
+  const pixels = () => map(page).evaluate((el) => (el as HTMLElement & { maplibre?: MapLibreMap }).maplibre
+    ?.querySourceFeatures("damage").length ?? 0);
+  await expect.poll(pixels).toBeGreaterThan(100);
   await expect(page.locator(".damage-legend")).toContainText("NOT MEASURED");
   await expect(page.frameLocator('iframe[title="HTML Evidence Dossier"]').locator("body")).toContainText(job);
   await expect(page).toHaveURL(new RegExp(`job=${job}`));
@@ -87,7 +91,7 @@ test("a drawn area is submitted with the form values", async ({ page }) => {
   const sent = await captureAssess(page);
   await page.goto("/agri");
   await expect(run(page)).toBeDisabled();
-  await page.locator(".leaflet-pm-icon-rectangle").click();
+  await page.getByRole("button", { name: "Draw rectangle" }).click();
   await drawRectangle(page, page.locator(".agri-map"), [0.45, 0.4], [0.6, 0.6]);
   await expect(page.getByTestId("aoi-hint")).toContainText("Parcel ready");
   await page.getByLabel("Crop").selectOption("cotton");
@@ -104,7 +108,7 @@ test("a drawn area is submitted with the form values", async ({ page }) => {
 
 test("integrity can still be checked after drawing a new area", async ({ page }) => {
   const job = await loadBeed(page);
-  await page.locator(".leaflet-pm-icon-rectangle").click();
+  await page.getByRole("button", { name: "Draw rectangle" }).click();
   await drawRectangle(page, page.locator(".agri-map"), [0.2, 0.2], [0.3, 0.3]);
   await expect(page.getByRole("button", { name: "Test Duplicate AOI Detection" })).toBeDisabled();
   const request = page.waitForRequest("**/verify");
@@ -120,8 +124,8 @@ test("editing a loaded area changes what is submitted", async ({ page }) => {
   const ring: number[][] = (original.geometry ?? original).coordinates[0];
   const sent = await captureAssess(page);
   await page.waitForTimeout(800); // let the zoom animation finish
-  await page.locator(".leaflet-pm-icon-edit").click();
-  const corner = page.locator(".agri-map .marker-icon:not(.marker-icon-middle)").first();
+  await page.getByRole("button", { name: "Edit area" }).click();
+  const corner = map(page).locator(".area-corner").first();
   const box = (await corner.boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
@@ -185,15 +189,38 @@ test("API text that looks like HTML is shown as text", async ({ page }) => {
     }
     await route.fulfill({ json: body });
   });
+  let tooltips = 0;
   for (const { job_id } of seeded) {
     await page.goto(`/agri?job=${job_id}`);
     await expect(evidence(page).locator(".disclosures li")).toHaveText(attack);
-    const pixels = page.locator('.agri-map path[stroke="#fab219"]');
-    if (await pixels.count()) {
-      await pixels.nth(Math.floor(await pixels.count() / 2)).dispatchEvent("mouseover");
-      await expect(page.locator(".leaflet-tooltip")).toContainText("<img");
+    await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled(); // the map has loaded
+    if (await page.locator(".damage-legend").count()) {
+      tooltips += 1;
+      await page.waitForTimeout(1500); // let the zoom finish
+      const box = (await boxOnMap(map(page), "aoi"))!;
+      await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45);
+      await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 4 });
+      await expect(page.locator(".map-tooltip")).toContainText("<img");
     }
     expect(await page.locator('img[src="x"]').count()).toBe(0);
   }
+  expect(tooltips).toBeGreaterThan(0);
   expect(await page.evaluate(() => (window as { __injected?: boolean }).__injected)).toBeUndefined();
+});
+
+test("the map's background and layers can be changed, and the area can be removed", async ({ page }) => {
+  await loadBeed(page);
+  await expect.poll(() => layersOn(map(page))).toContain("damage-0");
+  expect(await layersOn(map(page))).toContain("satellite:imagery");
+  expect(await layersOn(map(page))).not.toContain("satellite:labels"); // its dashed borders could look like evidence
+  await page.getByRole("button", { name: "Map layers" }).click();
+  await page.getByRole("radio", { name: "Streets (OpenFreeMap)" }).check();
+  await expect.poll(() => layersOn(map(page))).toContain("streets:water");
+  expect(await layersOn(map(page))).toEqual(expect.arrayContaining(["damage-0", "aoi-0"]));
+  await page.getByRole("checkbox", { name: "Pixel damage" }).uncheck();
+  await expect.poll(() => layersOn(map(page))).not.toContain("damage-0");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Remove area" }).click();
+  await expect.poll(() => boxOnMap(map(page), "aoi")).toBeNull();
+  await expect(run(page)).toBeDisabled();
 });

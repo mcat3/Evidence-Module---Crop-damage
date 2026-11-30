@@ -143,8 +143,22 @@
   }
 }
 
-/* Leaflet's stylesheet is not in a layer, so this one can't be either. */
-body .leaflet-container { font: 12px/1.4 var(--font-sans); background: var(--muted); }
+/* MapLibre's stylesheet is not in a layer, so this can't be either. */
+body .maplibregl-map { font: 12px/1.4 var(--font-sans); background: var(--muted); }
+/* MapLibre makes maps position: relative, which would give these no height. */
+body .tp-map, body .agri-map { position: absolute; }
+body .maplibregl-ctrl.maplibregl-ctrl-attrib { background: rgba(255, 255, 255, 0.8); color: #333; font-size: 11px; line-height: 16px; }
+body .maplibregl-ctrl-scale { font-size: 10px; line-height: 12px; }
+body .maplibregl-popup { z-index: 5; }
+body .maplibregl-popup-content { padding: 10px 28px 10px 12px; border-radius: 4px; }
+body .maplibregl-popup-close-button { width: 24px; height: 24px; }
+body .map-tooltip { pointer-events: none; }
+body .map-tooltip .maplibregl-popup-content { padding: 4px 8px; overflow-wrap: anywhere; }
+
+/* Handles for editing an area */
+.area-corner, .area-midpoint { border: 2px solid var(--primary); border-radius: 50%; background: #fff; cursor: move; }
+.area-corner { z-index: 3; width: 14px; height: 14px; }
+.area-midpoint { z-index: 2; width: 10px; height: 10px; opacity: 0.7; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

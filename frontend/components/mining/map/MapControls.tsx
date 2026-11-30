@@ -1,11 +1,11 @@
 "use client";
 
-import type { Map as LeafletMap, LeafletMouseEvent } from "leaflet";
 import { Map as MapIcon, Minus, Plus, Scan } from "lucide-react";
+import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 import { useEffect, useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { BASEMAPS, type Basemap } from "@/lib/mining/layers";
+import { BASEMAP_PREVIEWS, type Basemap } from "@/lib/map/basemaps";
 import IconButton from "../IconButton";
 
 /** Keeps the map from showing through a disabled button. */
@@ -13,15 +13,11 @@ const BUTTON = "map-button size-8 [&_svg:not([class*='size-'])]:size-(--icon-lg)
 
 const LABELS: Record<Basemap, string> = { streets: "Streets", satellite: "Satellite" };
 
-/** One map tile over central India, used as each background's preview. */
-const preview = (basemap: Basemap) =>
-  BASEMAPS[basemap].url.replace("{z}", "6").replace("{x}", "46").replace("{y}", "28");
-
-function Readout({ map }: { map: LeafletMap }) {
+function Readout({ map }: { map: MapLibreMap }) {
   const [text, setText] = useState("");
   useEffect(() => {
-    const onMove = ({ latlng }: LeafletMouseEvent) => {
-      const { lat, lng } = latlng.wrap();
+    const onMove = ({ lngLat }: MapMouseEvent) => {
+      const { lat, lng } = lngLat.wrap();
       setText(`${Math.abs(lat).toFixed(5)}°${lat < 0 ? "S" : "N"}, ${Math.abs(lng).toFixed(5)}°${lng < 0 ? "W" : "E"}`);
     };
     map.on("mousemove", onMove);
@@ -34,8 +30,9 @@ function Readout({ map }: { map: LeafletMap }) {
 
 /** Map shortcuts. They sit beside the map element, so clicking them never draws on or moves the map. */
 export default function MapControls({ map, basemap, onBasemap, onFit }: {
-  map: LeafletMap | null; basemap: Basemap; onBasemap: (b: Basemap) => void; onFit: (() => void) | null;
+  map: MapLibreMap | null; basemap: Basemap; onBasemap: (b: Basemap) => void; onFit: (() => void) | null;
 }) {
+  const zoomBy = (change: number) => map?.zoomTo(map.getZoom() + change, { duration: 250 });
   return (
     <>
       <div className="map-controls" role="group" aria-label="Map controls">
@@ -48,8 +45,8 @@ export default function MapControls({ map, basemap, onBasemap, onFit }: {
               // Styled here because the popover opens outside .mining-app.
               <button key={id} type="button" aria-pressed={basemap === id} onClick={() => onBasemap(id)}
                 className="relative w-30 overflow-hidden rounded-sm border text-left aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary">
-                {/* eslint-disable-next-line @next/next/no-img-element -- a single map tile */}
-                <img src={preview(id)} alt="" className="h-18 w-full object-cover" />
+                {/* eslint-disable-next-line @next/next/no-img-element -- a small preview */}
+                <img src={BASEMAP_PREVIEWS[id]} alt="" className="h-18 w-full object-cover" />
                 <span className="absolute inset-x-0 bottom-0 bg-background/85 px-2 py-0.5 text-[11px] font-medium">{LABELS[id]}</span>
               </button>
             ))}
@@ -58,10 +55,10 @@ export default function MapControls({ map, basemap, onBasemap, onFit }: {
         <IconButton side="left" className={BUTTON} label="Zoom to area" disabled={!map || !onFit} onClick={() => onFit?.()}>
           <Scan aria-hidden />
         </IconButton>
-        <IconButton side="left" className={BUTTON} label="Zoom in" disabled={!map} onClick={() => map?.zoomIn()}>
+        <IconButton side="left" className={BUTTON} label="Zoom in" disabled={!map} onClick={() => zoomBy(0.5)}>
           <Plus aria-hidden />
         </IconButton>
-        <IconButton side="left" className={BUTTON} label="Zoom out" disabled={!map} onClick={() => map?.zoomOut()}>
+        <IconButton side="left" className={BUTTON} label="Zoom out" disabled={!map} onClick={() => zoomBy(-0.5)}>
           <Minus aria-hidden />
         </IconButton>
       </div>

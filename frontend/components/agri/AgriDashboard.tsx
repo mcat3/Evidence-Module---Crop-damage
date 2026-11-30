@@ -253,7 +253,7 @@ export default function AgriDashboard() {
 
       <main className="layout">
         <div className="left">
-          <AgriMap loadedAoi={loadedAoi} duplicateAoi={duplicateAoi} damage={damage} onAoiChange={changeAoi} />
+          <AgriMap aoi={aoi} loadedAoi={loadedAoi} duplicateAoi={duplicateAoi} damage={damage} onAoiChange={changeAoi} />
 
           <form className="panel" aria-label="New assessment" onSubmit={(e) => {
             e.preventDefault();

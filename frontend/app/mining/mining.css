@@ -127,7 +127,6 @@
   /* ---------- map ---------- */
   .tp-map { position: absolute; inset: 0; }
   .map-loading { display: grid; place-items: center; color: var(--muted-foreground); }
-  .tp-pixelated { image-rendering: pixelated; }
   .map-controls { position: absolute; z-index: 940; right: 12px; bottom: 34px; display: grid; gap: 8px; }
   .map-button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; background: var(--popover); color: var(--foreground); box-shadow: var(--shadow-control); }
   .map-button svg { width: var(--icon-lg); height: var(--icon-lg); stroke-width: 1.75; }
@@ -361,15 +360,15 @@
 .explore-calendar .rdp-weekday { font-size: 10px; line-height: 12px; font-weight: 500; }
 .explore-calendar button[data-day] { font-size: 12px; line-height: 16px; font-weight: 500; }
 
-/* Leaflet's stylesheet is not in a layer, so this can't be either. */
-.mining-app .leaflet-control-scale-line { font-size: 10px; line-height: 12px; }
+/* MapLibre's stylesheet is not in a layer, so this can't be either. */
+.mining-app .tp-baseline { position: absolute; inset: 0; background: var(--muted); pointer-events: none; }
 .mining-app .aoi-size {
+  pointer-events: none; white-space: nowrap;
   padding: 1px 6px; border: 0; border-radius: 4px; background: var(--primary); color: var(--primary-foreground);
   box-shadow: var(--shadow-control); font: 500 11px/16px var(--font-sans, inherit); font-variant-numeric: tabular-nums;
 }
-.mining-app .aoi-size::before { display: none; }
 @media (max-width: 860px) {
-  .mining-app .leaflet-bottom.leaflet-left { bottom: 34px; }
+  .mining-app .maplibregl-ctrl-bottom-left { bottom: 34px; }
 }
 
 @keyframes image-pulse { 50% { opacity: 0.5; } }

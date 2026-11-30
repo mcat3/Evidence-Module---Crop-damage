@@ -455,7 +455,7 @@ Key environment variables (see `.env.example`):
 | Sentinel-1 RTC | Microsoft Planetary Computer `sentinel-1-rtc` | Copernicus Sentinel data (RTC product terms on Planetary Computer) |
 | ESA WorldCover 2021 v200 | Microsoft Planetary Computer `esa-worldcover` | CC BY 4.0 © ESA WorldCover project |
 | Weather and soil | Open-Meteo historical archive (ERA5 / ERA5-Land) | CC BY 4.0, Open-Meteo.com; Copernicus Climate Change Service |
-| Basemaps (UI only) | Esri World Imagery; OpenStreetMap tiles | Esri terms of use with attribution; © OpenStreetMap contributors (ODbL), OSM tile usage policy |
+| Basemaps (UI only) | Esri World Imagery; OpenFreeMap (Positron style); OpenStreetMap tiles (previous dashboard only) | Esri terms of use with attribution; OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors (ODbL); OSM tile usage policy |
 
 ---
 
