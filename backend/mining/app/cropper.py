@@ -95,13 +95,6 @@ def read_area(link: str, geometry: dict, width: int, height: int, bands: list[in
             return warped.read(bands)
 
 
-def read_overview(link: str) -> np.ndarray:
-    """The file's first band, using its smallest copy of the whole image."""
-    with rasterio.Env(**GDAL_OPTIONS), rasterio.open(link) as src:
-        factor = max(src.overviews(1), default=1)
-        return src.read(1, out_shape=(-(-src.height // factor), -(-src.width // factor)))
-
-
 def map_transform(geometry: dict, width: int, height: int) -> Affine:
     return from_bounds(*transform_bounds(WGS84, MAP_CRS, *shape(geometry).bounds), width, height)
 

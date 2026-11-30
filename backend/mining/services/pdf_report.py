@@ -265,6 +265,13 @@ def build_pdf_report(pkg: dict, artifact_dir: str | Path, out_path: str | Path) 
     if co:
         rows.append(["Co-registration offset", f"{co['shift_px']:.3f} px ({co['shift_m']:.2f} m)",
                      "PASS" if co["pass"] else "FAIL"])
+    reflectance = va["qa_checks"].get("reflectance")  # older packages don't have this check
+    if reflectance:
+        found = reflectance["impossible_land_pct"]
+        rows.append([f"Impossible values on clear land (limit {reflectance['limit_pct']:.0f}%)"] + [
+            "n/a" if role not in found else "NOT MEASURED" if found[role] is None
+            else f"{found[role]:.2f}% ({'PASS' if found[role] <= reflectance['limit_pct'] else 'FAIL'})"
+            for role in ("baseline", "target")])
     story.append(_table(rows, [70 * mm, 55 * mm, CONTENT_W - 125 * mm]))
     story.append(Paragraph(f"Grade <b>{va['evidence_reliability_grade']}</b>: {'; '.join(va['grade_reasons'])}.", BODY))
 

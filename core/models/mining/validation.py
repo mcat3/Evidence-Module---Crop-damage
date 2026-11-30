@@ -11,6 +11,7 @@ from shapely.geometry import mapping, shape
 from shapely.ops import transform as shp_transform
 
 from .models import CLASS_NAMES, NODATA
+from .radiometry import MAX_IMPOSSIBLE_PCT
 
 LOW_CONFIDENCE_THRESHOLD = 0.70
 
@@ -50,8 +51,20 @@ def coregistration_offset(a: np.ndarray, b: np.ndarray, valid: np.ndarray) -> tu
     return float(shift[0]), float(shift[1])
 
 
+def reflectance_check(impossible: dict[str, float | None]) -> dict:
+    """Whether each date's values are physically possible. `pass` is None if a date couldn't be measured."""
+    measured = [pct for pct in impossible.values() if pct is not None]
+    failed = any(pct > MAX_IMPOSSIBLE_PCT for pct in measured)
+    return {
+        "method": "Clear land pixels (SCL 4-5) at or below zero in blue, green or red, before limiting to 0",
+        "impossible_land_pct": impossible, "limit_pct": MAX_IMPOSSIBLE_PCT,
+        "pass": False if failed else True if measured and len(measured) == len(impossible) else None,
+    }
+
+
 def reliability_grade(cloud_free_pcts: list[float], mean_confidence: float, low_conf_pct: float,
-                      shift_px: float | None) -> tuple[str, list[str]]:
+                      shift_px: float | None, reflectance: dict) -> tuple[str, list[str]]:
+    """Other good scores can't make up for impossible values. HIGH also needs them to have been measured."""
     reasons, score = [], 0
     worst_clear = min(cloud_free_pcts)
     if worst_clear >= 90:
@@ -75,6 +88,14 @@ def reliability_grade(cloud_free_pcts: list[float], mean_confidence: float, low_
     else:
         reasons.append(f"co-registration offset {shift_px:.2f} px exceeds 1 px")
     grade = "HIGH" if score >= 6 else "MEDIUM" if score >= 4 else "LOW"
+    if reflectance["pass"] is False:
+        bad = {label: pct for label, pct in reflectance["impossible_land_pct"].items() if pct is not None and pct > MAX_IMPOSSIBLE_PCT}
+        reasons.insert(0, "impossible reflectance on clear land: " + ", ".join(f"{label} {pct:.1f}%" for label, pct in bad.items()))
+        grade = "LOW"
+    elif reflectance["pass"] is None:
+        missing = [label for label, pct in reflectance["impossible_land_pct"].items() if pct is None]
+        reasons.append("reflectance check NOT_MEASURED (not enough clear land): " + ", ".join(missing))
+        grade = "MEDIUM" if grade == "HIGH" else grade
     return grade, reasons
 
 
@@ -102,9 +123,12 @@ def run_validation(scenes: dict, classification: dict) -> tuple[dict, dict[str, 
         }
         audit["qa_checks"]["comparable_area_pct"] = round(float(100 * both.sum() / target.aoi_mask.sum()), 2)
 
+    reflectance = reflectance_check({label: scene.metadata.get("impossible_land_pct") for label, scene in scenes.items()})
+    audit["qa_checks"]["reflectance"] = reflectance
+
     t = audit["per_date"]["target"]
     grade, reasons = reliability_grade([d["cloud_free_aoi_pct"] for d in audit["per_date"].values()],
-                                       t["mean_confidence"], t["low_confidence_pct"], shift_px)
+                                       t["mean_confidence"], t["low_confidence_pct"], shift_px, reflectance)
     audit["evidence_reliability_grade"] = grade
     audit["grade_reasons"] = reasons or ["all QA checks passed"]
     return audit, low_conf_masks

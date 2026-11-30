@@ -19,6 +19,8 @@ from rasterio.features import geometry_mask
 from shapely.geometry import mapping, shape
 from shapely.ops import transform as shp_transform
 
+from .radiometry import MAX_IMPOSSIBLE_PCT, Radiometry, UnusableImage, find_radiometry, impossible_pct
+
 log = logging.getLogger(__name__)
 
 BANDS = ("blue", "green", "red", "nir", "swir1", "swir2")
@@ -123,27 +125,20 @@ def search_candidates(catalog: str, aoi, center: date, window_days: int, max_clo
     return sorted(items, key=rank)
 
 
-def _scale_offset(item) -> tuple[float, float]:
-    # Baseline >= 04.00 products carry a +1000 DN radiometric offset. Earth Search re-encodes most
-    # items with it already removed (flagged by earthsearch:boa_offset_applied) even though their
-    # raster:bands metadata still lists offset -0.1, so the flag is the source of truth.
-    baseline = float(item.properties.get("s2:processing_baseline") or 0)
-    already_applied = bool(item.properties.get("earthsearch:boa_offset_applied", False))
-    return 1e-4, (-0.1 if baseline >= 4.0 and not already_applied else 0.0)
-
-
-def _scene_metadata(item, catalog: str, valid: np.ndarray, aoi_mask: np.ndarray) -> dict:
+def _scene_metadata(item, catalog: str, valid: np.ndarray, aoi_mask: np.ndarray, radiometry: Radiometry,
+                    impossible: float | None) -> dict:
     p = item.properties
     tile = p.get("s2:mgrs_tile") or f"{p.get('mgrs:utm_zone', '')}{p.get('mgrs:latitude_band', '')}{p.get('mgrs:grid_square', '')}"
     sun_elev = p.get("view:sun_elevation")
     if sun_elev is None and p.get("s2:mean_solar_zenith") is not None:
         sun_elev = 90 - p["s2:mean_solar_zenith"]
     amap = CATALOGS[catalog]["assets"]
-    scale, offset = _scale_offset(item)
     return {
         "scene_id": item.id,
-        "reflectance_scale": scale,
-        "reflectance_offset": offset,
+        "reflectance_scale": radiometry.scale,
+        "reflectance_offset": radiometry.offset,
+        "offset_check": radiometry.evidence(),
+        "impossible_land_pct": impossible,
         "catalog": catalog,
         "stac_api": CATALOGS[catalog]["url"],
         "acquired": item.datetime.isoformat(),
@@ -161,6 +156,8 @@ def _scene_metadata(item, catalog: str, valid: np.ndarray, aoi_mask: np.ndarray)
 def load_scene(item, catalog: str, geobox: GeoBox, aoi_mask: np.ndarray, label: str) -> Scene:
     amap = CATALOGS[catalog]["assets"]
     patch = planetary_computer.sign if catalog == "planetary-computer" else None
+    # Decided once, before the download, so the values and the evidence always agree.
+    radiometry = find_radiometry(item.properties, catalog, item.assets[amap["blue"]].href)
     ds = odc.stac.load(
         [item],
         bands=list(amap.values()),
@@ -175,10 +172,13 @@ def load_scene(item, catalog: str, geobox: GeoBox, aoi_mask: np.ndarray, label: 
     bands = {}
     for name in BANDS:
         raw = ds[amap[name]].values
-        scale, offset = _scale_offset(item)
-        refl = raw.astype(np.float32) * scale + offset
+        refl = raw.astype(np.float32) * radiometry.scale + radiometry.offset
         refl[raw == 0] = np.nan
-        bands[name] = np.clip(refl, 0.0, 1.5)
+        bands[name] = refl
+    impossible = impossible_pct(bands, scl, aoi_mask)  # before negative values are hidden below
+    if impossible is not None and impossible > MAX_IMPOSSIBLE_PCT:
+        raise UnusableImage(f"{impossible:.1f}% of its clear land has impossible values (limit {MAX_IMPOSSIBLE_PCT:.0f}%)")
+    bands = {name: np.clip(refl, 0.0, 1.5) for name, refl in bands.items()}
 
     finite = np.all([np.isfinite(b) for b in bands.values()], axis=0)
     valid = aoi_mask & finite & ~np.isin(scl, SCL_INVALID)
@@ -187,7 +187,7 @@ def load_scene(item, catalog: str, geobox: GeoBox, aoi_mask: np.ndarray, label: 
 
     return Scene(label=label, bands=bands, scl=scl, valid=valid, aoi_mask=aoi_mask,
                  transform=geobox.affine, crs=str(geobox.crs),
-                 metadata=_scene_metadata(item, catalog, valid, aoi_mask))
+                 metadata=_scene_metadata(item, catalog, valid, aoi_mask, radiometry, impossible))
 
 
 def acquire_scene(label: str, aoi, center: date, geobox: GeoBox, aoi_mask: np.ndarray, *,
@@ -207,6 +207,10 @@ def acquire_scene(label: str, aoi, center: date, geobox: GeoBox, aoi_mask: np.nd
         for item in candidates[:max_attempts]:
             try:
                 scene = load_scene(item, catalog, geobox, aoi_mask, label)
+            except UnusableImage as exc:
+                log.warning("%s: skipped %s/%s, because %s", label, catalog, item.id, exc)
+                errors.append(f"{catalog}/{item.id}: skipped, because {exc}")
+                continue
             except Exception as exc:
                 errors.append(f"{catalog}/{item.id}: load failed ({exc})")
                 continue

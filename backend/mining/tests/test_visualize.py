@@ -13,6 +13,7 @@ from rasterio.warp import transform
 
 from backend.mining.app import cropper, db, indices, visualize
 from backend.mining.app.main import app
+from core.models.mining import radiometry
 
 client = TestClient(app)
 catalogue_cache = visualize.catalogue_scene  # some tests replace it
@@ -218,19 +219,20 @@ def test_a_file_is_checked_before_its_offset_is_removed(tmp_path, offset, remove
     assert visualize.offset_removed(link) is removed
 
 
-def test_a_wrong_label_does_not_remove_the_offset_twice(monkeypatch):
-    scene = {"catalog": "earth-search", "scene_id": "S", "reflectance_offset": -0.1, "assets": {"B02": f"{FOLDER}/B02.tif"}}
-    for lowest, expected in ((150, 0.0), (1050, -0.1)):
-        visualize.offset_removed.cache_clear()
-        monkeypatch.setattr(cropper, "read_overview", lambda _, lowest=lowest: np.array([0, 0, lowest, lowest + 500]))
-        assert visualize.analysis_scene(scene).offset == expected
+def test_a_recorded_offset_is_only_ignored_if_the_file_proves_it_was_removed(monkeypatch):
+    recorded = {"catalog": "earth-search", "scene_id": "S", "reflectance_offset": -0.1, "assets": {"B02": f"{FOLDER}/B02.tif"}}
+    monkeypatch.setattr(radiometry, "read_overview", lambda _: np.array([0, 0, 150, 650]))
+    assert visualize.analysis_scene(recorded).offset == 0
+    visualize.offset_removed.cache_clear()
+    monkeypatch.setattr(radiometry, "read_overview", lambda _: np.array([1230, 1700]))  # with the offset, or a bright desert without it
+    with pytest.raises(radiometry.UnusableImage):
+        visualize.analysis_scene(recorded)
 
 
-def test_analyses_use_their_own_offset_and_folder(monkeypatch):
-    monkeypatch.setattr(cropper, "read_overview", lambda _: np.array([1050]))
-    found = visualize.analysis_scene({"catalog": "earth-search", "scene_id": "S", "reflectance_offset": -0.1,
+def test_analyses_use_their_own_folder(monkeypatch):
+    found = visualize.analysis_scene({"catalog": "earth-search", "scene_id": "S", "reflectance_offset": 0.0,
                                       "assets": {"B02": f"{FOLDER}/B02.tif"}})
-    assert (found.offset, found.signed, found.files["B8A"]) == (-0.1, False, f"{FOLDER}/B8A.tif")
+    assert (found.offset, found.signed, found.files["B8A"]) == (0.0, False, f"{FOLDER}/B8A.tif")
     for link in (f"http://example.com/{FOLDER}/B02.tif", f"{FOLDER}/../../B02.tif", f"{FOLDER}/B02.tif?x=1", f"{FOLDER}/B03.tif"):
         with pytest.raises(ValueError):
             visualize.analysis_scene({"catalog": "earth-search", "scene_id": "S", "reflectance_offset": 0, "assets": {"B02": link}})
@@ -287,7 +289,7 @@ def test_unfinished_analyses_and_points_are_refused(saved):
 
 
 def test_problems_never_reveal_the_links_key(saved, monkeypatch, caplog):
-    for problem, status in ((cropper.ImageNotFound(), 404), (cropper.NoData(), 422), (RuntimeError("https://x/?sig=SECRET"), 502)):
+    for problem, status in ((cropper.ImageNotFound(), 404), (cropper.NoData(), 422), (radiometry.UnusableImage(), 422), (RuntimeError("https://x/?sig=SECRET"), 502)):
         def fail(*_, problem=problem):
             raise problem
         monkeypatch.setattr(visualize, "read_band", fail)

@@ -23,6 +23,8 @@ import planetary_computer
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import ValidationError
 
+from core.models.mining import radiometry
+
 from . import cropper, db, indices
 from .explore import CATALOGUE_URL, CropRequest, ImageId, crop_key, crop_size
 
@@ -31,9 +33,7 @@ router = APIRouter(prefix="/api/visualize", tags=["visualize"])
 
 # Where analyses' images usually come from (Earth Search). These files are public and need no key.
 PUBLIC_FILE = re.compile(r"(https://sentinel-cogs\.s3\.us-west-2\.amazonaws\.com/sentinel-s2-l2a-cogs/[A-Za-z0-9_/]+/)B02\.tif")
-# From this version of ESA's processing, 1000 is added to every value in the file. Leaving it in makes every index wrong.
-OFFSET_FROM = 4.0
-SCALE, OFFSET = 1e-4, -0.1
+SCALE = radiometry.SCALE
 
 PREVIEW_PX, PREVIEW_COLUMNS = 128, 8
 # Very large images need about 150 MB each while they're calculated, so only two run at once.
@@ -87,27 +87,21 @@ def catalogue_scene(image_id: str) -> Scene:
     item = cropper.find_item(CATALOGUE_URL, image_id)
     files = {band: cropper.check_link(item.assets[band].href) for band in indices.BANDS}
     version = float(item.properties["s2:processing_baseline"])  # without this the offset isn't known, so fail
-    return Scene(image_id, files, OFFSET if version >= OFFSET_FROM else 0.0, signed=True)
+    return Scene(image_id, files, radiometry.OFFSET if version >= radiometry.OFFSET_FROM else 0.0, signed=True)
 
 
 @lru_cache(maxsize=256)
 def offset_removed(link: str) -> bool:
-    """Whether a file labelled as having the offset has already had it removed.
-
-    With the offset, even dark water is about 1000. So if 1% of the whole image is far below that, it must be gone. Earth
-    Search labels some files wrongly (S2C_44QQL_20241210_1_L2A, for example), and removing it twice makes most bands 0.
-    """
+    """Whether a file's dark values prove that its offset has been removed. False means it isn't clear (see radiometry.py)."""
     with cropper.slots:
-        blue = cropper.read_overview(link)
-    blue = blue[blue > 0]
-    return blue.size > 0 and bool(np.percentile(blue, 1) < 800)
+        return radiometry.dark_value(radiometry.read_overview(link)) < radiometry.REMOVED_BELOW
 
 
 def analysis_scene(scene: dict) -> Scene:
     """An analysis's image. Analyses only list the bands they used, but the others are in the same folder.
 
-    Most of these files have had the offset removed already. The analysis recorded what its catalogue said, so a recorded
-    offset is checked against the file before it's used.
+    Analyses made before 2026-11-30 recorded an offset by trusting Earth Search's label, which can be wrong. One is only
+    ignored if the file proves it has already been removed. Otherwise the offset isn't known, and nothing is drawn.
     """
     if scene["catalog"] == "planetary-computer":
         return catalogue_scene(scene["scene_id"])
@@ -115,7 +109,9 @@ def analysis_scene(scene: dict) -> Scene:
     if not found:
         raise ValueError("unexpected image address")
     offset = float(scene["reflectance_offset"])
-    if offset and offset_removed(found[0]):
+    if offset:
+        if not offset_removed(found[0]):
+            raise radiometry.UnusableImage
         offset = 0.0
     return Scene(scene["scene_id"], {band: f"{found[1]}{band}.tif" for band in indices.BANDS}, offset, signed=False)
 
@@ -199,6 +195,8 @@ def _reply(find_scene, geometry: dict | None, index_id: str) -> Response:
         png = draw(index, scene, area) if index else draw_previews(scene, area)
     except cropper.ImageNotFound as exc:
         raise HTTPException(404, "This image is no longer in the catalogue.") from exc
+    except radiometry.UnusableImage as exc:
+        raise HTTPException(422, "This image's brightness offset isn't clear, so its indices could be wrong.") from exc
     except cropper.NoData as exc:
         raise HTTPException(422, "This image has nothing to show inside your AOI.") from exc
     except Exception as exc:
