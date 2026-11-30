@@ -47,6 +47,7 @@ export function Button({ variant = "default", size, block, icon, loading = false
   return (
     <UiButton {...rest} type={type} variant={variant}
       className={buttonClass({ size, block }, cn(
+        variant === "outline" && "border-input",
         "aria-busy:cursor-progress aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-ink", className))}
       aria-busy={loading || undefined} aria-disabled={loading || undefined}
       onClick={(e) => {
@@ -62,7 +63,7 @@ export function Button({ variant = "default", size, block, icon, loading = false
 export function ButtonLink({ variant = "default", size, block, icon, className, children, ...rest }:
   ButtonLook & ComponentProps<typeof Link>) {
   return (
-    <UiButton asChild variant={variant} className={buttonClass({ size, block }, className)}>
+    <UiButton asChild variant={variant} className={buttonClass({ size, block }, cn(variant === "outline" && "border-input", className))}>
       <Link {...rest}>{icon}{children}</Link>
     </UiButton>
   );

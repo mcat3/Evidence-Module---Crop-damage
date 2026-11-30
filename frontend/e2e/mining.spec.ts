@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { chromium, type Page } from "@playwright/test";
 
 import { boxOnMap, drawRectangle, expect, imagesOn, layersOn, overflowsSideways, test } from "./helpers";
 
@@ -226,6 +226,53 @@ test("icons are small, their buttons stay easy to click, and the icon strip has 
     await page.setViewportSize({ width, height: 844 });
     const borders = await page.locator(".rail-apps").evaluate((el) => [getComputedStyle(el).borderTopWidth, getComputedStyle(el).borderLeftWidth]);
     expect(borders, `${width}px wide`).toEqual(["0px", "0px"]);
+  }
+});
+
+test("borders are light and thin, but switches and checkboxes are still easy to see", async ({ baseURL }) => {
+  // Playwright's deviceScaleFactor still rounds half-pixel borders up to 1px, so this needs its own browser.
+  const browser = await chromium.launch({ args: ["--force-device-scale-factor=2", "--window-size=1440,900"] });
+  try {
+    const page = await (await browser.newContext({ baseURL, viewport: null, deviceScaleFactor: undefined })).newPage();
+    /** The first visible match's value. Colours become red, green and blue, however the browser writes them. */
+    const style = (selector: string, property: string) =>
+      page.locator(selector).locator("visible=true").first().evaluate((el, name) => {
+        const value = getComputedStyle(el).getPropertyValue(name);
+        if (!name.endsWith("color")) return value;
+        const context = document.createElement("canvas").getContext("2d")!;
+        context.fillStyle = value;
+        context.fillRect(0, 0, 1, 1);
+        return context.getImageData(0, 0, 1, 1).data.slice(0, 3).join();
+      }, property);
+    const border = async (selector: string, side = "bottom") =>
+      `${await style(selector, `border-${side}-width`)} ${await style(selector, `border-${side}-color`)}`;
+    const [divider, field, control] = ["232,232,232", "206,206,206", "199,199,199"]; // lightness 0.931, 0.851 and 0.83
+
+    await page.goto("/mining");
+    await expect(rows(page).first()).toBeVisible();
+    expect(await border(".topbar")).toBe(`1px ${divider}`);
+    expect(await border(".rail", "right")).toBe(`1px ${divider}`);
+    expect(await border(".aoi-toolbar")).toBe(`0.5px ${divider}`);
+    expect(await border(".aoi-row")).toBe(`0.5px ${divider}`);
+    expect(await border(".aoi-search")).toBe(`0.5px ${field}`);
+    expect(await border('button:has-text("Draw AOI")')).toBe(`0.5px ${field}`);
+    await page.getByRole("button", { name: "Display" }).click();
+    expect(await border('[data-slot="popover-content"]')).toBe(`0.5px ${divider}`);
+    expect(await border('[data-slot="popover-content"] select:not(:focus)')).toBe(`0.5px ${field}`);
+    await page.keyboard.press("Escape");
+
+    await tab(page, "New").click();
+    expect(await border('[data-slot="input"]')).toBe(`0.5px ${field}`);
+    await page.getByLabel("Compare with a baseline date").uncheck();
+    await page.getByLabel("Site name").focus();
+    await expect.poll(() => border('[data-slot="checkbox"]')).toBe(`1px ${control}`);
+
+    await loadGevra(page);
+    await openTool(page, "Layers");
+    expect(await border('[data-slot="toggle-group-item"]')).toBe(`0.5px ${field}`);
+    expect(await style('.aoi-panel [data-slot="switch"][data-state="unchecked"]', "background-color")).toBe(control);
+  } finally {
+    await browser.close();
   }
 });
 
