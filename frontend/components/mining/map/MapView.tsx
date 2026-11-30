@@ -43,6 +43,8 @@ export interface MapViewProps {
   explore: ExploreMap | null;
   /** A new object moves the map to this place. */
   focus: { geometry: Geometry } | null;
+  /** Width in pixels that a panel covers on the right. AOIs are placed beside it. */
+  covered: number;
 }
 
 const INDIA: { center: [number, number]; zoom: number } = { center: [82.4, 22.6], zoom: 5 };
@@ -269,27 +271,38 @@ function Popups({ map, job, mapAt, enabled }: {
 
 // ---------------------------------------------------------------- moving the map
 
-function useFit(map: MapLibreMap | null, job: Job | null, uploaded: MapViewProps["uploadedAoi"], focus: MapViewProps["focus"]) {
+const padding = (covered: number) => ({ top: 56, bottom: 56, left: 56, right: 56 + covered });
+
+function useFit(map: MapLibreMap | null, job: Job | null, uploaded: MapViewProps["uploadedAoi"], focus: MapViewProps["focus"], covered: number) {
+  const right = useRef(covered);
+  useEffect(() => {
+    right.current = covered;
+  }, [covered]);
   const id = job?.id;
   const finished = job?.status === "SUCCESS" && !!job.result;
   useEffect(() => {
     if (!map || !job) return;
+    map.resize(); // opening an AOI can change the map's size
     if (finished) {
       const [[s, w], [n, e]] = job.result!.image_bounds_wgs84;
-      map.fitBounds([w, s, e, n], { padding: 56, duration: 800 });
+      map.fitBounds([w, s, e, n], { padding: padding(right.current), duration: 800 });
     } else if (!job.result && job.aoi_geojson) {
-      map.fitBounds(geometryBounds(job.aoi_geojson), { padding: 48, duration: 800 });
+      map.fitBounds(geometryBounds(job.aoi_geojson), { padding: padding(right.current), duration: 800 });
     }
     // move only when a different job is opened, or when this one finishes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, id, finished]);
 
   useEffect(() => {
-    if (map && uploaded) map.fitBounds(geometryBounds(uploaded.geometry), { padding: 56, maxZoom: 15, duration: 500 });
+    if (!map || !uploaded) return;
+    map.resize();
+    map.fitBounds(geometryBounds(uploaded.geometry), { padding: 56, maxZoom: 15, duration: 500 });
   }, [map, uploaded]);
 
   useEffect(() => {
-    if (map && focus) map.fitBounds(geometryBounds(focus.geometry), { padding: 56, maxZoom: 13, duration: 500 });
+    if (!map || !focus) return;
+    map.resize();
+    map.fitBounds(geometryBounds(focus.geometry), { padding: padding(right.current), maxZoom: 13, duration: 500 });
   }, [map, focus]);
 }
 
@@ -314,7 +327,7 @@ export default function MapView(props: MapViewProps) {
     ? [{ role: "baseline", on: baseline.map }, { role: "target", on: map }]
     : [{ role: swipe ? "target" : singleRole, on: map }];
 
-  useFit(map, job, props.uploadedAoi, props.focus);
+  useFit(map, job, props.uploadedAoi, props.focus, props.covered);
 
   const exploreArea = explore?.onArea;
   const sketch = useDrawing(map, drawTool, AREA_COLOR, useCallback((shape: Geometry) => {
@@ -387,7 +400,7 @@ export default function MapView(props: MapViewProps) {
         </>
       )}
       <MapControls map={map} basemap={basemap} onBasemap={props.onBasemap}
-        onFit={target && (() => { map?.fitBounds(geometryBounds(target), { padding: 56, maxZoom: 15, duration: 800 }); })} />
+        onFit={target && (() => { map?.fitBounds(geometryBounds(target), { padding: padding(props.covered), maxZoom: 15, duration: 800 }); })} />
     </>
   );
 }

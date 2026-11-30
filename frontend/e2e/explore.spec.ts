@@ -57,9 +57,11 @@ async function openExplore(page: Page, { reply = { images: FOUND, truncated: fal
     return route.fulfill({ json: reply });
   });
   await page.goto("/mining");
-  await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled();
+  await expect(page.locator(".tp-map.maplibregl-map")).toBeAttached(); // it loads behind the AOIs page
+  await page.waitForTimeout(700);
   expect(searches).toHaveLength(0); // nothing is sent until Explore is opened
   await tab(page, "Explore").click();
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled();
   await expect.poll(() => searches.length).toBe(1);
   return searches;
 }

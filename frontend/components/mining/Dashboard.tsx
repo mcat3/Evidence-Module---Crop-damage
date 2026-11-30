@@ -3,7 +3,7 @@
 import type { Polygon } from "geojson";
 import { ArrowUpDown, ListFilter, Search } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useServiceStatus } from "@/components/AppStatus";
 import { Button, Note, Spinner } from "@/components/common";
@@ -11,20 +11,30 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { Basemap } from "@/lib/map/basemaps";
-import { api, type Job, type JobSummary } from "@/lib/mining/api";
-import { IMAGE_SORTS, type ImageSort } from "@/lib/mining/explore";
-import { NO_FILTERS, SORT_LABELS, filterJobs, hasFilters, sortJobs, type SortOrder } from "@/lib/mining/jobs";
+import {
+  DEFAULT_DISPLAY, NO_FILTERS, aoiRows, filterAois, isTool, satelliteName, satelliteNames, showDay, type AoiKind, type Tool,
+} from "@/lib/mining/aois";
+import { api, artifactUrl, type Job, type JobSummary, type Scene } from "@/lib/mining/api";
+import {
+  IMAGE_SORTS, areaSize, exploreApi, exportJpg, imageKey, type ExploreImage, type ImageSort, type SavedArea,
+} from "@/lib/mining/explore";
+import { fixed } from "@/lib/mining/format";
 import type { RasterLayer, Role, VectorLayer } from "@/lib/mining/layers";
 import { MAX_UPLOAD_BYTES, parseAoi } from "@/lib/mining/upload";
+import AoiDetail from "./aois/AoiDetail";
+import AoiMenu, { type AoiActions } from "./aois/AoiMenu";
+import AoiTable from "./aois/AoiTable";
+import AoiToolbar from "./aois/AoiToolbar";
+import Overview from "./aois/Overview";
+import SceneDialog from "./aois/SceneDialog";
+import Scenes from "./aois/Scenes";
 import CustomAoiPanel, { RunProgress } from "./CustomAoiPanel";
 import ExploreDialogs from "./explore/ExploreDialogs";
 import ExploreFiltersPanel from "./explore/ExploreFiltersPanel";
 import ExplorePanel from "./explore/ExplorePanel";
 import ImageTabs from "./explore/ImageTabs";
 import { useExplore } from "./explore/useExplore";
-import FiltersPanel from "./FiltersPanel";
 import IconButton from "./IconButton";
-import JobList from "./JobList";
 import LayerPanel from "./LayerPanel";
 import type { DrawTool } from "./map/MapView";
 import Rail, { SECTIONS, type Section } from "./Rail";
@@ -64,12 +74,41 @@ function SortMenu<T extends string>({ value, options, onChange }: {
   );
 }
 
-function setUrlJob(id: string | null) {
+const ANALYSIS_TOOLS: Tool[] = ["overview", "scenes", "layers", "report"];
+const SAVED_TOOLS: Tool[] = ["overview", "scenes"];
+/** Space the panel takes up on the right of the map, unless the screen is too narrow to keep the AOI beside it. */
+const PANEL_WIDTH = 500;
+const MIN_WIDTH_BESIDE_PANEL = 1100;
+
+const ignore = () => {};
+
+const satelliteOf = (scene: Scene) => satelliteName(scene.scene_id) ?? scene.platform;
+
+/** A saved AOI, with the images that are still in the catalogue. */
+interface OpenArea {
+  area: SavedArea;
+  images: ExploreImage[];
+  /** Why its images couldn't be loaded. */
+  error: string | null;
+  missing: string[];
+}
+
+interface Visit {
+  tool?: Tool | null;
+  /** False when the address is already right, such as after Back. */
+  push?: boolean;
+}
+
+function aoiUrl(kind: AoiKind | null, id?: string, tool?: Tool | null) {
   const url = new URL(window.location.href);
-  if (id) url.searchParams.set("job", id);
-  else url.searchParams.delete("job");
-  url.searchParams.delete("demo");
-  window.history.replaceState(null, "", url);
+  for (const name of ["job", "aoi", "tool", "demo"]) url.searchParams.delete(name);
+  if (kind && id) url.searchParams.set(kind === "analysis" ? "job" : "aoi", id);
+  if (kind && tool) url.searchParams.set("tool", tool);
+  return url;
+}
+
+function setUrl(url: URL, mode: "pushState" | "replaceState") {
+  if (url.href !== window.location.href) window.history[mode](null, "", url);
 }
 
 export default function Dashboard() {
@@ -79,10 +118,24 @@ export default function Dashboard() {
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [section, setSection] = useState<Section>("analyses");
+  const [section, setSection] = useState<Section>("aois");
+  /** The kind of AOI that is open. Null on the AOIs page. */
+  const [opened, setOpened] = useState<AoiKind | null>(null);
+  const [tool, setTool] = useState<Tool | null>("scenes");
+  const [openArea, setOpenArea] = useState<OpenArea | null>(null);
+  const [areaImage, setAreaImage] = useState<ExploreImage | null>(null);
+  /** Which of the analysis's images has its details open. */
+  const [sceneInfo, setSceneInfo] = useState<Role | null>(null);
+  const [notice, setNotice] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
+  /** Changes whenever the user goes somewhere, so slow replies about an earlier AOI are ignored. */
+  const visit = useRef(0);
+  const jobId = useRef<string | null>(null);
+  const listing = section === "aois" && !opened;
+  const showing = section === "aois" ? opened : null;
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const exploring = section === "explore";
-  const explore = useExplore(exploring);
+  const explore = useExplore(exploring, listing);
+  const { setFocus } = explore;
   /** Null until changed: open at first, except on phones, where it would cover the map. */
   const [imageFilters, setImageFilters] = useState<boolean | null>(null);
   const imageFiltersOpen = exploring && (imageFilters ?? !window.matchMedia("(max-width: 860px)").matches);
@@ -97,81 +150,125 @@ export default function Dashboard() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   const [filters, setFilters] = useState(NO_FILTERS);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [sort, setSort] = useState<SortOrder>("added");
+  const [search, setSearch] = useState("");
+  const [display, setDisplay] = useState(DEFAULT_DISPLAY);
   const [run, setRun] = useState<Job | null>(null);
 
   const [basemap, setBasemap] = useState<Basemap>("streets");
   const [raster, setRaster] = useState<RasterLayer>("rgb");
   const [vectors, setVectors] = useState<Set<VectorLayer>>(new Set(DEFAULT_VECTORS));
   const [opacity, setOpacity] = useState(1);
-  const [swipe, setSwipe] = useState(true);
+  const [swipe, setSwipe] = useState(false);
   const [singleRole, setSingleRole] = useState<Role>("target");
   const [ratio, setRatio] = useState(0.5);
 
   const refreshJobs = useCallback(() => api.jobs().then(setJobs).catch(() => undefined), []);
 
-  /** Opens a sidebar section. Drawing stops, but a finished area and everything typed are kept. */
-  const goTo = useCallback((next: Section) => {
+  /** Goes to a section, or back to the AOIs page. Drawing stops, but a finished area and everything typed are kept. */
+  const goTo = useCallback((next: Section, push = true) => {
+    visit.current += 1;
+    setLoading(null);
+    setNotice(null);
     setSection(next);
     setSidebarOpen(true);
     setDrawTool("off");
+    if (next === "aois") {
+      setOpened(null);
+      void refreshJobs();
+    }
+    if (push) setUrl(aoiUrl(null), "pushState");
+  }, [refreshJobs]);
+
+  const enter = useCallback((kind: AoiKind, id: string, { tool: wanted = "scenes", push = true }: Visit) => {
+    visit.current += 1;
+    const next = kind === "saved" && wanted && !SAVED_TOOLS.includes(wanted) ? "scenes" : wanted;
+    setLoading(null);
+    setError(null);
+    setNotice(null);
+    setSection("aois");
+    setOpened(kind);
+    setTool(next);
+    setDrawTool("off");
+    setUrl(aoiUrl(kind, id, next), push ? "pushState" : "replaceState");
   }, []);
 
-  const show = useCallback((next: Job) => {
+  const show = useCallback((next: Job, options: Visit = {}) => {
+    if (jobId.current !== next.id) {
+      setSwipe(false);
+      setSingleRole("target");
+    }
+    jobId.current = next.id;
     setJob(next);
-    setError(null);
-    goTo("report");
-    setUrlJob(next.id);
+    enter("analysis", next.id, options);
     if (next.status !== "SUCCESS") setRun(next);
-  }, [goTo]);
+  }, [enter]);
 
-  /** Errors are shown in the sidebar, so make sure it is open. */
+  /** Errors are shown in the sidebar where there is one, so make sure it is open. */
   const fail = useCallback((message: string) => {
     setError(message);
     setSidebarOpen(true);
   }, []);
 
-  const loadDemo = useCallback(async () => {
-    setLoading("Loading Gevra case study…");
+  /** Loads something to open. If the user goes somewhere else first, the reply is ignored. */
+  const load = useCallback(async <T,>(message: string, get: () => Promise<T>, done: (value: T) => void, failed = "") => {
+    visit.current += 1;
+    const started = visit.current;
+    setLoading(message);
     try {
-      const demo = await api.demo();
-      setRaster("rgb");
-      setVectors(new Set(DEFAULT_VECTORS));
-      setSwipe(true);
-      setRatio(0.5);
-      setOpacity(1);
-      show(demo);
-      void refreshJobs();
+      const value = await get();
+      if (visit.current === started) done(value);
     } catch (e) {
-      fail(`Demo could not be loaded: ${(e as Error).message}`);
-    } finally {
+      if (visit.current !== started) return;
       setLoading(null);
+      fail(`${failed}${(e as Error).message}`);
     }
-  }, [show, fail, refreshJobs]);
+  }, [fail]);
 
-  const openJob = useCallback(async (id: string) => {
-    setLoading("Loading analysis…");
-    try {
-      show(await api.job(id));
-    } catch (e) {
-      fail((e as Error).message);
-    } finally {
-      setLoading(null);
-    }
-  }, [show, fail]);
+  const loadDemo = useCallback((options?: Visit) => load("Loading Gevra case study…", api.demo, (demo) => {
+    setRaster("rgb");
+    setVectors(new Set(DEFAULT_VECTORS));
+    setRatio(0.5);
+    setOpacity(1);
+    show(demo, options);
+    void refreshJobs();
+  }, "Demo could not be loaded: "), [load, show, refreshJobs]);
 
-  // Initial load: job list, and an optional ?job= / ?demo deep link.
+  const openSaved = useCallback((id: string, options: Visit = {}) => load("Loading AOI…", async () => {
+    const area = (await exploreApi.areas()).find((other) => other.id === id);
+    if (!area) throw new Error("This saved AOI doesn't exist.");
+    const found = await exploreApi.images(area.images).catch((e: Error) => ({ images: [], missing: [], error: e.message }));
+    return { area, error: null, ...found };
+  }, (next: OpenArea) => {
+    setOpenArea(next);
+    setAreaImage(next.images[0] ?? null);
+    setFocus({ geometry: next.area.geometry });
+    enter("saved", id, options);
+  }), [load, enter, setFocus]);
+
+  const openAoi = useCallback((kind: AoiKind, id: string, options: Visit = {}) => (kind === "saved" ? openSaved(id, options)
+    : load("Loading analysis…", () => api.job(id), (next) => show(next, options))), [load, show, openSaved]);
+
+  /** Opens whatever the address says: an analysis, a saved AOI, the demo or the AOIs page. */
+  const followUrl = useCallback(() => {
+    const params = new URLSearchParams(window.location.search);
+    const [id, areaId, wanted] = [params.get("job"), params.get("aoi"), params.get("tool")];
+    const options = { tool: isTool(wanted) ? wanted : "scenes" as const, push: false };
+    if (id) void openAoi("analysis", id, options);
+    else if (areaId) void openAoi("saved", areaId, options);
+    else if (params.has("demo")) void loadDemo(options);
+    else goTo("aois", false);
+  }, [openAoi, loadDemo, goTo]);
+
   const booted = useRef(false);
   useEffect(() => {
-    if (booted.current) return;
-    booted.current = true;
-    void refreshJobs();
-    const params = new URLSearchParams(window.location.search);
-    const id = params.get("job");
-    if (id) void openJob(id);
-    else if (params.has("demo")) void loadDemo();
-  }, [refreshJobs, openJob, loadDemo]);
+    if (!booted.current) {
+      booted.current = true;
+      void refreshJobs();
+      if (aoiUrl(null).href !== window.location.href) followUrl();
+    }
+    window.addEventListener("popstate", followUrl); // Back and Forward
+    return () => window.removeEventListener("popstate", followUrl);
+  }, [refreshJobs, followUrl]);
 
   // Poll a live run until it settles; the finished job then replaces the pending view.
   const runId = run?.id;
@@ -196,7 +293,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     sidebarBody.current?.scrollTo({ top: 0 });
-  }, [section, job?.id]);
+  }, [section]);
 
   const toggleVector = (v: VectorLayer) =>
     setVectors((cur) => {
@@ -205,6 +302,30 @@ export default function Dashboard() {
       else next.add(v);
       return next;
     });
+
+  const chooseTool = (next: Tool | null) => {
+    setTool(next);
+    const id = opened === "saved" ? openArea?.area.id : job?.id;
+    if (opened && id) setUrl(aoiUrl(opened, id, next), "replaceState");
+  };
+
+  const copyLink = async (kind: AoiKind, id: string) => {
+    try {
+      await navigator.clipboard.writeText(aoiUrl(kind, id, "scenes").href);
+      setNotice({ tone: "success", text: "Link copied." });
+    } catch {
+      setNotice({ tone: "danger", text: "The browser didn't allow copying." });
+    }
+  };
+
+  const editSaved = (id: string) => {
+    const area = explore.savedAreas.find((other) => other.id === id) ?? openArea?.area;
+    if (area?.id !== id) return;
+    goTo("explore");
+    void explore.open(area);
+  };
+
+  const actions: AoiActions = { onOpen: openAoi, onCopyLink: copyLink, onEdit: editSaved };
 
   const startDraw = () => {
     if (section === "new" && sidebarOpen) return;
@@ -244,13 +365,142 @@ export default function Dashboard() {
 
   const result = job?.status === "SUCCESS" ? job.result : null;
   const scenes = result?.scenes;
+  /** The open analysis isn't on the map in Explore, or when a saved AOI is open. */
+  const mapJob = exploring || showing === "saved" ? null : job;
+  const mapResult = mapJob ? result : null;
+  const comparing = swipe && !!scenes?.baseline;
+  const hasSidebar = section !== "aois";
+
+  const rows = useMemo(
+    () => aoiRows(jobs, explore.savedAreas, explore.satellites), [jobs, explore.savedAreas, explore.satellites],
+  );
+
+  const messages = (
+    <>
+      {status.state === "offline" && (
+        <Note tone="warning" role="status">
+          <strong>The mining app is offline.</strong>
+          <p>Start it from the project folder, then wait a moment:</p>
+          <p><code>docker compose --profile mining up -d mining-api mining-worker</code></p>
+        </Note>
+      )}
+      {error && (
+        <Note tone="danger" role="alert"
+          action={<Button variant="ghost" size="sm" onClick={() => setError(null)}>Dismiss</Button>}>
+          {error}
+        </Note>
+      )}
+      {notice && (
+        <Note tone={notice.tone} role={notice.tone === "danger" ? "alert" : "status"}
+          action={<Button variant="ghost" size="sm" onClick={() => setNotice(null)}>Dismiss</Button>}>
+          {notice.text}
+        </Note>
+      )}
+      {run && (showing !== "analysis" || run.id !== job?.id || run.status !== "SUCCESS") && (
+        <RunProgress run={run} onOpen={() => show(run)} onDismiss={() => setRun(null)} />
+      )}
+    </>
+  );
+
+  // ---------------------------------------------------------------- an open analysis
+
+  const showScene = (role: Role) => {
+    setSwipe(false);
+    setSingleRole(role);
+    if (raster === "none") setRaster("rgb");
+  };
+  const jobSize = job?.aoi_area_ha ? `${fixed(job.aoi_area_ha / 100, 2)} km²` : "—";
+  const roles = (["target", "baseline"] as Role[]).filter((role) => scenes?.[role]);
+  const unfinished = (what: string) => (
+    <p className="muted">
+      {job?.status === "FAILED" ? `This analysis failed, so it has no ${what}.`
+        : `The ${what} will appear here when the analysis finishes.`}
+    </p>
+  );
+  const shownFile = result && !comparing && raster !== "none" ? result.layers[raster]?.[singleRole] : undefined;
+
+  const analysisPanels = job && {
+    overview: (
+      <Overview id={job.id} name={job.site_name} area={job.aoi_geojson} rows={[
+        ["Area", jobSize],
+        ["Satellite", roles.length ? [...new Set(roles.map((role) => satelliteOf(scenes![role]!)))].join(", ") : "—"],
+        ["Date range", job.baseline_date ? `${showDay(job.baseline_date)} – ${showDay(job.target_date)}` : showDay(job.target_date)],
+        ["Scenes", result ? roles.length : "—"],
+        ["Tiles", result ? new Set(roles.map((role) => scenes![role]!.mgrs_tile)).size : "—"],
+      ]} />
+    ),
+    scenes: result ? (
+      <Scenes shownKey={comparing || raster === "none" ? null : singleRole} scenes={roles.map((role) => {
+        const scene = scenes![role]!;
+        const file = result.layers.rgb?.[role];
+        return {
+          key: role, role: role === "target" ? "Target" : "Baseline", thumbnail: file ? artifactUrl(job.id, file) : null,
+          date: scene.acquired, satellite: satelliteOf(scene), size: jobSize, cloud: scene.aoi_cloud_pct,
+          onShow: () => showScene(role), onInfo: () => setSceneInfo(role),
+        };
+      })} />
+    ) : unfinished("images"),
+    layers: (
+      <LayerPanel result={result} basemap={basemap} onBasemap={setBasemap} raster={raster} onRaster={setRaster}
+        vectors={vectors} onToggleVector={toggleVector} opacity={opacity} onOpacity={setOpacity}
+        canCompare={!!scenes?.baseline} swipe={comparing} onSwipe={setSwipe} singleRole={singleRole} onSingleRole={setSingleRole} />
+    ),
+    report: result ? <JobReport job={job} /> : unfinished("report"),
+  };
+
+  // ---------------------------------------------------------------- an open saved AOI
+
+  const savedPanels = openArea && {
+    overview: (
+      <Overview id={openArea.area.id} name={openArea.area.name} area={openArea.area.geometry} rows={[
+        ["Area", openArea.area.geometry.type === "Point" ? "—" : areaSize(openArea.area.geometry)],
+        ["Satellite", satelliteNames(openArea.area, explore.satellites) || "—"],
+        ["Date range", `${showDay(openArea.area.start_date)} – ${showDay(openArea.area.end_date)}`],
+        ["Scenes", openArea.area.images.length],
+      ]} />
+    ),
+    scenes: (
+      <>
+        {openArea.error && (
+          <Note tone="danger" role="alert" action={(
+            <Button variant="outline" size="sm" onClick={() => void openSaved(openArea.area.id, { push: false })}>Try again</Button>
+          )}>
+            {openArea.error}
+          </Note>
+        )}
+        {openArea.missing.length > 0 && (
+          <Note tone="warning">No longer in the catalogue: {openArea.missing.join(", ")}.</Note>
+        )}
+        <Scenes shownKey={areaImage && imageKey(areaImage)} scenes={openArea.images.map((image) => ({
+          key: imageKey(image), thumbnail: image.thumbnail, date: image.date, satellite: image.platform,
+          size: areaSize(openArea.area.geometry), cloud: image.cloud,
+          onShow: () => setAreaImage(image), onInfo: () => explore.setDialog({ kind: "image", image }),
+        }))} />
+      </>
+    ),
+  };
+
+  const title = showing === "analysis" ? job?.site_name : showing === "saved" ? openArea?.area.name : null;
+  const openId = showing === "saved" ? openArea?.area.id : job?.id;
+  const download = showing === "saved"
+    ? areaImage && (() => void exportJpg(areaImage).catch((e: Error) => fail(e.message)))
+    : job && shownFile ? () => window.location.assign(artifactUrl(job.id, shownFile, true)) : null;
+
+  const exploreMap = exploring
+    ? { area: explore.area, image: explore.current, onArea: explore.createArea, onView: explore.onView }
+    : showing === "saved" && openArea
+      ? { area: openArea.area.geometry, image: areaImage, onArea: ignore, onView: ignore } : null;
+  const covered = showing && tool && window.innerWidth >= MIN_WIDTH_BESIDE_PANEL ? PANEL_WIDTH : 0;
 
   return (
-    <main className="mining-app" data-sidebar={sidebarOpen ? "open" : "closed"}
-      data-size={section === "analyses" || exploring ? "list" : "wide"}>
+    <main className="mining-app" data-sidebar={hasSidebar && sidebarOpen ? "open" : "closed"}
+      data-size={exploring ? "list" : "wide"} data-view={listing ? "aois" : showing ? "aoi" : section}>
       <Rail section={section} open={sidebarOpen} onSelect={(id) => (id === "new" ? startDraw() : goTo(id))}
-        onToggle={toggleSidebar} />
-      <TopBar title={SECTIONS.find((s) => s.id === section)!.label} />
+        onToggle={hasSidebar ? toggleSidebar : null} />
+      <TopBar title={title ?? SECTIONS.find((s) => s.id === section)!.label}
+        list={listing ? { search, onSearch: setSearch, onDraw: startDraw, onUpload: chooseFile } : null}
+        onBack={showing ? () => goTo("aois") : null}
+        menu={showing && openId && title && <AoiMenu kind={showing} id={openId} name={title} actions={actions} />} />
       <input ref={fileInput} type="file" accept=".geojson,.json,application/geo+json,application/json" hidden
         data-testid="aoi-file" onChange={(e) => {
           const file = e.target.files?.[0];
@@ -258,11 +508,10 @@ export default function Dashboard() {
           if (file) void upload(file);
         }} />
 
-      <div id="mining-sidebar" className="sidebar" hidden={!sidebarOpen}>
-        {(exploring || section === "analyses") && (
-        <div className="sidebar-head">
-          {exploring && explore.area && <ImageTabs explore={explore} />}
-          {exploring && (
+      <div id="mining-sidebar" className="sidebar" hidden={!hasSidebar || !sidebarOpen}>
+        {exploring && (
+          <div className="sidebar-head">
+            {explore.area && <ImageTabs explore={explore} />}
             <div className="sidebar-tools">
               <SortMenu<ImageSort> value={explore.sort} options={IMAGE_SORTS} onChange={explore.setSort} />
               <IconButton className="tool-button" label="Filters" aria-expanded={imageFiltersOpen}
@@ -270,135 +519,90 @@ export default function Dashboard() {
                 <ListFilter className="size-(--icon-lg)" aria-hidden />
               </IconButton>
             </div>
-          )}
-          {section === "analyses" && (
-            <div className="sidebar-tools">
-              <SortMenu<SortOrder> value={sort} options={SORT_LABELS} onChange={setSort} />
-              <IconButton className="tool-button" label={hasFilters(filters) ? "Filters (on)" : "Filters"}
-                aria-expanded={filtersOpen} aria-controls="job-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
-                <ListFilter className="size-(--icon-lg)" aria-hidden />
-                {hasFilters(filters) && <span className="tool-dot" aria-hidden />}
-              </IconButton>
-            </div>
-          )}
-        </div>
+          </div>
         )}
 
         <div className="sidebar-body" ref={sidebarBody}>
-          {/* Messages and progress stay visible in every section. */}
-          {status.state === "offline" && (
-            <Note tone="warning" role="status">
-              <strong>The mining app is offline.</strong>
-              <p>Start it from the project folder, then wait a moment:</p>
-              <p><code>docker compose --profile mining up -d mining-api mining-worker</code></p>
-            </Note>
-          )}
-          {error && (
-            <Note tone="danger" role="alert"
-              action={<Button variant="ghost" size="sm" onClick={() => setError(null)}>Dismiss</Button>}>
-              {error}
-            </Note>
-          )}
-          {run && (section === "new" || run.id !== job?.id || run.status !== "SUCCESS") && (
-            <RunProgress run={run} onOpen={() => show(run)} onDismiss={() => setRun(null)} />
-          )}
+          {hasSidebar && messages}
 
-          {/* Hidden sections stay mounted, so the form and the integrity result survive switching. */}
+          {/* Hidden sections stay mounted, so the form survives switching. */}
           <div {...panel("explore")}>
             <ExplorePanel explore={explore} tool={drawTool} onTool={setDrawTool} onUpload={chooseFile} />
-          </div>
-
-          <div {...panel("analyses")}>
-            <Button block onClick={loadDemo} loading={!!loading}>Load Pre-Computed Demo (Gevra Mine 2021 vs 2024)</Button>
-            <Button block variant="outline" onClick={startDraw}>Draw a custom AOI for a live run</Button>
-            <details className="about">
-              <summary>How it works</summary>
-              <h3>Mining activity, measured and sealed.</h3>
-              <p>
-                TerraProof compares two Sentinel-2 acquisitions of a mine, classifies every 10 m pixel with a Random Forest,
-                tags stockpile mineralogy with a spectral angle mapper, and seals the result in a SHA-256 evidence package.
-              </p>
-              <ol>
-                <li>Swipe the divider to compare baseline and target imagery.</li>
-                <li>Toggle RGB, SWIR, NDVI, ML polygons and mineral tags in Layers.</li>
-                <li>Verify the evidence hashes and download the PDF dossier in Report.</li>
-              </ol>
-            </details>
-            <JobList jobs={sortJobs(filterJobs(jobs, filters), sort)} total={jobs.length} currentId={job?.id} onOpen={openJob} />
           </div>
 
           <div {...panel("new")}>
             <CustomAoiPanel key={formKey} aoi={drawnAoi} tool={drawTool} onTool={setDrawTool} onUpload={chooseFile}
               onClear={() => { setDrawnAoi(null); setDrawTool("rectangle"); }}
               onSubmitted={(submitted) => {
-                setRun(submitted);
-                setJob(submitted);
                 setDrawnAoi(null);
                 setFormKey((k) => k + 1);
-                goTo("report");
-                setUrlJob(submitted.id);
+                show(submitted);
                 void refreshJobs();
               }}
-              onClose={() => goTo("analyses")} />
-          </div>
-
-          <div {...panel("layers")}>
-            <LayerPanel result={result} basemap={basemap} onBasemap={setBasemap} raster={raster} onRaster={setRaster}
-              vectors={vectors} onToggleVector={toggleVector} opacity={opacity} onOpacity={setOpacity}
-              swipe={swipe} onSwipe={setSwipe} singleRole={singleRole} onSingleRole={setSingleRole} />
-          </div>
-
-          <div {...panel("report")}>
-            {result && job ? <JobReport job={job} /> : (
-              <div className="empty">
-                <h3 className="text-heading-20">{job ? job.site_name : "No analysis open"}</h3>
-                <p>
-                  {!job ? "Open a saved analysis, or load the demo, to see its report."
-                    : job.status === "FAILED" ? "This analysis failed, so it has no report."
-                      : "The report will appear here when the analysis finishes."}
-                </p>
-                <Button block variant="outline" onClick={() => goTo("analyses")}>Choose an analysis</Button>
-              </div>
-            )}
+              onClose={() => goTo("aois")} />
           </div>
         </div>
       </div>
 
       <div className="map-area">
-        <MapView job={exploring ? null : job} basemap={basemap} onBasemap={setBasemap} raster={raster} vectors={vectors} opacity={opacity}
-          swipe={swipe} singleRole={singleRole} swipeRatio={ratio} uploadedAoi={uploadedAoi}
-          drawTool={drawTool} drawnAoi={drawnAoi} onAoiDrawn={setDrawnAoi} onDrawToolChange={setDrawTool} focus={explore.focus}
-          explore={exploring
-            ? { area: explore.area, image: explore.current, onArea: explore.createArea, onView: explore.onView } : null} />
+        {/* The map stays loaded behind the AOIs page, but can't be used. */}
+        <div className="map-stage" inert={listing}>
+          <MapView job={mapJob} basemap={basemap} onBasemap={setBasemap} raster={raster} vectors={vectors} opacity={opacity}
+            swipe={comparing} singleRole={singleRole} swipeRatio={ratio} uploadedAoi={uploadedAoi}
+            drawTool={drawTool} drawnAoi={showing ? null : drawnAoi} onAoiDrawn={setDrawnAoi} onDrawToolChange={setDrawTool}
+            focus={explore.focus} covered={covered} explore={exploreMap} />
 
-        {exploring && explore.moved && drawTool === "off" && (
-          <div className="map-search">
-            <Button variant="outline" className="text-xs tracking-normal" icon={<Search className="size-(--icon-lg)" aria-hidden />} onClick={explore.searchView}>Search this area</Button>
-          </div>
-        )}
-        {imageFiltersOpen && sidebarOpen && (
-          <ExploreFiltersPanel explore={explore} onClose={() => setImageFilters(false)} />
-        )}
+          {exploring && explore.moved && drawTool === "off" && (
+            <div className="map-search">
+              <Button variant="outline" className="text-xs tracking-normal" icon={<Search className="size-(--icon-lg)" aria-hidden />} onClick={explore.searchView}>Search this area</Button>
+            </div>
+          )}
+          {imageFiltersOpen && sidebarOpen && (
+            <ExploreFiltersPanel explore={explore} onClose={() => setImageFilters(false)} />
+          )}
 
-        {!exploring && result && swipe && (raster !== "none" || vectors.has("landcover_polygons")) && (
-          <SwipeHandle ratio={ratio} onChange={setRatio}
-            leftLabel={`Baseline · ${scenes?.baseline?.acquired.slice(0, 10) ?? job?.baseline_date}`}
-            rightLabel={`Target · ${scenes?.target.acquired.slice(0, 10) ?? job?.target_date}`} />
-        )}
+          {mapResult && comparing && (raster !== "none" || vectors.has("landcover_polygons")) && (
+            <SwipeHandle ratio={ratio} onChange={setRatio}
+              leftLabel={`Baseline · ${scenes?.baseline?.acquired.slice(0, 10) ?? job?.baseline_date}`}
+              rightLabel={`Target · ${scenes?.target.acquired.slice(0, 10) ?? job?.target_date}`} />
+          )}
 
-        {filtersOpen && sidebarOpen && section === "analyses" && (
-          <FiltersPanel filters={filters} onChange={setFilters} onClose={() => setFiltersOpen(false)} />
-        )}
+          {mapResult && (
+            <div className="map-caption">
+              {raster !== "none" ? RASTER_NAMES[raster] : "Basemap only"}
+              {comparing ? " · drag the divider to compare dates" : ` · ${singleRole === "baseline" ? "baseline" : "target"} date`}
+            </div>
+          )}
+        </div>
 
-        {!exploring && result && (
-          <div className="map-caption">
-            {raster !== "none" ? RASTER_NAMES[raster] : "Basemap only"}
-            {swipe ? " · drag the divider to compare dates" : ` · ${singleRole === "baseline" ? "baseline" : "target"} date`}
-          </div>
-        )}
+        <div id="section-aois" role="tabpanel" aria-labelledby="tab-aois" hidden={section !== "aois"}
+          className={opened ? "aoi-view" : "aoi-page"}>
+          {listing && (
+            <>
+              <AoiToolbar filters={filters} onFilters={setFilters} display={display} onDisplay={setDisplay}
+                onDemo={() => void loadDemo()} loading={!!loading} />
+              <div className="aoi-messages">{messages}</div>
+              <AoiTable rows={filterAois(rows, filters, search)} total={rows.length} display={display} actions={actions} />
+            </>
+          )}
+          {showing && <div className="aoi-messages">{messages}</div>}
+          {/* These stay mounted after leaving an AOI, so the integrity result is kept. */}
+          {job && (
+            <div className="aoi-tools-view" hidden={showing !== "analysis"}>
+              <AoiDetail id="analysis" tools={ANALYSIS_TOOLS} tool={tool} onTool={chooseTool} download={download} panels={analysisPanels!}
+                compare={scenes?.baseline ? { swipe: comparing, onSwipe: setSwipe } : null} />
+            </div>
+          )}
+          {openArea && showing === "saved" && (
+            <div className="aoi-tools-view">
+              <AoiDetail id="saved" tools={SAVED_TOOLS} tool={tool} onTool={chooseTool} download={download} panels={savedPanels!} compare={null} />
+            </div>
+          )}
+        </div>
         {loading && <div className="map-toast" role="status"><Spinner /> {loading}</div>}
       </div>
       <ExploreDialogs explore={explore} />
+      <SceneDialog scene={sceneInfo && scenes?.[sceneInfo]} onClose={() => setSceneInfo(null)} />
     </main>
   );
 }

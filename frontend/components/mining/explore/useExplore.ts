@@ -24,8 +24,11 @@ interface Outcome {
 /** Waits for changes to stop, such as while the cloud slider is moving. */
 const SEARCH_DELAY_MS = 500;
 
-/** Everything Explore remembers. Nothing is requested until Explore is opened (`active`). */
-export function useExplore(active: boolean) {
+/**
+ * Everything Explore remembers. It doesn't search until it's opened (`active`). `listing` is the AOIs page, which also needs
+ * the saved areas and satellite names. Those come from our own API.
+ */
+export function useExplore(active: boolean, listing: boolean) {
   const [satellites, setSatellites] = useState<Satellite[]>([]);
   const [savedAreas, setSavedAreas] = useState<SavedArea[]>([]);
   const [filters, setFilters] = useState<ExploreFilters>(defaultFilters);
@@ -76,11 +79,12 @@ export function useExplore(active: boolean) {
     };
   }, [pending, search]);
 
+  const needed = active || listing;
   useEffect(() => {
-    if (!active) return;
+    if (!needed) return;
     exploreApi.satellites().then(setSatellites).catch(() => undefined);
     exploreApi.areas().then(setSavedAreas).catch(() => undefined);
-  }, [active]);
+  }, [needed, active]);
 
   /** Replaces the area, clearing everything chosen for the previous one. */
   const replaceArea = (next: Area | null) => {
@@ -186,7 +190,7 @@ export function useExplore(active: boolean) {
 
   return {
     satellites, savedAreas, filters, changeFilters, sort, setSort, tab, setTab, dialog, setDialog, notice, setNotice,
-    area, createArea, discard, saved, save, open, opening, selected, choose, remove, current, setCurrent, focus,
+    area, createArea, discard, saved, save, open, opening, selected, choose, remove, current, setCurrent, focus, setFocus,
     images: found?.images ?? [], truncated: found?.truncated ?? false, checked: found?.checked ?? 0, error: found?.error ?? null, pending,
     retry: () => setAttempt((n) => n + 1),
     onView, searchView, moved: !area && !!view && !!searchedView && hasMoved(searchedView, view),

@@ -1,9 +1,42 @@
-/** The open section's name. Every control is in the sidebar. */
-export default function TopBar({ title }: { title: string }) {
+import { ChevronRight, Search, SquareDashedMousePointer, Upload } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { Button } from "@/components/common";
+
+/** The open section's name. The AOIs page adds search and shortcuts, and an open AOI adds a link back to that page. */
+export default function TopBar({ title, list, onBack, menu }: {
+  title: string;
+  list: { search: string; onSearch: (search: string) => void; onDraw: () => void; onUpload: () => void } | null;
+  /** Goes back to the AOIs page. Null unless an AOI is open. */
+  onBack: (() => void) | null;
+  menu: ReactNode;
+}) {
   return (
     <header className="topbar">
       <h1 className="sr-only">TerraProof</h1>
-      <h2>{title}</h2>
+      {onBack ? (
+        <div className="breadcrumb">
+          <nav aria-label="Breadcrumb"><button type="button" onClick={onBack}>AOIs</button></nav>
+          <ChevronRight aria-hidden />
+          <h2>{title}</h2>
+          {menu}
+        </div>
+      ) : <h2>{title}</h2>}
+      {list && (
+        <div className="topbar-actions">
+          <label className="aoi-search">
+            <Search aria-hidden />
+            <span className="sr-only">Search AOIs</span>
+            <input type="search" placeholder="Search" value={list.search} onChange={(e) => list.onSearch(e.target.value)} />
+          </label>
+          <Button variant="outline" size="sm" icon={<SquareDashedMousePointer aria-hidden />} onClick={list.onDraw}>
+            <span className="max-sm:sr-only">Draw AOI</span>
+          </Button>
+          <Button variant="outline" size="sm" icon={<Upload aria-hidden />} onClick={list.onUpload}>
+            <span className="max-sm:sr-only">Upload AOI</span>
+          </Button>
+        </div>
+      )}
     </header>
   );
 }

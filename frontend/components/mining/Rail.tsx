@@ -1,19 +1,17 @@
 "use client";
 
-import { Compass, FileText, Images, Layers, PanelLeftClose, PanelLeftOpen, Pickaxe, SquareDashedMousePointer, Sprout, type LucideIcon } from "lucide-react";
+import { Compass, Map as MapIcon, PanelLeftClose, PanelLeftOpen, Pickaxe, SquareDashedMousePointer, Sprout, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-export type Section = "explore" | "analyses" | "new" | "layers" | "report";
+export type Section = "explore" | "aois" | "new";
 
 export const SECTIONS: { id: Section; label: string; Icon: LucideIcon }[] = [
   { id: "explore", label: "Explore", Icon: Compass },
-  { id: "analyses", label: "Analyses", Icon: Images },
+  { id: "aois", label: "AOIs", Icon: MapIcon },
   { id: "new", label: "New", Icon: SquareDashedMousePointer },
-  { id: "layers", label: "Layers", Icon: Layers },
-  { id: "report", label: "Report", Icon: FileText },
 ];
 
 const KEYS: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
@@ -27,9 +25,11 @@ function Tip({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** Icon strip: the sidebar sections, then links to the other pages. Arrow keys move between sections; Enter opens one. */
+/** Icon strip: the sections, then links to the other pages. Arrow keys move between sections; Enter opens one. */
 export default function Rail({ section, open, onSelect, onToggle }: {
-  section: Section; open: boolean; onSelect: (section: Section) => void; onToggle: () => void;
+  section: Section; open: boolean; onSelect: (section: Section) => void;
+  /** Null where there is no sidebar to hide. */
+  onToggle: (() => void) | null;
 }) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -50,7 +50,7 @@ export default function Rail({ section, open, onSelect, onToggle }: {
         {SECTIONS.map(({ id, label, Icon }, i) => (
           <Tip key={id} label={label}>
             <button ref={(el) => { tabs.current[i] = el; }} type="button" role="tab" id={`tab-${id}`} className="rail-item"
-              aria-label={label} aria-controls={`section-${id}`} aria-selected={open && section === id}
+              aria-label={label} aria-controls={`section-${id}`} aria-selected={section === id && (open || !onToggle)}
               tabIndex={section === id ? 0 : -1} onClick={() => onSelect(id)} onKeyDown={(e) => onKeyDown(e, i)}>
               <Icon aria-hidden />
             </button>
@@ -63,12 +63,12 @@ export default function Rail({ section, open, onSelect, onToggle }: {
           <Link href="/mining" className="rail-item" aria-label="Mining" aria-current="page"><Pickaxe aria-hidden /></Link>
         </Tip>
       </nav>
-      <Tip label={toggleLabel}>
+      {onToggle && <Tip label={toggleLabel}>
         <button type="button" className="rail-item" aria-label={toggleLabel} aria-expanded={open}
           aria-controls="mining-sidebar" onClick={onToggle}>
           {open ? <PanelLeftClose aria-hidden /> : <PanelLeftOpen aria-hidden />}
         </button>
-      </Tip>
+      </Tip>}
     </div>
   );
 }

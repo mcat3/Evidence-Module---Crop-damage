@@ -37,6 +37,18 @@
   }
   .topbar h2 { font-size: 12px; line-height: 16px; font-weight: 500; }
 
+  .topbar-actions { display: flex; align-items: center; gap: 12px; }
+  .aoi-search { display: flex; align-items: center; gap: 8px; width: 200px; height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted-foreground); }
+  .aoi-search:focus-within { border-color: var(--ring); box-shadow: 0 0 0 1px var(--ring); }
+  .aoi-search svg { flex: none; width: var(--icon); height: var(--icon); }
+  .aoi-search input { flex: 1; min-width: 0; background: none; color: var(--foreground); font-size: 12px; line-height: 16px; outline: none; }
+  .breadcrumb { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .breadcrumb nav button { color: var(--muted-foreground); font-weight: 500; }
+  .breadcrumb nav button:hover { color: var(--foreground); }
+  .breadcrumb > svg { flex: none; width: var(--icon-sm); height: var(--icon-sm); color: var(--muted-foreground); }
+  .breadcrumb h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .breadcrumb .tool-button { flex: none; }
+
   .sidebar { grid-area: side; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
   .sidebar-head { flex: none; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border); }
   .sidebar-tools { display: flex; gap: 2px; margin-left: auto; }
@@ -49,6 +61,9 @@
     display: flex; flex-direction: column; gap: 14px; scrollbar-width: thin;
   }
   .section { display: flex; flex-direction: column; gap: 10px; }
+  .map-stage { position: absolute; inset: 0; }
+  .map-stage[inert] { visibility: hidden; }
+  &[data-view="aois"] .map-area, &[data-view="aoi"] .map-area { grid-column: 2 / -1; }
   .map-area { grid-area: map; position: relative; isolation: isolate; min-width: 0; min-height: 0; background: var(--muted); }
   .group-title { font-size: 12px; line-height: 16px; font-weight: 500; }
 
@@ -60,6 +75,52 @@
   .filters header { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 8px 16px; border-bottom: 1px solid var(--border); }
   .filters h2 { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.084px; }
   .filters-body { display: grid; gap: 26px; padding: 18px 16px 20px; }
+
+  /* ---------- AOIs page ---------- */
+  .aoi-page { position: absolute; inset: 0; overflow-y: auto; background: var(--background); }
+  .aoi-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 24px 8px 14px; border-bottom: 1px solid var(--border); }
+  .aoi-page .aoi-messages { display: grid; gap: 12px; max-width: 640px; margin: 16px 24px; }
+  .aoi-page .aoi-messages:empty { display: none; }
+  .aoi-row { position: relative; }
+  .aoi-open { display: flex; align-items: center; gap: 6px; max-width: 480px; text-align: left; color: var(--foreground); }
+  .aoi-open::after { content: ""; position: absolute; inset: 0; } /* makes the whole row clickable */
+  .aoi-open:focus-visible { outline: none; }
+  .aoi-open:focus-visible::after { outline: 2px solid var(--ring); outline-offset: -2px; }
+  .aoi-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .aoi-status { flex: none; }
+  .aoi-status svg { width: var(--icon-lg); height: var(--icon-lg); }
+  .aoi-more .tool-button { position: relative; z-index: 1; display: inline-grid; }
+  .aoi-group th { background: var(--muted); text-align: left; }
+  .aoi-group th span { margin-left: 4px; color: var(--muted-foreground); font-weight: 400; }
+  .aoi-count { padding: 16px 24px; color: var(--muted-foreground); }
+  .aoi-count:empty { display: none; }
+
+  /* ---------- an open AOI ---------- */
+  .aoi-view { position: absolute; inset: 0; z-index: 945; pointer-events: none; }
+  .aoi-view .aoi-messages { position: absolute; top: 12px; left: 12px; display: grid; gap: 8px; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 60px); overflow-y: auto; }
+  .aoi-view .aoi-messages > * { pointer-events: auto; background-color: var(--popover); box-shadow: var(--shadow-panel); }
+  .aoi-tools { position: absolute; top: 12px; right: 12px; display: grid; gap: 8px; }
+  .aoi-tools > *, .aoi-panel { pointer-events: auto; }
+  .aoi-panel {
+    position: absolute; top: 12px; right: 56px; display: flex; flex-direction: column; width: 440px; max-height: calc(100% - 48px);
+    border-radius: 4px; background: var(--popover); box-shadow: var(--shadow-panel);
+  }
+  .aoi-panel[data-tool="overview"] { width: 375px; }
+  .aoi-panel > header { flex: none; display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border); }
+  .aoi-panel > header h3 { margin-right: auto; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.084px; }
+  .aoi-panel-body { display: grid; gap: 16px; min-height: 0; overflow-y: auto; padding: 16px; scrollbar-width: thin; }
+  .aoi-file { display: flex; align-items: center; gap: 8px; margin: 0 -16px -16px; padding: 10px 16px; border-top: 1px solid var(--border); font-weight: 500; }
+  .aoi-file > svg { width: var(--icon); height: var(--icon); color: var(--muted-foreground); }
+  .scene-list { display: grid; gap: 8px; }
+  .scene-row { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 12px; border: 1px solid transparent; border-radius: 4px; overflow: hidden; }
+  .scene-row[data-shown="true"] { border-color: var(--primary); }
+  .scene-open { height: 176px; }
+  .scene-open:focus-visible { outline-offset: -2px; }
+  .scene-thumb { display: block; width: 100%; height: 100%; background: var(--accent); }
+  .scene-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .scene-facts { display: flex; flex-direction: column; justify-content: space-evenly; align-items: flex-start; min-width: 0; padding-right: 8px; }
+  .scene-facts .job-fact svg { width: var(--icon); height: var(--icon); }
+  .scene-info:hover { text-decoration: underline; }
 
   /* ---------- explore ---------- */
   .explore-area { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; font-size: 12px; }
@@ -104,17 +165,8 @@
   .about ol { display: grid; gap: 4px; margin-top: 8px; padding-left: 18px; list-style: decimal; }
   .job-count { font-size: 12px; color: var(--muted-foreground); }
   .job-count:empty { display: none; }
-  .job-group { display: grid; gap: 6px; margin-top: 8px; }
-  .job-group ul { display: grid; gap: 8px; margin: 0 -2px; }
-  .job-item {
-    display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; width: 100%; padding: 1px;
-    border: 1px solid transparent; border-radius: 5px; text-align: left;
-  }
-  .job-item:hover { background: var(--secondary); }
-  .job-item[aria-current] { border-color: var(--primary); }
   .job-thumb { position: relative; display: block; height: 86px; border-radius: 4px; overflow: hidden; background: var(--accent); }
   .job-thumb img { width: 100%; height: 100%; object-fit: cover; }
-  .job-demo { position: absolute; left: 5px; top: 5px; }
   .job-text { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; min-width: 0; padding-right: 6px; font-size: 12px; line-height: 16px; }
   .job-text strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
   .job-fact { display: flex; align-items: center; gap: 8px; max-width: 100%; }
@@ -349,6 +401,23 @@
     .sidebar-body { overflow: visible; }
     .map-caption, .map-readout { display: none; }
     .swipe-label { font-size: 11px; }
+
+    /* AOI pages: icons, then the table, or the map with its tools and panel below. */
+    &[data-view="aois"] .rail, &[data-view="aoi"] .rail { order: 1; }
+    &[data-view="aois"] .topbar, &[data-view="aoi"] .topbar { order: 0; }
+    &[data-view="aois"] .map-area, &[data-view="aoi"] .map-area { flex: 1; height: auto; background: var(--background); }
+    &[data-view="aois"] .map-stage { inset: 0 0 auto; height: 55dvh; min-height: 360px; } /* the same size as in an AOI */
+    .topbar-actions { gap: 6px; }
+    .aoi-search { width: 130px; }
+    .aoi-page { position: relative; inset: auto; min-height: 100%; }
+    .aoi-toolbar { flex-wrap: wrap; padding: 8px 12px; }
+    .aoi-table { min-width: 760px; }
+    &[data-view="aoi"] .map-stage { position: relative; inset: auto; height: 55dvh; min-height: 360px; }
+    .aoi-view { position: static; pointer-events: auto; }
+    .aoi-view .aoi-messages { position: static; width: auto; max-height: none; padding: 12px 12px 0; }
+    .aoi-view .aoi-messages:empty { display: none; }
+    .aoi-tools { position: static; display: flex; padding: 12px; }
+    .aoi-panel, .aoi-panel[data-tool="overview"] { position: static; width: auto; max-height: none; box-shadow: none; border-top: 1px solid var(--border); border-radius: 0; }
   }
 }
 }
@@ -359,6 +428,13 @@
 .explore-calendar nav svg { width: var(--icon-lg); height: var(--icon-lg); }
 .explore-calendar .rdp-weekday { font-size: 10px; line-height: 12px; font-weight: 500; }
 .explore-calendar button[data-day] { font-size: 12px; line-height: 16px; font-weight: 500; }
+
+/* Not in a layer, so these win over shadcn's table classes. */
+.mining-app .aoi-table thead th { height: 33px; padding: 0 8px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--muted-foreground); }
+.mining-app .aoi-table td { height: 56px; padding: 0 8px; font-size: 14px; line-height: 20px; color: var(--muted-foreground); }
+.mining-app .aoi-table .aoi-group th { height: 33px; padding: 0 24px; font-weight: 500; }
+.mining-app .aoi-table tr > :first-child { padding-left: 24px; }
+.mining-app .aoi-table .aoi-more { padding-right: 16px; text-align: right; }
 
 /* MapLibre's stylesheet is not in a layer, so this can't be either. */
 .mining-app .tp-baseline { position: absolute; inset: 0; background: var(--muted); pointer-events: none; }

@@ -6,10 +6,7 @@ import { useEffect, useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { BASEMAP_PREVIEWS, type Basemap } from "@/lib/map/basemaps";
-import IconButton from "../IconButton";
-
-/** Keeps the map from showing through a disabled button. */
-const BUTTON = "map-button size-8 [&_svg:not([class*='size-'])]:size-(--icon-lg) text-foreground disabled:text-muted-foreground disabled:opacity-100";
+import IconButton, { MAP_BUTTON } from "../IconButton";
 
 const LABELS: Record<Basemap, string> = { streets: "Streets", satellite: "Satellite" };
 
@@ -52,13 +49,13 @@ export default function MapControls({ map, basemap, onBasemap, onFit }: {
             ))}
           </PopoverContent>
         </Popover>
-        <IconButton side="left" className={BUTTON} label="Zoom to area" disabled={!map || !onFit} onClick={() => onFit?.()}>
+        <IconButton side="left" className={MAP_BUTTON} label="Zoom to area" disabled={!map || !onFit} onClick={() => onFit?.()}>
           <Scan aria-hidden />
         </IconButton>
-        <IconButton side="left" className={BUTTON} label="Zoom in" disabled={!map} onClick={() => zoomBy(0.5)}>
+        <IconButton side="left" className={MAP_BUTTON} label="Zoom in" disabled={!map} onClick={() => zoomBy(0.5)}>
           <Plus aria-hidden />
         </IconButton>
-        <IconButton side="left" className={BUTTON} label="Zoom out" disabled={!map} onClick={() => zoomBy(-0.5)}>
+        <IconButton side="left" className={MAP_BUTTON} label="Zoom out" disabled={!map} onClick={() => zoomBy(-0.5)}>
           <Minus aria-hidden />
         </IconButton>
       </div>

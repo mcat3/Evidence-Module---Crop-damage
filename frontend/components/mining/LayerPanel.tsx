@@ -15,6 +15,8 @@ interface Props {
   onToggleVector: (v: VectorLayer) => void;
   opacity: number;
   onOpacity: (o: number) => void;
+  /** False when there's only one date. */
+  canCompare: boolean;
   swipe: boolean;
   onSwipe: (s: boolean) => void;
   singleRole: Role;
@@ -86,7 +88,7 @@ export default function LayerPanel(p: Props) {
           options={[{ id: "satellite", label: "Satellite (Esri)" }, { id: "streets", label: "Streets (OpenFreeMap)" }]} />
       </div>
 
-      <div className="lp-section">
+      {p.canCompare && <div className="lp-section">
         <div className="group-title">Comparison</div>
         <Segmented label="Comparison mode" value={p.swipe ? "swipe" : "single"}
           onChange={(v) => p.onSwipe(v === "swipe")}
@@ -95,7 +97,7 @@ export default function LayerPanel(p: Props) {
           <Segmented label="Date shown" value={p.singleRole} onChange={p.onSingleRole}
             options={[{ id: "baseline", label: "Baseline" }, { id: "target", label: "Target" }]} />
         )}
-      </div>
+      </div>}
 
       <div className="lp-section">
         <div className="group-title">Imagery <span className="lp-note">one at a time</span></div>

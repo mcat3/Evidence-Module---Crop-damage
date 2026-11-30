@@ -42,22 +42,31 @@ Change ports and credentials with the `MINING_*` values in `.env` (see `.env.exa
 
 ## Dashboard
 
-Every control is in the left sidebar. The icon strip switches between five sections, links to the home page and AgriProof, and hides the sidebar to give the map more room. Job progress and errors show in every section. Switching sections keeps the area you drew, the form and the integrity result.
+The icon strip switches between three sections and links to the home page and AgriProof. Job progress, errors and the offline message show in every section.
 
 | Section | Contents |
 |---------|----------|
 | **Explore** | Create an AOI and find satellite images of it. See [Explore](#explore) |
-| **Analyses** | Demo button and saved jobs. Finished jobs show an image, the satellite and the cloud cover. Sort them, or filter by target date, status and cloud cover |
-| **New** | Draw or upload an area, set the dates and start a job |
-| **Layers** | Basemap, swipe or single date, imagery, opacity, overlays and legends |
-| **Report** | Full report, integrity check and downloads |
+| **AOIs** (opens first) | A table of every analysis, and every AOI saved in Explore. Search, filter, order or group it, and choose its columns. Click a row to open that AOI |
+| **New** | Draw or upload an area, set the dates and start an analysis |
 
-The top bar only shows the open section's name. A message appears in the sidebar if the mining app is offline. The map buttons change the background, zoom to the current area, and zoom in and out.
+Explore and New have a sidebar, which can be hidden. An open AOI has a full-size map, with tools on the right. Choose a tool again to close its panel.
 
-- **Upload:** this is in **Explore**, where the area is searched straight away, and in **New**. Choose a GeoJSON file (up to 1 MB) with exactly one polygon in longitude and latitude (WGS84). The browser checks the file, and only the area's outline is added to the map. Outside Explore, nothing is sent until you start an analysis.
-- **Load Pre-Computed Demo (Gevra Mine 2021 vs 2024)** in Analyses opens the showcase instantly. Use `/mining?demo=1` to deep-link to it, or `/mining?job=<id>` for any job.
-- **Saved jobs:** Analyses lists the demo, completed jobs, and jobs that are running or failed.
-- **Split-screen swipe:** compares baseline and target imagery. In Layers, turn on True-color RGB, False-color SWIR, NDVI or the ML classification raster, then drag the divider. ML land-classification polygons swipe with the comparison. Mineral tags, new stockpiles and low-confidence zones are target-date products, so they show on the target side only.
+| Tool | Contents |
+|------|----------|
+| **Overview** | ID, area, satellites, dates and position, with a GeoJSON download |
+| **Scenes** | The AOI's images. Click one to show it on the map, view its details, or download the image shown |
+| **Layers** (analyses only) | Basemap, swipe or single date, imagery, opacity, overlays and legends |
+| **Report** (analyses only) | Full report, integrity check and downloads |
+| **Compare** (analyses with two dates) | Show one date, or swipe between both |
+
+Use **AOIs** at the top, or the browser's Back button, to return to the table. The **⋯** menu copies a link to the AOI. For an AOI saved in Explore, it can also open it there for editing. Opening one of these sends its image IDs to Microsoft's Planetary Computer, and your browser loads the images from there.
+
+Analyses can't be renamed, because their sealed evidence includes the name. AOIs can't be deleted from the site yet. The map buttons change the background, zoom to the current area, and zoom in and out.
+
+- **Upload:** in **Explore**, the area is searched straight away. **Draw AOI** and **Upload AOI** on the AOIs page open **New**, which can also upload files. Choose a GeoJSON file (up to 1 MB) with exactly one polygon in longitude and latitude (WGS84). The browser checks the file, and only the area's outline is added to the map. Outside Explore, nothing is sent until you start an analysis.
+- **Load demo** on the AOIs page opens the Gevra Mine showcase (2021 vs 2024). Links: `/mining?demo=1` for the demo, `/mining?job=<id>` for an analysis, and `/mining?aoi=<id>` for an AOI saved in Explore. Add `&tool=overview`, `scenes`, `layers` or `report` to choose the panel. The default is scenes, and saved AOIs only have the first two.
+- **Split-screen swipe:** choose **Swipe** in Compare to compare baseline and target imagery. In Layers, turn on True-color RGB, False-color SWIR, NDVI or the ML classification raster, then drag the divider. ML land-classification polygons swipe with the comparison. Mineral tags, new stockpiles and low-confidence zones are target-date products, so they show on the target side only.
 - **Basemaps:** Esri World Imagery, and OpenFreeMap's Positron style (OpenStreetMap data). Neither needs an API key. Maps need a browser with WebGL 2.
 - **Raster placement:** the pipeline renders rasters on a UTM grid, which is rotated relative to lon/lat. The dashboard places each raster through its true corner coordinates (`image_corners_wgs84`) with an affine transform, so imagery and vector polygons stay registered.
 - **Report:**
@@ -73,13 +82,13 @@ Explore finds public satellite images. It doesn't start analyses, and its AOI is
 1. Opening Explore searches the part of the map you can see. After you move the map, choose **Search this area** to search again. Click an image to see it on the map.
 2. Create an AOI by drawing a rectangle, circle, point or polygon, or by uploading a file. Its size is shown inside it on the map, or just above it if it's too small to fit. It is searched straight away, and again whenever you change the filters.
 3. Click images to select them, and click again to deselect them. The **All** and **Selected** tabs appear at the top of the sidebar once there is an AOI. **All** shows the search results, and **Selected** shows your choices, even if they came from another satellite. The map shows one image at a time.
-4. **Save** keeps the AOI, filters and selected image IDs, but not the images. Reopen it from **Saved areas**, which appears when there is no AOI. **Download** saves the AOI as GeoJSON. **Discard** clears the AOI and selection without asking, but doesn't delete a saved area. Saved areas can't be deleted from the site yet.
+4. **Save** keeps the AOI, filters and selected image IDs, but not the images. Reopen it from **Saved areas**, which appears when there is no AOI, or from the AOIs page. **Download** saves the AOI as GeoJSON. **Discard** clears the AOI and selection without asking, but doesn't delete a saved area. Saved areas can't be deleted from the site yet.
 
 To change the dates, choose the first and last day in the calendar, in either order. The default filters are Sentinel-2, the last 12 months, every image and up to 100% cloud. The other satellites are Landsat 8-9, MODIS SR 8-Day 250m, MODIS NBAR Daily, MODIS LST/E 8-Day and Sentinel-1 (RTC). Cloud cover is for the whole image, not just your AOI, and radar (Sentinel-1) has none. A search shows up to 500 of the newest images and says if there are more.
 
 **Frequency** can be All (every image), Daily, Weekly, Monthly or Custom (1 to 365 days). Except for All, it keeps up to one image per period: the one likely to show the most of the area clearly, or the newest if there's a tie. This is an estimate based on how much of the area the image covers and the cloud cover of the whole image. Days and months use UTC dates. Weekly and Custom periods are counted from the start date. Because only one image is kept, it may not cover all of a large area. These searches check up to the newest 3,000 images. If there are more, they leave out the oldest period they reached, because it may be incomplete, and say the search was cut short.
 
-**What is sent:** the mining API sends the area, dates, satellite and cloud limit to Microsoft's Planetary Computer. Your browser loads previews and map tiles from Microsoft directly. Nothing is sent until you open Explore.
+**What is sent:** the mining API sends the area, dates, satellite and cloud limit to Microsoft's Planetary Computer. Your browser loads previews and map tiles from Microsoft directly. Nothing is sent until you open Explore, or an AOI saved there.
 
 | Endpoint | Purpose |
 |----------|---------|

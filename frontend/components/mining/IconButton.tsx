@@ -4,6 +4,9 @@ import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
+/** For IconButtons on the map. Keeps the map from showing through a disabled button. */
+export const MAP_BUTTON = "map-button size-8 [&_svg:not([class*='size-'])]:size-(--icon-lg) text-foreground disabled:text-muted-foreground disabled:opacity-100";
+
 /** Square icon button. `label` is both its accessible name and its tooltip. */
 export default function IconButton({ label, side = "bottom", className, ...rest }:
   { label: string; side?: "bottom" | "left" | "right" } & ComponentProps<typeof Button>) {

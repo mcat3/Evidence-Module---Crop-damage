@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { areaCenter, areaGeoJSON, areaSize, imageDate, measure, type Area, type ExploreImage } from "@/lib/mining/explore";
 import type { Explore } from "./useExplore";
 
-function CopyButton({ text, label }: { text: string; label: string }) {
+export function CopyButton({ text, label }: { text: string; label: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   return (
     <Button variant="ghost" size="sm" aria-label={state === "idle" ? label : undefined}
@@ -19,7 +19,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   );
 }
 
-function Facts({ rows }: { rows: [string, ReactNode][] }) {
+export function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2.5 text-xs font-medium">
       {rows.map(([name, value]) => (

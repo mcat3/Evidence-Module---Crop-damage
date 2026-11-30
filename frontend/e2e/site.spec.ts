@@ -68,7 +68,7 @@ for (const [off, on] of [["agri", "mining"], ["mining", "agri"]] as const) {
     await expect(page.getByText(`The ${off} app is offline.`)).toBeVisible();
     await page.goto(`/${on}`);
     if (on === "agri") await expect(page.locator(".agri-app").getByText("Online", { exact: true })).toBeVisible();
-    else await expect(page.locator(".job-item").first()).toBeVisible(); // mining only shows a status when it's offline
+    else await expect(page.locator(".aoi-row").first()).toBeVisible(); // mining only shows a status when it's offline
     await expect(page.getByText(`The ${on} app is offline.`)).toHaveCount(0);
   });
 }
@@ -94,14 +94,14 @@ test("pages fit a phone screen", async ({ page }) => {
   await page.goto("/agri?demo=beed");
   await expect(page.getByTestId("evidence")).toBeVisible();
   expect(await overflowsSideways(page)).toBe(false);
-  await page.goto("/mining?demo=1");
+  await page.goto("/mining?demo=1&tool=report");
   await expect(page.getByRole("heading", { name: "Key metrics" })).toBeVisible();
   expect(await overflowsSideways(page)).toBe(false);
 });
 
 test("if Streets can't be loaded, a message says so and Satellite still works", async ({ page }) => {
   await page.route("https://tiles.openfreemap.org/**", (route) => route.abort());
-  await page.goto("/mining?demo=1");
+  await page.goto("/mining?demo=1&tool=report");
   await expect(page.getByText("The Streets map couldn't be loaded.")).toBeVisible();
   await expect.poll(() => layersOn(page.locator(".tp-map"))).toContain("image-target_rgb.png"); // images don't depend on it
   await page.getByRole("button", { name: "Background map" }).click();
@@ -114,7 +114,7 @@ test("without WebGL, a message replaces the map and the rest of the page works",
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;
   });
-  await page.goto("/mining?demo=1");
+  await page.goto("/mining?demo=1&tool=report");
   await expect(page.getByText(/WebGL isn't available/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Key metrics" })).toBeVisible();
   await page.goto("/agri?demo=beed");

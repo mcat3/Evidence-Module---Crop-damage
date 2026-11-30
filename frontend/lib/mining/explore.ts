@@ -63,6 +63,7 @@ export interface SavedArea {
   frequency: Frequency;
   frequency_days: number | null;
   images: { satellite: string; id: string }[];
+  created_at?: string;
   updated_at: string;
 }
 
@@ -76,7 +77,7 @@ export interface SearchRequest {
   frequency_days: number | null;
 }
 
-export type AreaRequest = Omit<SavedArea, "id" | "updated_at">;
+export type AreaRequest = Omit<SavedArea, "id" | "created_at" | "updated_at">;
 
 const post = <T>(path: string, body: unknown, signal?: AbortSignal) => request<T>(`/explore${path}`, {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal,
@@ -130,12 +131,16 @@ export const measure = (value: number | null, unit: string, digits = 2) =>
 
 export const areaSize = (area: Area) => (area.type === "Point" ? "Point" : km2(polygonAreaKm2(area)));
 
+export function areaBounds(area: Area) {
+  const points = area.type === "Point" ? [area.coordinates] : area.coordinates[0];
+  const [lons, lats] = [points.map(([lon]) => lon), points.map(([, lat]) => lat)];
+  return { west: Math.min(...lons), south: Math.min(...lats), east: Math.max(...lons), north: Math.max(...lats) };
+}
+
 /** Middle of the area's bounding box, as [longitude, latitude]. */
 export function areaCenter(area: Area): Position {
-  if (area.type === "Point") return area.coordinates;
-  const lons = area.coordinates[0].map(([lon]) => lon);
-  const lats = area.coordinates[0].map(([, lat]) => lat);
-  return [(Math.min(...lons) + Math.max(...lons)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2];
+  const { west, south, east, north } = areaBounds(area);
+  return [(west + east) / 2, (south + north) / 2];
 }
 
 export const areaGeoJSON = (area: Area, name?: string) =>
