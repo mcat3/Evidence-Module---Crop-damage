@@ -1,5 +1,5 @@
 import {
-  ChartColumn, Columns2, Download, Image as ImageIcon, History, Info, Layers, Palette, PanelRightClose, RectangleHorizontal, ScanSearch, SquareSplitHorizontal, type LucideIcon,
+  Columns2, Download, Image as ImageIcon, History, Info, Layers, Palette, PanelRightClose, RectangleHorizontal, SquareSplitHorizontal, type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -9,7 +9,7 @@ import { COMPARE_LABELS, TOOLS, type CompareMode, type Tool } from "@/lib/mining
 import IconButton, { MAP_BUTTON } from "../IconButton";
 
 const ICONS: Record<Tool, LucideIcon> = {
-  overview: Info, scenes: ImageIcon, visualization: Palette, analysis: ScanSearch, layers: Layers, report: ChartColumn,
+  overview: Info, scenes: ImageIcon, visualization: Palette, layers: Layers,
 };
 const MODE_ICONS: Record<CompareMode, LucideIcon> = {
   single: RectangleHorizontal, swipe: SquareSplitHorizontal, timeline: History,
@@ -24,7 +24,7 @@ export default function AoiDetail({ id, tools, tool, onTool, compare, download, 
   compare: { modes: CompareMode[]; mode: CompareMode; onMode: (mode: CompareMode) => void } | null;
   /** Saves the image on the map, from Scenes or Visualization. Null if there isn't one. */
   download: (() => void) | null;
-  /** Panels stay mounted while hidden, so results such as the integrity check are kept. */
+  /** Panels stay mounted while hidden, so things such as searches are kept. */
   panels: Partial<Record<Tool, ReactNode>>;
 }) {
   return (

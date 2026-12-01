@@ -1,12 +1,11 @@
 import { ScanSearch } from "lucide-react";
 
 import { Button, Note, Spinner } from "@/components/common";
-import IconButton from "../IconButton";
 import RunCard from "./RunCard";
 import type { Runs } from "./useAoiResults";
 
 /** The first sidebar of an open AOI: a card for every analysis of exactly the same area. Results open in the second. */
-export default function RunsPanel({ name, size, list, onMap, chosen, onChoose, onAnalyse }: {
+export default function RunsPanel({ name, size, list, onMap, chosen, onChoose, unavailable, onAnalyse }: {
   name: string; size: string;
   list: Runs;
   /** The analysis on the map. Null for a saved AOI. */
@@ -14,8 +13,10 @@ export default function RunsPanel({ name, size, list, onMap, chosen, onChoose, o
   /** The run whose results are open. */
   chosen: string | null;
   onChoose: (id: string) => void;
-  /** Opens the Analysis panel. */
-  onAnalyse: () => void;
+  /** Why this AOI can't be analysed. Null if it can. */
+  unavailable: string | null;
+  /** Opens the form. Gets the button, so focus can go back to it. */
+  onAnalyse: (button: HTMLElement) => void;
 }) {
   const { runs, error, retry } = list;
   return (
@@ -25,20 +26,20 @@ export default function RunsPanel({ name, size, list, onMap, chosen, onChoose, o
           <strong>{name}</strong>
           <span className="tabular-nums">{size}</span>
         </span>
-        <div role="group" aria-label="AOI actions">
-          <IconButton label="Analyse this AOI" onClick={onAnalyse}><ScanSearch aria-hidden /></IconButton>
-        </div>
+        {!unavailable && (
+          <Button size="sm" icon={<ScanSearch aria-hidden />} aria-haspopup="dialog" onClick={(e) => onAnalyse(e.currentTarget)}>
+            Run analysis
+          </Button>
+        )}
       </div>
+      {unavailable && <p className="muted">{unavailable}</p>}
       {error ? (
         <Note tone="danger" role="alert" action={<Button variant="outline" size="sm" onClick={retry}>Try again</Button>}>
           This area&apos;s analyses couldn&apos;t be loaded. {error}
         </Note>
       ) : !runs ? <p className="muted index-busy" role="status"><Spinner /> Loading analyses…</p>
         : runs.length === 0 ? (
-          <div className="results-empty">
-            <p className="muted">This exact area hasn&apos;t been analysed yet.</p>
-            <Button variant="outline" size="sm" icon={<ScanSearch aria-hidden />} onClick={onAnalyse}>Open Analysis</Button>
-          </div>
+          !unavailable && <p className="muted">This exact area hasn&apos;t been analysed yet.</p>
         ) : (
           <>
             <p className="job-count">{runs.length} {runs.length === 1 ? "analysis" : "analyses"} of this area. Choose one to see its results. Start times are in UTC.</p>

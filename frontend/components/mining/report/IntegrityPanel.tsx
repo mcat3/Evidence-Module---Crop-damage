@@ -1,5 +1,6 @@
 "use client";
 
+import { Download, FileJson, FileText, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/common";
@@ -19,6 +20,9 @@ type State =
   | { kind: "done"; report: VerifyReport; at: Date }
   | { kind: "error"; message: string };
 
+/** Finished checks by analysis, kept until the page is refreshed, because closing the results removes this panel. */
+const finished = new Map<string, State>();
+
 function CopyHash({ hash }: { hash: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -34,7 +38,7 @@ function CopyHash({ hash }: { hash: string }) {
 }
 
 export default function IntegrityPanel({ job }: { job: Job }) {
-  const [state, setState] = useState<State>({ kind: "idle" });
+  const [state, setState] = useState<State>(() => finished.get(job.id) ?? { kind: "idle" });
   const result = job.result!;
   const pdfName = result.layers.report_pdf ?? "evidence_report.pdf";
   const jsonName = result.layers.evidence_json ?? "evidence_package.json";
@@ -42,12 +46,12 @@ export default function IntegrityPanel({ job }: { job: Job }) {
   const json = result.artifacts[jsonName];
 
   const verify = async () => {
+    finished.delete(job.id); // an old result must not look like this check's
     setState({ kind: "running" });
-    try {
-      setState({ kind: "done", report: await api.verify(job.id), at: new Date() });
-    } catch (e) {
-      setState({ kind: "error", message: (e as Error).message });
-    }
+    const next: State = await api.verify(job.id).then(
+      (checked) => ({ kind: "done", report: checked, at: new Date() }), (e: Error) => ({ kind: "error", message: e.message }));
+    finished.set(job.id, next);
+    setState(next);
   };
 
   const report = state.kind === "done" ? state.report : null;
@@ -62,10 +66,7 @@ export default function IntegrityPanel({ job }: { job: Job }) {
       </div>
 
       <Button block variant="outline" onClick={verify} loading={state.kind === "running"}
-        icon={<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-              <path d="M8 1.5 2.5 3.5v4c0 3.4 2.3 5.9 5.5 7 3.2-1.1 5.5-3.6 5.5-7v-4L8 1.5Z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-              <path d="m5.5 8 1.8 1.8L10.8 6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>}>
+        icon={<ShieldCheck aria-hidden />}>
         {state.kind === "running" ? "Re-hashing files from object storage…" : "Verify Cryptographic Integrity"}
       </Button>
 
@@ -115,22 +116,22 @@ export default function IntegrityPanel({ job }: { job: Job }) {
       <div className="downloads">
         {pdf && (
           <a className="download" href={artifactUrl(job.id, pdfName, true)} download>
-            <span className="dl-icon pdf" aria-hidden>PDF</span>
+            <FileText aria-hidden />
             <span className="dl-text">
               <strong>{result.report_pages ? `${result.report_pages}-Page ` : ""}PDF Audit Dossier</strong>
               <small>{bytes(pdf.bytes)} · SHA-256 {pdf.sha256.slice(0, 10)}…</small>
             </span>
-            <span className="dl-arrow" aria-hidden>↓</span>
+            <Download aria-hidden />
           </a>
         )}
         {json && (
           <a className="download" href={artifactUrl(job.id, jsonName, true)} download>
-            <span className="dl-icon json" aria-hidden>{"{ }"}</span>
+            <FileJson aria-hidden />
             <span className="dl-text">
               <strong>Evidence JSON</strong>
               <small>{bytes(json.bytes)} · SHA-256 {json.sha256.slice(0, 10)}…</small>
             </span>
-            <span className="dl-arrow" aria-hidden>↓</span>
+            <Download aria-hidden />
           </a>
         )}
       </div>

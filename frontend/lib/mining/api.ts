@@ -69,8 +69,11 @@ export interface JobResult {
   validation: {
     grade: string;
     reasons: string[];
-    per_date: Record<string, { mean_confidence: number; low_confidence_pct: number; cloud_free_aoi_pct: number }>;
-    qa_checks: { coregistration?: { shift_m: number; shift_px: number; pass: boolean }; comparable_area_pct?: number };
+    per_date: Record<string, { mean_confidence: number; median_confidence: number; low_confidence_pct: number; cloud_free_aoi_pct: number }>;
+    qa_checks: { coregistration?: { shift_m: number; shift_px: number; pass: boolean }; comparable_area_pct?: number;
+      /** Missing from older analyses. A null date couldn't be measured, and so can `pass`. */
+      reflectance?: { impossible_land_pct: Partial<Record<"baseline" | "target", number | null>>; limit_pct: number; pass: boolean | null };
+    };
   };
   hyperspectral: {
     data_source: string;

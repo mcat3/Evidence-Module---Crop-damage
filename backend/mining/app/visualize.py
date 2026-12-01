@@ -22,6 +22,8 @@ import numpy as np
 import planetary_computer
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import ValidationError
+from rasterio.warp import transform_bounds
+from shapely.geometry import box, mapping, shape
 
 from core.models.mining import radiometry
 
@@ -41,7 +43,7 @@ _calculating = BoundedSemaphore(2)
 MAX_CACHE_BYTES = 64 * 1024 * 1024
 
 # Changes whenever an index or how it's drawn does, so browsers never show an old image beside a new scale.
-VERSION = hashlib.sha256(json.dumps([1, *map(indices.summary, indices.INDICES)]).encode()).hexdigest()[:12]
+VERSION = hashlib.sha256(json.dumps([2, *map(indices.summary, indices.INDICES)]).encode()).hexdigest()[:12]
 
 
 @dataclass(frozen=True)
@@ -122,18 +124,21 @@ def read_band(link: str, geometry: dict, width: int, height: int) -> np.ndarray:
         return cropper.read_area(link, geometry, width, height, [1])[0]
 
 
-def read_reflectance(scene: Scene, geometry: dict, width: int, height: int, bands: list[str]) -> tuple[indices.Reflectance, np.ndarray]:
-    """Each band's reflectance, and which pixels are inside the outline and have data in all of them."""
-    area = crop_key("sentinel-2", scene.id, geometry)
+def read_reflectance(scene: Scene, geometry: dict, width: int, height: int, bands: list[str],
+                     frame: dict | None = None) -> tuple[indices.Reflectance, np.ndarray]:
+    """Each band's reflectance, and which pixels are inside the outline and have data in all of them. They cover the
+    outline's bounding box, or the frame's if there is one."""
+    covered = frame or geometry
+    area = crop_key("sentinel-2", scene.id, covered)
 
     def read(band: str) -> np.ndarray:
         link = scene.files[band]
         return _cache.get((area, scene.signed, width, height, band), lambda: read_band(
-            planetary_computer.sign(link) if scene.signed else link, geometry, width, height))
+            planetary_computer.sign(link) if scene.signed else link, covered, width, height))
 
     with ThreadPoolExecutor(cropper.AT_ONCE) as pool:
         files = dict(zip(bands, pool.map(read, bands)))
-    visible = cropper.inside(geometry, width, height)
+    visible = cropper.inside(geometry, width, height, frame)
     for pixels in files.values():
         visible &= pixels > 0
     if not visible.any():
@@ -154,21 +159,71 @@ def draw(index: indices.Index, scene: Scene, geometry: dict) -> bytes:
         return cropper.to_png(indices.colour(index, result), visible)
 
 
-def draw_previews(scene: Scene, geometry: dict) -> bytes:
-    """One small picture of every index, in order, in rows of PREVIEW_COLUMNS. One PNG is much faster than one each."""
+def preview_start(visible: np.ndarray) -> float:
+    """Where along the image's longer side to take a square as big as its shorter side: 0 is one end and 1 is the other.
+
+    It's the square nearest the middle that shows nearly as much as any other, because the middle of a curved or L-shaped
+    area can be empty, and so can part of an image.
+    """
+    height, width = visible.shape
+    side = min(height, width)
+    totals = np.concatenate([[0], np.cumsum(visible.sum(axis=0 if width >= height else 1))])
+    shown = totals[side:] - totals[:-side]
+    last = len(shown) - 1
+    starts = np.flatnonzero(shown >= 0.98 * shown.max())
+    return float(starts[np.argmin(np.abs(starts - last / 2))]) / last if last else 0.5
+
+
+def preview_frame(geometry: dict, visible: np.ndarray) -> dict:
+    """The square part of the area that previews show. `visible` is a small image of what can be shown in all of it."""
+    start = preview_start(visible)
+    left, bottom, right, top = transform_bounds(cropper.WGS84, cropper.MAP_CRS, *shape(geometry).bounds)
+    side = min(right - left, top - bottom)
+    if right - left > top - bottom:
+        left += start * (right - left - side)
+    else:
+        top -= start * (top - bottom - side)  # rows start at the top
+    return mapping(box(*transform_bounds(cropper.MAP_CRS, cropper.WGS84, left, top - side, left + side, top)))
+
+
+def read_preview(scene: Scene, geometry: dict) -> tuple[indices.Reflectance, np.ndarray]:
+    """What previews show. Only that part is read, because reading all of a long area takes several times as long."""
+    def read(frame: dict) -> tuple[indices.Reflectance, np.ndarray]:
+        return read_reflectance(scene, geometry, PREVIEW_PX, PREVIEW_PX, list(indices.BANDS), frame)
+
     width, height = crop_size("sentinel-2", geometry)
     shrink = PREVIEW_PX / max(width, height)
     width, height = max(1, round(width * shrink)), max(1, round(height * shrink))
+    frame = preview_frame(geometry, cropper.inside(geometry, width, height))
+    found = None
+    try:
+        found = read(frame)
+        if found[1].sum() >= 0.9 * cropper.inside(geometry, PREVIEW_PX, PREVIEW_PX, frame).sum():
+            return found
+    except cropper.NoData:
+        pass
+    # Some of the image is missing there, so one small read finds where it isn't.
+    better = preview_frame(geometry, read_reflectance(scene, geometry, width, height, ["B01"])[1])
+    if found and better == frame:
+        return found
+    return read(better)
+
+
+def draw_previews(scene: Scene, geometry: dict) -> bytes:
+    """One small picture of every index, in order, in rows of PREVIEW_COLUMNS. One PNG is much faster than one each.
+
+    Each fills its square without being stretched, so only part of a long area is shown. All of them show the same part.
+    """
     rows = -(-len(indices.INDICES) // PREVIEW_COLUMNS)
     colours = np.zeros((3, rows * PREVIEW_PX, PREVIEW_COLUMNS * PREVIEW_PX), "uint8")
     shown = np.zeros(colours.shape[1:], bool)
     with _calculating:
-        reflectance, visible = read_reflectance(scene, geometry, width, height, list(indices.BANDS))
+        reflectance, visible = read_preview(scene, geometry)
         for number, index in enumerate(indices.INDICES):
             result = indices.values(index, reflectance)
             row, column = divmod(number, PREVIEW_COLUMNS)
-            top, left = row * PREVIEW_PX + (PREVIEW_PX - height) // 2, column * PREVIEW_PX + (PREVIEW_PX - width) // 2
-            place = np.s_[top:top + height, left:left + width]
+            top, left = row * PREVIEW_PX, column * PREVIEW_PX
+            place = np.s_[top:top + PREVIEW_PX, left:left + PREVIEW_PX]
             colours[:, *place] = indices.colour(index, result)
             shown[place] = visible & ~np.isnan(result)
     return cropper.to_png(colours, shown)

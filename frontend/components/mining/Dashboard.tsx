@@ -18,13 +18,12 @@ import {
 import { suggestDates } from "@/lib/mining/analysis";
 import { api, artifactUrl, type Job, type JobSummary, type Scene } from "@/lib/mining/api";
 import {
-  IMAGE_SORTS, areaSize, exploreApi, exportImage, imageKey, saveFile, type Area, type ExploreImage, type ImageSort, type SavedArea,
+  IMAGE_SORTS, areaSize, exploreApi, exportImage, imageKey, saveFile, type ExploreImage, type ImageSort, type SavedArea,
 } from "@/lib/mining/explore";
 import { fixed } from "@/lib/mining/format";
 import type { RasterLayer, Role, VectorLayer } from "@/lib/mining/layers";
 import { MAX_UPLOAD_BYTES, parseAoi } from "@/lib/mining/upload";
 import { areaSource, indexUrl, jobSource, type SpectralIndex } from "@/lib/mining/visualize";
-import Analysis from "./aois/Analysis";
 import AnalysisDialog, { type AnalysisStart } from "./aois/AnalysisDialog";
 import AoiDetail from "./aois/AoiDetail";
 import AoiMenu, { type AoiActions } from "./aois/AoiMenu";
@@ -50,7 +49,6 @@ import LayerPanel from "./LayerPanel";
 import type { DrawTool } from "./map/MapView";
 import Rail, { SECTIONS, type Section } from "./Rail";
 import SwipeHandle from "./map/SwipeHandle";
-import JobReport from "./report/JobReport";
 import RunProgress from "./RunProgress";
 import TopBar from "./TopBar";
 
@@ -86,8 +84,8 @@ function SortMenu<T extends string>({ value, options, onChange }: {
   );
 }
 
-const ANALYSIS_TOOLS: Tool[] = ["overview", "scenes", "visualization", "analysis", "layers", "report"];
-const SAVED_TOOLS: Tool[] = ["overview", "scenes", "visualization", "analysis"];
+const ANALYSIS_TOOLS: Tool[] = ["overview", "scenes", "visualization", "layers"];
+const SAVED_TOOLS: Tool[] = ["overview", "scenes", "visualization"];
 /** Space the panel takes up on the right of the map, unless the screen is too narrow to keep the AOI beside it. */
 const PANEL_WIDTH = 500;
 const MIN_WIDTH_BESIDE_PANEL = 1100;
@@ -239,6 +237,7 @@ export default function Dashboard() {
     openedId.current = next.id;
     setJob(next);
     enter("analysis", next.id, options);
+    if (options.results) setRunsChoice((open) => (open === false || window.innerWidth < RUNS_WIDTH ? true : open)); // they're in its sidebars
     if (next.status !== "SUCCESS") setRun(next);
   }, [enter]);
 
@@ -299,7 +298,9 @@ export default function Dashboard() {
   const followUrl = useCallback(() => {
     const params = new URLSearchParams(window.location.search);
     const [id, areaId, wanted] = [params.get("job"), params.get("aoi"), params.get("tool")];
-    const options = { tool: isTool(wanted) ? wanted : "scenes" as const, push: false };
+    // Older links can open an analysis's Report, which is now in the results. Saved AOIs never had one.
+    const options: Visit = wanted === "report" && (id || !areaId) ? { results: true, tool: roomForBoth() ? "scenes" : null, push: false }
+      : { tool: isTool(wanted) ? wanted : "scenes", push: false };
     if (id) void openAoi("analysis", id, options);
     else if (areaId) void openAoi("saved", areaId, options);
     else if (params.has("demo")) void loadDemo(options);
@@ -535,13 +536,6 @@ export default function Dashboard() {
     setAnalyseButton(button);
     setAnalysing({ start, visit: visit.current });
   };
-  const analysisPanel = (area: Area | null, picture: string | null, start: Omit<AnalysisStart, "area">) => (
-    <Analysis picture={picture} unavailable={!area ? "This AOI has no outline, so it can't be analysed."
-      : area.type === "Point" ? "Analysis needs an area. This AOI is a point. Draw an area around it in Explore." : null}
-      onChoose={(button) => { if (area?.type === "Polygon") analyse(button, { area, ...start }); }} />
-  );
-  const landCover = result?.layers.landcover?.target;
-
   const analysisPanels = job && {
     overview: (
       <Overview id={job.id} name={job.site_name} area={job.aoi_geojson} rows={[
@@ -564,15 +558,12 @@ export default function Dashboard() {
       })} />
     ) : unfinished("images"),
     visualization: result ? visualization(jobSource(job.id, roleShown), null) : unfinished("indices"),
-    analysis: analysisPanel(job.aoi_geojson, landCover ? artifactUrl(job.id, landCover) : null,
-      { name: job.site_name, target: job.target_date, baseline: job.baseline_date }),
     layers: (
       <LayerPanel result={result} basemap={basemap} onBasemap={setBasemap} raster={raster} index={index?.name ?? null}
         onRaster={(next) => { setIndex(null); setRaster(next); }}
         vectors={vectors} onToggleVector={toggleVector} opacity={opacity} onOpacity={setOpacity}
         canCompare={!!scenes?.baseline} mode={mode} onMode={chooseMode} singleRole={singleRole} onSingleRole={setSingleRole} />
     ),
-    report: result ? <JobReport job={job} /> : unfinished("report"),
   };
 
   // ---------------------------------------------------------------- an open saved AOI
@@ -608,8 +599,6 @@ export default function Dashboard() {
     visualization: visualization(savedSource, savedSource ? null
       : openArea.area.geometry.type === "Point" ? "Indices need an area. This AOI is a point."
         : areaImage ? "Indices only work with Sentinel-2 images. Choose one in Scenes." : "This AOI has no images to show."),
-    analysis: analysisPanel(openArea.area.geometry, null,
-      { name: openArea.area.name, ...suggestDates(openArea.area.start_date, openArea.area.end_date) }),
   };
 
   /** Opens the new analysis. If the user has gone somewhere else, it only shows its progress there. */
@@ -637,10 +626,10 @@ export default function Dashboard() {
     flushSync(() => setChosenRun(null));
     if (chosenRun) document.querySelector<HTMLElement>(`[data-run="${CSS.escape(chosenRun.id)}"]`)?.focus();
   };
-  const openReport = (id: string) => {
-    if (showing === "analysis" && id === job?.id) chooseTool("report");
-    else void openAoi("analysis", id, { tool: "report" });
-  };
+  /** What Run analysis uses, and what its form starts with. */
+  const analysable = showing === "saved" ? openArea && {
+    area: openArea.area.geometry, name: openArea.area.name, ...suggestDates(openArea.area.start_date, openArea.area.end_date),
+  } : job && { area: job.aoi_geojson, name: job.site_name, target: job.target_date, baseline: job.baseline_date };
   const saveIndex = async () => {
     const reply = await fetch(indexShown[0]);
     if (!reply.ok) throw new Error("The image couldn't be downloaded. Try again in a moment.");
@@ -703,7 +692,12 @@ export default function Dashboard() {
           {showing && title && (
             <RunsPanel name={title} list={runs} onMap={showing === "analysis" ? job!.id : null} chosen={chosenRun?.id ?? null}
               size={showing === "analysis" ? jobSize : openArea!.area.geometry.type === "Point" ? "Point" : areaSize(openArea!.area.geometry)}
-              onChoose={chooseRun} onAnalyse={() => chooseTool("analysis")} />
+              onChoose={chooseRun}
+              unavailable={!analysable?.area ? "This AOI has no outline, so it can't be analysed."
+                : analysable.area.type === "Point" ? "This AOI is a point, so it can't be analysed. Draw an area around it in Explore." : null}
+              onAnalyse={(button) => {
+                if (analysable?.area?.type === "Polygon") analyse(button, { ...analysable, area: analysable.area });
+              }} />
           )}
         </div>
       </div>
@@ -711,7 +705,7 @@ export default function Dashboard() {
       {resultsShown && chosenRun && (
         <ResultsSidebar key={chosenRun.id} id={chosenRun.id} status={runs.runs?.find(({ id }) => id === chosenRun.id)?.status}
           job={showing === "analysis" ? job : null} takeFocus={chosenRun.byUser}
-          onOpen={() => openRun(chosenRun.id)} onReport={() => openReport(chosenRun.id)} onClose={closeResults} />
+          onOpen={() => openRun(chosenRun.id)} onClose={closeResults} />
       )}
 
       <div className="map-area" ref={mapArea}>

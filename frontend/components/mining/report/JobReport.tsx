@@ -1,92 +1,158 @@
+import type { ReactNode } from "react";
+
 import { Badge } from "@/components/common";
-import type { Job } from "@/lib/mining/api";
+import { satelliteName, showDay } from "@/lib/mining/aois";
+import type { Job, JobResult, Scene } from "@/lib/mining/api";
 import { fixed } from "@/lib/mining/format";
+import { mineralColor } from "@/lib/mining/layers";
 import IntegrityPanel from "./IntegrityPanel";
 import KpiGrid from "./KpiGrid";
 import LandCoverChange from "./LandCoverChange";
-import MineralChart from "./MineralChart";
 import RiskAlerts from "./RiskAlerts";
+import ShareBars from "./ShareBars";
 
-function Section({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
+function Section({ title, aside, children }: { title: string; aside?: string; children: ReactNode }) {
   return (
-    <section className="panel">
-      <header className="panel-head">
+    <section className="report-section" aria-label={title}>
+      <header>
         <h4>{title}</h4>
-        {aside && <span className="panel-aside">{aside}</span>}
+        {aside && <span>{aside}</span>}
       </header>
       {children}
     </section>
   );
 }
 
-const acquired = (iso?: string) => (iso ? iso.slice(0, 10) : "n/a");
+type Check = "pass" | "fail" | null;
 
-export default function JobReport({ job }: { job: Job }) {
-  const r = job.result!;
-  const { baseline, target } = r.scenes;
-  const coreg = r.validation.qa_checks.coregistration;
-  const change = r.change_detection;
+/** Names and values. Checks also have a tick or cross, so colour isn't the only signal. */
+function Rows({ rows }: { rows: [name: string, value: ReactNode, check?: Check][] }) {
+  return (
+    <dl className="report-rows">
+      {rows.map(([name, value, check]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd data-check={check ?? undefined}>
+            {check && <span>{check === "pass" ? "✓" : "✕"}</span>}
+            <span>{value}</span>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Image({ role, scene }: { role: string; scene: Scene }) {
+  return (
+    <div className="report-image">
+      <span>{role}</span>
+      <strong>{showDay(scene.acquired)}</strong>
+      <span>{satelliteName(scene.scene_id) ?? scene.platform}</span>
+      <span>{fixed(scene.aoi_cloud_pct)}% cloud</span>
+      <code>{scene.scene_id}</code>
+    </div>
+  );
+}
+
+/** A line for each date, so a date is never split from its number. Dates with no value are left out. */
+function Dates({ baseline, target }: { baseline?: string; target?: string }) {
+  return (
+    <>
+      {baseline !== undefined && <span className="block">Baseline {baseline}</span>}
+      {target !== undefined && <span className="block">Target {target}</span>}
+    </>
+  );
+}
+
+function perDate(result: JobResult, value: (date: JobResult["validation"]["per_date"][string]) => string) {
+  const { baseline, target } = result.validation.per_date;
+  return <Dates baseline={baseline && value(baseline)} target={target && value(target)} />;
+}
+
+function reflectanceRow({ reflectance }: JobResult["validation"]["qa_checks"]): [string, ReactNode, Check] {
+  const name = reflectance ? `Impossible values on clear land (limit ${fixed(reflectance.limit_pct, 0)}%)` : "Impossible values on clear land";
+  if (!reflectance) return [name, "Not checked by this older analysis", null];
+  const value = (found: number | null | undefined) => (
+    found === undefined ? undefined : found === null ? "not measured" : `${fixed(found, 2)}%`);
+  const { baseline, target } = reflectance.impossible_land_pct;
+  return [name, <Dates key="dates" baseline={value(baseline)} target={value(target)} />, reflectance.pass === null ? null : reflectance.pass ? "pass" : "fail"];
+}
+
+/** Everything about a finished analysis. Anything that wasn't checked or measured says so, and is never shown as 0 or safe. */
+export default function JobReport({ job, result }: { job: Job; result: JobResult }) {
+  const { baseline, target } = result.scenes;
+  const { change_detection: change, hyperspectral: minerals, validation, model, kpis } = result;
+  const { coregistration, comparable_area_pct: comparable } = validation.qa_checks;
+  const cover = result.land_cover_area_ha.target;
+  const total = Object.values(cover).reduce((sum, area) => sum + area, 0);
   return (
     <div className="report">
-      <div className="report-head">
-        <div className="report-tags">
-          <Badge tone={job.is_demo ? "primary" : "success"}>{job.is_demo ? "Pre-computed demo" : "Live analysis"}</Badge>
-          <Badge>Sentinel-2 L2A · 10 m</Badge>
-        </div>
-        <h3 className="text-heading-20">{job.site_name}</h3>
-        <div className="scene-pair">
-          <div>
-            <span className="scene-role">Baseline</span>
-            <span className="scene-date mono">{acquired(baseline?.acquired)}</span>
-            <span className="scene-id mono" title={baseline?.scene_id}>{baseline?.scene_id ?? "none"}</span>
-          </div>
-          <span className="scene-arrow" aria-hidden>→</span>
-          <div>
-            <span className="scene-role">Target</span>
-            <span className="scene-date mono">{acquired(target?.acquired)}</span>
-            <span className="scene-id mono" title={target?.scene_id}>{target?.scene_id}</span>
-          </div>
-        </div>
-        <div className="report-meta">
-          AOI {fixed((job.aoi_area_ha ?? 0) / 100, 1)} km² · cloud {baseline && `${fixed(baseline.aoi_cloud_pct)}% / `}{fixed(target.aoi_cloud_pct)}%
-          · runtime {fixed(r.pipeline_runtime_s, 0)} s
-        </div>
+      <div className="report-tags">
+        <Badge tone={job.is_demo ? "primary" : "success"}>{job.is_demo ? "Pre-computed demo" : "Live analysis"}</Badge>
+        <Badge>Sentinel-2 L2A · 10 m</Badge>
       </div>
 
-      <Section title="Key metrics" aside={`${r.kpis.evidence_reliability_grade} reliability`}>
-        <KpiGrid result={r} />
+      <Section title="Images">
+        <div className="report-images">
+          {baseline ? <Image role="Baseline" scene={baseline} /> : <p className="muted">No baseline</p>}
+          <Image role="Target" scene={target} />
+        </div>
+        <Rows rows={[
+          ["Area", job.aoi_area_ha === null ? "—" : `${fixed(job.aoi_area_ha / 100, 2)} km²`],
+          ["Run time", `${fixed(result.pipeline_runtime_s, 0)} s`],
+        ]} />
       </Section>
 
-      <Section title="Risk alerts" aside={change ? `${r.risk_flags.length} flagged` : "Not checked"}>
-        {change ? <RiskAlerts flags={r.risk_flags} /> : <p className="muted">Risks weren&apos;t checked, because this analysis has no baseline date.</p>}
+      <Section title="Key metrics" aside={`${kpis.evidence_reliability_grade} reliability`}>
+        <KpiGrid result={result} />
+      </Section>
+
+      <Section title="Risk alerts" aside={change ? `${result.risk_flags.length} flagged` : "Not checked"}>
+        {change ? <RiskAlerts flags={result.risk_flags} />
+          : <p className="muted">Risks weren&apos;t checked, because this analysis has no baseline date.</p>}
       </Section>
 
       <Section title="Evidence & integrity" aside="SHA-256">
         <IntegrityPanel key={job.id} job={job} />
       </Section>
 
-      <Section title="Mineral breakdown" aside="SAM · 4 references">
-        <MineralChart hs={r.hyperspectral} />
+      <Section title="Land cover" aside={showDay(target.acquired)}>
+        <ShareBars rows={Object.values(result.class_legend).map(({ name, rgb }) => ({
+          name, area: cover[name] ?? 0, share: total ? ((cover[name] ?? 0) / total) * 100 : 0, color: `rgb(${rgb.join(",")})`,
+        }))} />
       </Section>
 
       <Section title="Land-cover change" aside={change ? `${fixed(change.comparable_area_ha, 0)} ha compared` : "Not measured"}>
-        {change ? <LandCoverChange change={change} legend={r.class_legend} />
+        {change ? <LandCoverChange change={change} legend={result.class_legend} />
           : <p className="muted">Change wasn&apos;t measured, because this analysis has no baseline date.</p>}
       </Section>
 
-      <Section title="Validation audit">
-        <dl className="qa-list">
-          <dt>Co-registration (FFT phase corr.)</dt>
-          {coreg ? (
-            <dd className={coreg.pass ? "ok" : "bad"}>{coreg.pass ? "✓" : "✕"} {fixed(coreg.shift_px, 3)} px ({fixed(coreg.shift_m, 2)} m)</dd>
-          ) : <dd>Not checked: no baseline</dd>}
-          <dt>Cloud-free AOI</dt>
-          <dd>{Object.entries(r.validation.per_date).map(([k, v]) => `${k} ${fixed(v.cloud_free_aoi_pct)}%`).join(" · ")}</dd>
-          <dt>Low-confidence pixels (&lt; 70%)</dt>
-          <dd>{Object.entries(r.validation.per_date).map(([k, v]) => `${k} ${fixed(v.low_confidence_pct)}%`).join(" · ")}</dd>
-          <dt>Classifier</dt>
-          <dd>{r.model.model}, pseudo-label hold-out agreement {fixed(r.model.pseudo_label_holdout_agreement * 100)}%</dd>
-        </dl>
+      <Section title="Mineral breakdown" aside="SAM · 4 references">
+        <ShareBars rows={Object.entries(minerals.composition).sort((a, b) => b[1].pct_of_tagged - a[1].pct_of_tagged)
+          .map(([name, { area_ha, pct_of_tagged }]) => ({ name, area: area_ha, share: pct_of_tagged, color: mineralColor(name) }))} />
+        <p className="fineprint">
+          {minerals.pixels_analysed.toLocaleString()} mining-class pixels analysed. {fixed(minerals.tagged_pct)}% matched a
+          reference spectrum, and the shares above are of those. <strong>The hyperspectral data is simulated</strong> (EnMAP-like,
+          211 bands) from real Sentinel-2 pixels, so this isn&apos;t a measurement.
+        </p>
+      </Section>
+
+      <Section title="Validation audit" aside={`${validation.grade} reliability`}>
+        <Rows rows={[
+          ["Grade reasons", validation.reasons.join("; ")],
+          ["Co-registration (FFT phase correlation)", ...(coregistration
+            ? [`${fixed(coregistration.shift_px, 3)} px (${fixed(coregistration.shift_m, 2)} m)`, coregistration.pass ? "pass" : "fail"] as const
+            : ["Not checked: no baseline"] as const)],
+          reflectanceRow(validation.qa_checks),
+          ["Area compared", comparable === undefined ? "Not measured: no baseline" : `${fixed(comparable)}%`],
+          ["Cloud-free AOI", perDate(result, (date) => `${fixed(date.cloud_free_aoi_pct)}%`)],
+          ["Mean confidence", perDate(result, (date) => `${fixed(date.mean_confidence * 100)}%`)],
+          ["Median confidence", perDate(result, (date) => `${fixed(date.median_confidence * 100)}%`)],
+          ["Low-confidence pixels (< 70%)", perDate(result, (date) => `${fixed(date.low_confidence_pct)}%`)],
+          ["Classifier", model.model],
+          ["Training", model.training_strategy],
+          ["Agreement with held-out pseudo-labels", `${fixed(model.pseudo_label_holdout_agreement * 100)}%`],
+        ]} />
         <p className="fineprint">
           Hold-out agreement measures consistency with the rule-based training labels, not accuracy against ground truth.
           Score against surveyed polygons with <code>scripts/mining/score_ground_truth.py</code>.

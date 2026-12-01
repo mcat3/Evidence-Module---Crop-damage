@@ -99,10 +99,10 @@ def map_transform(geometry: dict, width: int, height: int) -> Affine:
     return from_bounds(*transform_bounds(WGS84, MAP_CRS, *shape(geometry).bounds), width, height)
 
 
-def inside(geometry: dict, width: int, height: int) -> np.ndarray:
-    """Which pixels are inside the area's outline."""
+def inside(geometry: dict, width: int, height: int, frame: dict | None = None) -> np.ndarray:
+    """Which pixels are inside the area's outline. They cover the area's bounding box, or the frame's if there is one."""
     outline = transform_geom(WGS84, MAP_CRS, geometry)
-    return geometry_mask([outline], (height, width), map_transform(geometry, width, height), invert=True)
+    return geometry_mask([outline], (height, width), map_transform(frame or geometry, width, height), invert=True)
 
 
 def to_png(colours: np.ndarray, visible: np.ndarray) -> bytes:

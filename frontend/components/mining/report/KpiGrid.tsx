@@ -41,7 +41,7 @@ export default function KpiGrid({ result }: { result: JobResult }) {
         note={k.new_stockpiles_detected === undefined ? "Needs a baseline date" : stockpileHa != null ? `≥ 1 ha each · ${fixed(stockpileHa)} ha total` : "≥ 1 ha each"} />
       <Tile label="Model confidence" value={fixed(k.mean_confidence_pct)} unit="%"
         note={`Mean pixel certainty · ${fixed(result.validation.per_date.target?.low_confidence_pct ?? 0)}% of pixels below 70%`} />
-      <Tile label="Evidence reliability" className={`kpi-grade ${grade.cls}`}
+      <Tile label="Evidence reliability" className="kpi-grade"
         value={<><span className={`status-icon ${grade.cls}`} aria-hidden>{grade.icon}</span>{k.evidence_reliability_grade}</>}
         note={result.validation.reasons.join("; ")} />
     </div>

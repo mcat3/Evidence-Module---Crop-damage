@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from rasterio.transform import from_origin
 from rasterio.warp import transform
+from shapely.geometry import shape
 
 from backend.mining.app import cropper, db, indices, visualize
 from backend.mining.app.main import app
@@ -33,6 +34,12 @@ def lonlat(x, y):
 
 def polygon(*points):
     return {"type": "Polygon", "coordinates": [[lonlat(*point) for point in (*points, points[0])]]}
+
+
+def rectangle(left, top, right, bottom):
+    """Straight on the map, like one drawn in the app. `polygon` follows the files' grid, which is slightly rotated."""
+    (west, north), (east, south) = lonlat(left, top), lonlat(right, bottom)
+    return {"type": "Polygon", "coordinates": [[[west, south], [east, south], [east, north], [west, north], [west, south]]]}
 
 
 SQUARE = polygon((0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8))
@@ -170,8 +177,61 @@ def test_previews_show_every_index_in_order(tmp_path):
         cell = result[row * size:(row + 1) * size, column * size:(column + 1) * size]
         value = indices.values(index, {band: np.array([[v]], "float32") for band, v in PLANTS.items()})
         assert np.abs(cell[size // 2, size // 2, :3].astype(int) - indices.colour(index, value)[:, 0, 0]).max() <= 2, index.name
-        assert cell[2, size // 2, 3] == 0  # wide areas keep their shape
     assert not result[6 * size:, 6 * size:].any()  # unused cells
+
+
+@pytest.mark.parametrize("area", [
+    rectangle(0.2, 0.4, 0.8, 0.6), rectangle(0.4, 0.2, 0.6, 0.8), rectangle(0.3, 0.3, 0.7, 0.7),
+    rectangle(0.1, 0.5, 0.9, 0.53)], ids=["wide", "tall", "square", "very long and thin"])
+def test_previews_fill_their_frame_whatever_the_areas_shape(tmp_path, area):
+    size = visualize.PREVIEW_PX
+    assert pixels(visualize.draw_previews(scene(tmp_path), area))[:size, :size, 3].all()
+
+
+def test_previews_only_read_the_part_they_show(tmp_path, monkeypatch):
+    reads = []
+    real = visualize.read_band
+    monkeypatch.setattr(visualize, "read_band", lambda link, area, *size: reads.append((link[-7:-4], shape(area).bounds, size)) or real(link, area, *size))
+    long = rectangle(0.1, 0.5, 0.9, 0.6)
+    width, height = visualize.crop_size("sentinel-2", long)
+    visualize.draw_previews(scene(tmp_path), long)
+    assert sorted(band for band, _, _ in reads) == sorted(indices.BANDS)  # each once
+    assert {size for _, _, size in reads} == {(visualize.PREVIEW_PX, visualize.PREVIEW_PX)}
+    (west, _, east, _), (left, _, right, _) = shape(long).bounds, reads[0][1]
+    assert (right - left) / (east - west) == pytest.approx(height / width, rel=0.02)
+    assert (left + right) / 2 == pytest.approx((west + east) / 2, abs=(east - west) / 100)
+
+
+def test_previews_skip_parts_with_no_data(tmp_path):
+    made = scene(tmp_path, gap="B01")  # nothing in the left half
+    for left in (0.1, 0.3):  # none of the middle has data, then about half of it
+        cell = pixels(visualize.draw_previews(made, rectangle(left, 0.4, 0.75, 0.6)))[:visualize.PREVIEW_PX, :visualize.PREVIEW_PX, 3]
+        assert (cell > 0).mean() > 0.9
+    with pytest.raises(cropper.NoData):
+        visualize.draw_previews(made, rectangle(0.1, 0.4, 0.4, 0.5))
+
+
+def test_previews_show_a_full_part_near_the_middle():
+    full = np.ones((10, 50), bool)
+    assert visualize.preview_start(full) == visualize.preview_start(full.T) == visualize.preview_start(np.ones((9, 9), bool)) == 0.5
+    ends = full.copy()
+    ends[:, 12:45] = False  # like a C shape: the middle is empty, and the left end has the most
+    assert visualize.preview_start(ends) == visualize.preview_start(ends.T) == 2 / 40
+
+
+def test_previews_use_the_right_end_of_a_tall_area():
+    # A keyhole shape, with its wide part at the top.
+    area = polygon((0.4, 0.2), (0.6, 0.2), (0.6, 0.4), (0.51, 0.4), (0.51, 0.8), (0.49, 0.8), (0.49, 0.4), (0.4, 0.4))
+    _, south, _, north = shape(area).bounds
+    _, bottom, _, top = shape(visualize.preview_frame(area, cropper.inside(area, 43, 128))).bounds
+    assert (bottom + top) / 2 > (south + north) / 2 + (north - south) / 5
+
+
+def test_previews_never_show_anything_outside_the_outline(tmp_path):
+    size = visualize.PREVIEW_PX
+    cell = pixels(visualize.draw_previews(scene(tmp_path), TRIANGLE))[:size, :size]
+    assert not cell[4, 4].any() and not cell[4, -4].any()  # beside its point
+    assert cell[-size // 4, size // 2, 3] == 255
 
 
 def test_bands_are_only_read_once_until_the_cache_is_full(tmp_path, monkeypatch):

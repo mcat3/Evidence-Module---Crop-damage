@@ -1,10 +1,10 @@
 import { Badge, type Tone } from "@/components/common";
 import type { RiskFlag } from "@/lib/mining/api";
 
-const SEVERITY: Record<string, { cls: string; icon: string; badge: Tone }> = {
-  HIGH: { cls: "critical", icon: "▲", badge: "danger" },
-  MEDIUM: { cls: "warning", icon: "!", badge: "warning" },
-  LOW: { cls: "info", icon: "i", badge: "neutral" },
+const SEVERITY: Record<string, { icon: string; badge: Tone }> = {
+  HIGH: { icon: "▲", badge: "danger" },
+  MEDIUM: { icon: "!", badge: "warning" },
+  LOW: { icon: "i", badge: "neutral" },
 };
 
 const TITLES: Record<string, string> = {
@@ -27,11 +27,11 @@ export default function RiskAlerts({ flags }: { flags: RiskFlag[] }) {
       {flags.map((f) => {
         const s = SEVERITY[f.severity] ?? SEVERITY.LOW;
         return (
-          <li key={f.code} className={`risk ${s.cls}`}>
+          <li key={f.code} className="risk">
             <div className="risk-head">
               <Badge tone={s.badge} icon={s.icon}>{f.severity}</Badge>
               <span className="risk-title">{TITLES[f.code] ?? f.code}</span>
-              <span className="risk-value mono">{f.unit === "count" ? f.value : `${f.value} ${f.unit}`}</span>
+              <span className="risk-value">{f.unit === "count" ? f.value : `${f.value} ${f.unit}`}</span>
             </div>
             <p>{f.message}</p>
           </li>

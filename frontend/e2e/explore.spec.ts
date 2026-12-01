@@ -710,7 +710,7 @@ test("a newly saved AOI can be opened straight away, then analysed", async ({ pa
   await rows(page).first().click();
   await areaActions(page).getByRole("button", { name: "Save" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("open the saved AOI and choose Analysis");
+  await expect(dialog).toContainText("open the saved AOI and choose Run analysis");
   await dialog.getByLabel("Name").fill("North pit");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(sidebar(page).getByText("Saved “North pit”.")).toBeVisible();
@@ -718,8 +718,7 @@ test("a newly saved AOI can be opened straight away, then analysed", async ({ pa
 
   await sidebar(page).getByRole("button", { name: "Open AOI" }).click();
   await expect(page).toHaveURL(/\?aoi=area-1&tool=scenes$/);
-  await page.getByRole("button", { name: "Analysis", exact: true }).click();
-  await page.getByRole("button", { name: /^Mining activity, / }).click();
+  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
   await dialog.getByRole("button", { name: "Run analysis" }).click();
   await expect(dialog.getByRole("alert")).toHaveText("stand-in");
   expect(started).toEqual([expect.objectContaining({ site_name: "North pit", aoi_geojson: saved[0].geometry })]);

@@ -28,12 +28,12 @@ async function openTool(page: Page, name: string) {
   await expect(panel(page).getByRole("heading", { level: 3, name, exact: true })).toBeVisible();
 }
 
-const card = (page: Page) => panel(page).getByRole("button", { name: /^Mining activity, / });
+const runButton = (page: Page) => runsPanel(page).getByRole("button", { name: "Run analysis", exact: true });
 
-/** Opens the Analysis panel, then the form. */
-async function openAnalysis(page: Page) {
-  await openTool(page, "Analysis");
-  await card(page).click();
+/** Opens the demo with its full report. Its links used to open the Report tool. */
+async function loadReport(page: Page) {
+  await page.goto("/mining?demo=1&tool=report");
+  await expect(resultsPanel(page).getByRole("heading", { level: 4, name: "Validation audit" })).toBeVisible();
 }
 
 async function compare(page: Page, mode: "Single" | "Swipe" | "Timeline" = "Swipe") {
@@ -66,19 +66,18 @@ test("the Gevra demo opens on its scenes, and shows its report and map images", 
   for (const url of [...await imagesOn(map(page)), ...await imagesOn(baseline(page))].filter((u) => u.includes("/api/mining/jobs/"))) {
     expect((await page.request.get(url)).headers()["content-type"]).toBe("image/png");
   }
-  await openTool(page, "Report");
-  for (const name of ["Key metrics", "Risk alerts", "Evidence & integrity", "Mineral breakdown", "Land-cover change", "Validation audit"]) {
-    await expect(panel(page).getByRole("heading", { level: 4, name })).toBeVisible();
+  await loadReport(page);
+  for (const name of ["Images", "Key metrics", "Risk alerts", "Evidence & integrity", "Land cover", "Land-cover change", "Mineral breakdown", "Validation audit"]) {
+    await expect(resultsPanel(page).getByRole("heading", { level: 4, name, exact: true })).toBeVisible();
   }
   await expect(page.getByText("not accuracy against ground truth")).toBeVisible();
 });
 
 test("the report's large numbers don't touch their labels, and their icon keeps its own line height", async ({ page }) => {
-  await loadGevra(page);
-  await openTool(page, "Report");
+  await loadReport(page);
   const lines = await page.locator(".kpi-value").evaluateAll((all) => all.map((el) => getComputedStyle(el).lineHeight));
-  expect(new Set(lines)).toEqual(new Set(["30px"])); // taller than the 24px numbers
-  await expect(panel(page).locator(".kpi-value .status-icon")).toHaveCSS("line-height", "10px"); // or its tick drops out of the circle
+  expect(new Set(lines)).toEqual(new Set(["24px"])); // taller than the 18px numbers
+  await expect(resultsPanel(page).locator(".kpi-value .status-icon")).toHaveCSS("line-height", "10px"); // or its tick drops out of the circle
 });
 
 test("the home button is white, black on hover, and the same size as the other icon strip buttons", async ({ page }) => {
@@ -120,7 +119,7 @@ test("every control can be found", async ({ page }) => {
   }
 
   await loadGevra(page);
-  for (const name of ["Overview", "Scenes", "Analysis", "Layers", "Report", "Compare"]) await expect(toolButton(page, name)).toBeVisible();
+  for (const name of ["Overview", "Scenes", "Visualization", "Layers", "Compare"]) await expect(toolButton(page, name)).toBeVisible();
   await openTool(page, "Layers");
   for (const name of ["Satellite (Esri)", "Streets (OpenFreeMap)", "Split-screen swipe", "Single date", "Timeline"]) {
     await expect(panel(page).getByRole("radio", { name })).toBeVisible();
@@ -128,25 +127,28 @@ test("every control can be found", async ({ page }) => {
   await expect(panel(page).locator(".toggle-row")).toHaveCount(9);
   await expect(panel(page).getByRole("slider", { name: "Opacity" })).toBeVisible();
 
-  await openTool(page, "Report");
-  await expect(panel(page).getByRole("button", { name: "Verify Cryptographic Integrity" })).toBeVisible();
-  await expect(panel(page).getByRole("link", { name: /PDF Audit Dossier/ })).toBeVisible();
-  await expect(panel(page).getByRole("link", { name: /Evidence JSON/ })).toBeVisible();
+  for (const name of ["Report", "Analysis", "Run analysis"]) await expect(toolButton(page, name)).toHaveCount(0); // now in the sidebars
+  await expect(runButton(page)).toBeVisible();
+  await loadReport(page);
+  await expect(resultsPanel(page).getByRole("button", { name: "Verify Cryptographic Integrity" })).toBeVisible();
+  await expect(resultsPanel(page).getByRole("link", { name: /PDF Audit Dossier/ })).toBeVisible();
+  await expect(resultsPanel(page).getByRole("link", { name: /Evidence JSON/ })).toBeVisible();
 });
 
 test("integrity passes, its result is kept, and the report downloads", async ({ page }) => {
-  await loadGevra(page);
-  await openTool(page, "Report");
+  await openGevraRuns(page);
+  await runCards(page).click();
   await page.getByRole("button", { name: "Verify Cryptographic Integrity" }).click();
   const passed = page.getByText("SHA-256 Verified (23/23 Files Intact)");
   await expect(passed).toBeVisible();
-  await openTool(page, "Layers");
+  await openTool(page, "Layers"); // closes the results
   await expect(passed).toBeHidden();
-  await openTool(page, "Report");
+  await runCards(page).click();
   await expect(passed).toBeVisible();
   await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button", { name: "AOIs" }).click();
   await expect(passed).toBeHidden();
   await page.goBack();
+  await runCards(page).click();
   await expect(passed).toBeVisible();
   const href = await page.getByRole("link", { name: /PDF Audit Dossier/ }).getAttribute("href");
   expect(href).toContain("/api/mining/jobs/");
@@ -246,7 +248,7 @@ test("icons are small, their buttons stay easy to click, and the icon strip has 
   await tab(page, "Explore").click();
   await check("Explore");
   await loadGevra(page);
-  for (const name of ["Overview", "Layers", "Report", "Scenes"]) {
+  for (const name of ["Overview", "Layers", "Scenes"]) {
     await openTool(page, name);
     await check(name);
   }
@@ -293,7 +295,7 @@ test("borders are light and thin, but switches and checkboxes are still easy to 
     await page.keyboard.press("Escape");
 
     await loadGevra(page);
-    await openAnalysis(page);
+    await runButton(page).click();
     await page.getByLabel("Compare with a baseline date").uncheck();
     await expect.poll(() => border('[data-slot="input"]')).toBe(`0.5px ${field}`);
     await page.getByLabel("Site name").focus();
@@ -412,8 +414,6 @@ test("failed and running jobs show their progress", async ({ page }) => {
   await page.getByRole("button", { name: /Failed: Failed site/ }).click();
   await expect(page.getByText("stand-in failure")).toBeVisible();
   await expect(panel(page)).toContainText("This analysis failed, so it has no images.");
-  await openTool(page, "Report");
-  await expect(panel(page)).toContainText("This analysis failed, so it has no report.");
   await expect(toolButton(page, "Compare")).toHaveCount(0);
 
   await tab(page, "AOIs").click();
@@ -465,7 +465,7 @@ test("on a phone, the table, the sections and an AOI's tools all fit", async ({ 
     expect(await overflowsSideways(page), name).toBe(false);
   }
   await loadGevra(page);
-  for (const name of ["Overview", "Layers", "Report", "Scenes"]) {
+  for (const name of ["Overview", "Layers", "Scenes"]) {
     await openTool(page, name);
     expect(await overflowsSideways(page), name).toBe(false);
   }
@@ -644,7 +644,7 @@ test("an AOI saved in Explore opens with its images, and can be edited there", a
   const scenes = panel(page).locator(".scene-row");
   await expect(scenes).toHaveCount(2);
   await expect(panel(page)).toContainText("No longer in the catalogue: GONE.");
-  for (const name of ["Layers", "Report"]) await expect(toolButton(page, name)).toHaveCount(0); // only for analyses
+  await expect(toolButton(page, "Layers")).toHaveCount(0); // only for analyses
   await expect.poll(async () => (await imagesOn(map(page))).join()).toContain("item=NEW");
   await scenes.nth(1).getByRole("button", { name: /^Show/ }).click();
   await expect.poll(async () => (await imagesOn(map(page))).join()).toContain("item=OLD");
@@ -684,42 +684,103 @@ async function standInStart(page: Page, hold: Promise<void> = Promise.resolve())
   return sent;
 }
 
-test("Analysis is right below Visualization, with a card like its ones that says what it does", async ({ page }) => {
+test("Run analysis and reports are only in the sidebars, and the form says what it does", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
   await standInAois(page);
   const sent = await standInStart(page);
   await page.locator(".aoi-open", { hasText: "North pit" }).click();
-  const buttons = page.getByRole("group", { name: "AOI tools" }).getByRole("button");
-  const names = () => buttons.evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")));
-  await expect.poll(names).toEqual(["Overview", "Scenes", "Visualization", "Analysis", "Compare"]);
-  const [above, below] = [(await toolButton(page, "Visualization").boundingBox())!, (await toolButton(page, "Analysis").boundingBox())!];
-  expect([below.x, below.y, below.width]).toEqual([above.x, above.y + above.height + 8, above.width]);
-
-  await openTool(page, "Analysis");
-  await expect(page).toHaveURL(/\?aoi=area-1&tool=analysis$/);
-  await expect(panel(page).getByRole("list", { name: "Analyses" }).getByRole("listitem")).toHaveCount(1);
-  await expect(card(page)).toContainText("Maps pits, stockpiles, vegetation, water and roads");
-  await expect(card(page).locator("svg")).toBeVisible(); // nothing has been analysed, so there's no picture
-  const about = card(page).locator(".analysis-about");
-  expect(await about.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true); // not cut off
-  await panel(page).getByRole("button", { name: "About Mining activity" }).click();
-  const details = page.getByRole("dialog", { name: "About Mining activity" });
-  for (const text of ["Land cover", "simulated hyperspectral data, so it isn't a measurement", "Change and Risks need a baseline date", "isn't a measure of accuracy"]) {
-    await expect(details).toContainText(text);
-  }
-  await page.keyboard.press("Escape");
-  await expect(analysisForm(page)).toHaveCount(0); // reading about it doesn't open the form
-  await page.reload();
-  await expect(card(page)).toBeVisible();
+  const names = () => page.getByRole("group", { name: "AOI tools" }).getByRole("button")
+    .evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")));
+  await expect.poll(names).toEqual(["Overview", "Scenes", "Visualization", "Compare"]);
+  await runButton(page).click();
+  const form = analysisForm(page);
+  await expect(form).toContainText("Maps pits, stockpiles, vegetation, water and roads");
+  await expect(form.getByLabel("Site name")).toBeFocused();
+  const details = form.getByText("simulated hyperspectral data, so it isn't a measurement");
+  await expect(details).toBeHidden();
+  await form.getByText("What it does").click();
+  await expect(details).toBeVisible();
+  for (const text of ["Change and Risks need a baseline date", "isn't a measure of accuracy"]) await expect(form.getByText(text)).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 600 });
+  await expect.poll(async () => { // it scrolls if it's too tall
+    const { y, height } = (await form.boundingBox())!;
+    return y >= 0 && y + height <= 600;
+  }).toBe(true);
   expect(sent).toEqual([]);
 
-  await page.goto("/mining?demo=1&tool=analysis"); // the stand-in table doesn't have Gevra
-  await expect.poll(names).toEqual(["Overview", "Scenes", "Visualization", "Analysis", "Layers", "Report", "Compare"]);
-  const picture = await card(page).locator(".index-preview").evaluate((el) => (el as HTMLElement).style.backgroundImage);
-  expect(picture).toContain("target_landcover.png"); // this analysis's own result
-  const url = /url\("(.+)"\)/.exec(picture)![1];
-  expect((await page.request.get(url)).headers()["content-type"]).toBe("image/png");
-  await expect(card(page).locator("svg")).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/mining?demo=1"); // the stand-in table doesn't have Gevra
+  await expect.poll(names).toEqual(["Overview", "Scenes", "Visualization", "Layers", "Compare"]);
+});
+
+test("links to the old Report and Analysis tools still work", async ({ page }) => {
+  for (const width of [1440, 1180, 1000, 390]) { // the sidebars start hidden on some of these
+    await page.setViewportSize({ width, height: 900 });
+    await loadReport(page);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/mining?demo=1&tool=analysis");
+  await expect(page).toHaveURL(/&tool=scenes$/);
+  await expect(runButton(page)).toBeVisible();
+});
+
+test("the results have every detail, and none of it is cut off", async ({ page }) => {
+  await loadReport(page);
+  const { result } = await (await page.request.get("/api/mining/demo")).json();
+  const section = (name: string) => resultsPanel(page).getByRole("region", { name, exact: true });
+  for (const role of ["baseline", "target"]) {
+    const { scene_id, aoi_cloud_pct } = result.scenes[role];
+    await expect(section("Images")).toContainText(scene_id);
+    await expect(section("Images")).toContainText(`${aoi_cloud_pct.toFixed(1)}% cloud`);
+  }
+  await expect(section("Images")).toContainText(`${result.pipeline_runtime_s.toFixed(0)} s`);
+  await expect(section("Key metrics").locator(".kpi")).toHaveCount(6);
+  await expect(section("Risk alerts").locator(".risk")).toHaveCount(result.risk_flags.length);
+  for (const flag of result.risk_flags) await expect(section("Risk alerts")).toContainText(flag.message);
+  await expect(section("Evidence & integrity").getByRole("link")).toHaveCount(2);
+  await expect(section("Land cover").locator("li")).toHaveCount(5);
+  for (const [name, change] of Object.entries<{ baseline_ha: number; target_ha: number; change_ha: number }>(result.change_detection.per_class)) {
+    const row = section("Land-cover change").locator("li", { hasText: name });
+    await expect(row).toContainText(`${change.baseline_ha.toFixed(1)} → ${change.target_ha.toFixed(1)} ha`);
+    await expect(row).toContainText(`${Math.abs(change.change_ha).toFixed(1)} ha`);
+  }
+  for (const [name, { area_ha, pct_of_tagged }] of Object.entries<{ area_ha: number; pct_of_tagged: number }>(result.hyperspectral.composition)) {
+    await expect(section("Mineral breakdown").locator("li", { hasText: name })).toContainText(`${area_ha.toFixed(1)} ha · ${pct_of_tagged.toFixed(1)}%`);
+  }
+  await expect(section("Mineral breakdown")).toContainText("The hyperspectral data is simulated");
+  const { per_date: dates, qa_checks: checks } = result.validation;
+  for (const text of [
+    ...result.validation.reasons, `✓${checks.coregistration.shift_px.toFixed(3)} px`, "Not checked by this older analysis",
+    `Area compared${checks.comparable_area_pct.toFixed(1)}%`, `Mean confidenceBaseline ${(dates.baseline.mean_confidence * 100).toFixed(1)}%`,
+    `Target ${(dates.target.median_confidence * 100).toFixed(1)}%`, `Target ${dates.target.low_confidence_pct.toFixed(1)}%`,
+    result.model.model, result.model.training_strategy, "not accuracy against ground truth",
+  ]) await expect(section("Validation audit")).toContainText(text);
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    // The hash is shortened on purpose, and copied in full.
+    const cut = await resultsPanel(page).locator(".report *:not(.hash *)").evaluateAll((all) => all
+      .filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== "inline").map((el) => el.textContent));
+    expect(cut, `${width}px wide`).toEqual([]);
+    expect(await overflowsSideways(page)).toBe(false);
+  }
+});
+
+test("impossible values pass, fail or say that they weren't measured", async ({ page }) => {
+  const demo = await (await page.request.get("/api/mining/demo")).json();
+  for (const [values, pass, text] of [
+    [{ baseline: 1.5, target: 0 }, true, "✓Baseline 1.50%Target 0.00%"],
+    [{ baseline: 96.94, target: 0 }, false, "✕Baseline 96.94%Target 0.00%"],
+    [{ baseline: null, target: 0 }, null, "(limit 20%)Baseline not measuredTarget 0.00%"], // no tick
+  ] as const) {
+    const { validation } = demo.result;
+    await page.unroute("**/api/mining/demo");
+    await page.route("**/api/mining/demo", (route) => route.fulfill({ json: { ...demo, result: { ...demo.result, validation: {
+      ...validation, qa_checks: { ...validation.qa_checks, reflectance: { impossible_land_pct: values, limit_pct: 20, pass } },
+    } } } }));
+    await loadReport(page);
+    await expect(resultsPanel(page).locator(".report-rows > div", { hasText: "Impossible values" })).toContainText(text);
+  }
 });
 
 test("an analysis without a baseline opens, and never shows missing results as zero or safe", async ({ page }) => {
@@ -744,17 +805,14 @@ test("an analysis without a baseline opens, and never shows missing results as z
   await expect(resultsPanel(page)).toContainText("Risks weren't checked, because this analysis has no baseline date.");
   await expect(resultsPanel(page)).not.toContainText("No risk patterns crossed their thresholds");
   await expect(kpi(page, "Pit area change")).toHaveText("—");
-  await openTool(page, "Report");
-  await expect(panel(page)).toContainText("Risks weren't checked, because this analysis has no baseline date.");
-  await expect(panel(page)).toContainText("Change wasn't measured, because this analysis has no baseline date.");
-  await expect(panel(page)).not.toContainText("No risk patterns crossed their thresholds");
-  await expect(panel(page)).toContainText("Not checked: no baseline");
-  await expect(panel(page).locator(".kpi", { hasText: "Needs a baseline date" })).toHaveCount(4);
-  for (const name of ["Pit area change", "Overburden change", "Vegetation lost to mining", "New stockpiles"]) {
-    await expect(panel(page).locator(".kpi", { hasText: name }).locator(".kpi-value")).toHaveText("—");
-  }
-  await expect(panel(page).locator(".report-meta")).not.toContainText("% /"); // no cloud value for a missing image
-  await openAnalysis(page);
+  await expect(resultsPanel(page)).toContainText("Change wasn't measured, because this analysis has no baseline date.");
+  await expect(resultsPanel(page)).toContainText("Not checked: no baseline");
+  await expect(resultsPanel(page)).toContainText("Not measured: no baseline");
+  await expect(resultsPanel(page)).not.toContainText(/Baseline \d/); // nothing about a date that doesn't exist
+  await expect(resultsPanel(page).locator(".kpi", { hasText: "Needs a baseline date" })).toHaveCount(4);
+  for (const name of ["Pit area change", "Overburden change", "Vegetation lost to mining", "New stockpiles"]) await expect(kpi(page, name)).toHaveText("—");
+  await expect(resultsPanel(page).locator(".report-image")).toHaveCount(1);
+  await runButton(page).click();
   await expect(analysisForm(page).getByLabel("Compare with a baseline date")).not.toBeChecked();
 });
 
@@ -763,7 +821,7 @@ test("Analysis can analyse a saved AOI without drawing it again", async ({ page 
   await standInAois(page);
   const sent = await standInStart(page);
   await page.locator(".aoi-open", { hasText: "North pit" }).click();
-  await openAnalysis(page);
+  await runButton(page).click();
   const form = analysisForm(page);
   await expect(form.getByLabel("Site name")).toHaveValue("North pit");
   await expect(dateButton(form, "Baseline date")).toHaveText("30 Nov 2025"); // the AOI's date range
@@ -771,10 +829,10 @@ test("Analysis can analyse a saved AOI without drawing it again", async ({ page 
   await expect(form).toContainText("may not use the images in Scenes");
   await page.keyboard.press("Escape");
   await expect(form).toHaveCount(0);
-  await expect(card(page)).toBeFocused();
+  await expect(runButton(page)).toBeFocused();
   expect(sent).toEqual([]); // opening and closing it starts nothing
 
-  await card(page).click();
+  await runButton(page).click();
   await chooseDate(page, form, "Baseline date", "2024-11-20");
   await expect(form).toBeVisible();
   await form.getByRole("button", { name: "Run analysis" }).click();
@@ -796,7 +854,7 @@ test("an analysis can be run again on the same area, starting with its own dates
   const sent = await standInStart(page);
   await loadGevra(page);
   const job = await (await page.request.get("/api/mining/demo")).json();
-  await openAnalysis(page);
+  await runButton(page).click();
   const form = analysisForm(page);
   await expect(form.getByLabel("Site name")).toHaveValue(job.site_name);
   await form.getByLabel("Compare with a baseline date").uncheck();
@@ -810,7 +868,7 @@ test("an analysis is only sent once, and its reply doesn't move the user if they
   await standInAois(page);
   const sent = await standInStart(page, new Promise<void>((resolve) => { release = resolve; }));
   await page.locator(".aoi-open", { hasText: "North pit" }).click();
-  await openAnalysis(page);
+  await runButton(page).click();
   const form = analysisForm(page);
   const submit = form.getByRole("button", { name: "Run analysis" });
   await submit.click();
@@ -842,9 +900,9 @@ test("Analysis explains AOIs it can't use, and never suggests dates that could s
         frequency_days: null, created_at: "2026-11-29T08:00:00Z", updated_at: "2026-11-30T08:00:00Z", images: [],
       }],
     }));
-    await page.goto("/mining?aoi=area-1&tool=analysis");
-    await expect(panel(page).getByRole("heading", { level: 3, name: "Analysis" })).toBeVisible();
-    if ((geometry as { type: string }).type === "Polygon") await card(page).click();
+    await page.goto("/mining?aoi=area-1");
+    await expect(runsPanel(page)).toBeVisible();
+    if ((geometry as { type: string }).type === "Polygon") await runButton(page).click();
   };
   const form = analysisForm(page);
   const submit = form.getByRole("button", { name: "Run analysis" });
@@ -863,17 +921,16 @@ test("Analysis explains AOIs it can't use, and never suggests dates that could s
   await expect(form).toContainText("the limit is 150 km²");
   await expect(submit).toBeDisabled();
   await open({ type: "Point", coordinates: [82.5, 22.3] }, "2025-11-30", "2026-11-30");
-  await expect(panel(page)).toContainText("Analysis needs an area. This AOI is a point.");
-  await expect(card(page)).toHaveCount(0);
+  await expect(runsPanel(page)).toContainText("This AOI is a point, so it can't be analysed.");
+  await expect(runButton(page)).toHaveCount(0);
   expect(sent).toEqual([]);
 });
 
 test("on a phone, Analysis, its form and its calendar fit", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await loadGevra(page);
-  await openTool(page, "Analysis");
   expect(await overflowsSideways(page)).toBe(false);
-  await card(page).click();
+  await runButton(page).click();
   const form = analysisForm(page);
   await expect(form).toBeVisible();
   await dateButton(form, "Target date").click();
@@ -936,8 +993,9 @@ test("an analysis's results open in a second sidebar beside its card, and both c
   await expect(results).toContainText("1 Mar 2021 – 1 Mar 2024");
   await expect(kpi(page, "Pit area change")).toContainText(Math.abs(result.kpis.pit_expansion_ha).toFixed(1));
   await expect(results.locator(".risk")).toHaveCount(result.risk_flags.length);
-  await expect(results.locator(".cover-list li")).toHaveCount(5);
-  await expect(results.locator(".cover-list li", { hasText: "Active Mine Pit" })).toContainText("509.1 ha · 8.0%");
+  const cover = results.getByRole("region", { name: "Land cover", exact: true }).locator("li");
+  await expect(cover).toHaveCount(5);
+  await expect(cover.filter({ hasText: "Active Mine Pit" })).toContainText("509.1 ha · 8.0%");
   await expect(results.getByRole("button", { name: "Show on map" })).toHaveCount(0); // it's already there
 
   // The cards, results and map are side by side.
@@ -998,7 +1056,6 @@ test("a saved AOI has a card for each run, and each opens its own results beside
   await runCard(page, "Broken").click();
   await expect(results).toContainText("This analysis failed, so it has no results.");
   await expect(results).toContainText("stand-in failure");
-  await expect(results.getByRole("button", { name: "Full report" })).toHaveCount(0);
 
   await runCard(page, "Newest").click();
   await results.getByRole("button", { name: "Show on map" }).click();
@@ -1008,8 +1065,8 @@ test("a saved AOI has a card for each run, and each opens its own results beside
   await page.goBack();
   await expect(results).toHaveCount(0);
   await runCard(page, "Newest").click();
-  await results.getByRole("button", { name: "Full report" }).click();
-  await expect(page).toHaveURL(/\?job=Newest&tool=report$/);
+  await expect(results.getByRole("link", { name: /PDF Audit Dossier/ })).toHaveAttribute("href", /\/jobs\/Newest\//); // its own files
+  await expect(page).toHaveURL(/\?aoi=area-1$/);
 });
 
 test("with a run on the map, choosing another changes the map and results together, and the cards stay put", async ({ page }) => {
@@ -1051,8 +1108,7 @@ test("an area that hasn't been analysed says so, and errors never look like that
   reply = "empty";
   await runsPanel(page).getByRole("button", { name: "Try again" }).click();
   await expect(runsPanel(page)).toContainText("This exact area hasn't been analysed yet.");
-  await runsPanel(page).getByRole("button", { name: "Open Analysis" }).click();
-  await expect(card(page)).toBeVisible();
+  await expect(runButton(page)).toBeVisible();
 
   reply = "one";
   let broken = true;
@@ -1170,10 +1226,6 @@ test("the results share their space with the tool panel, unless there's room for
   await expect(panel(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\?job=[^&]+$/);
   await openTool(page, "Layers");
-  await expect(resultsPanel(page)).toHaveCount(0);
-  await runCards(page).click();
-  await resultsPanel(page).getByRole("button", { name: "Full report" }).click();
-  await expect(panel(page).getByRole("heading", { level: 3, name: "Report", exact: true })).toBeVisible();
   await expect(resultsPanel(page)).toHaveCount(0);
 
   await page.setViewportSize({ width: 1800, height: 900 });
