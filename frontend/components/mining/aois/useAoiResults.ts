@@ -13,8 +13,11 @@ interface Loaded<T> {
   error: string | null;
 }
 
-/** Loads something, and again when `key` or `change` does. If loading it again fails, it keeps what it has. */
-function useLoad<T>(key: string | null, change: string, get: () => Promise<T>) {
+/**
+ * Loads something, and again when `key` or `change` does. If loading it again fails, it keeps what it has. `fits` says
+ * whether what was loaded for an earlier key is right for this one too.
+ */
+function useLoad<T>(key: string | null, change: string, get: () => Promise<T>, fits: (value: T) => boolean = () => false) {
   const [loaded, setLoaded] = useState<Loaded<T> | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -22,13 +25,14 @@ function useLoad<T>(key: string | null, change: string, get: () => Promise<T>) {
     let live = true;
     get().then(
       (value) => { if (live) setLoaded({ key, value, error: null }); },
-      (e: Error) => { if (live) setLoaded((old) => (old?.key === key && old.value ? old : { key, value: null, error: e.message })); },
+      (e: Error) => { if (live) setLoaded((old) => (
+        old?.value && (old.key === key || fits(old.value)) ? { ...old, key } : { key, value: null, error: e.message })); },
     );
     return () => { live = false; };
     // `key` says what `get` loads
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, change, attempt]);
-  const current = loaded?.key === key ? loaded : null;
+  const current = loaded && key && (loaded.key === key || (loaded.value && fits(loaded.value))) ? loaded : null;
   return {
     value: current?.value ?? null, error: current?.error ?? null,
     reload: () => setAttempt((n) => n + 1),
@@ -49,7 +53,9 @@ export interface Runs {
 /** Finds the analyses of the open AOI. Loads them again when `change` does, and while any are still running. */
 export function useRuns(kind: AoiKind | null, id: string | undefined, change: string): Runs {
   const { value: runs, error, reload, retry } = useLoad(kind && id ? `${kind}/${id}` : null, change,
-    () => (kind === "analysis" ? api.sameArea(id!) : exploreApi.analyses(id!)));
+    () => (kind === "analysis" ? api.sameArea(id!) : exploreApi.analyses(id!)),
+    // Every run in the list has the same outline, so opening one of them doesn't change the list.
+    (all) => kind === "analysis" && all.some((run) => run.id === id));
   const running = !!runs?.some(({ status }) => status === "PENDING" || status === "RUNNING");
   useEffect(() => {
     if (!running) return;

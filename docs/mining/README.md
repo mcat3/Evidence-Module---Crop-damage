@@ -49,16 +49,23 @@ The icon strip switches between two sections and links to the home page and Agri
 | **Explore** | Create an AOI and find satellite images of it. See [Explore](#explore) |
 | **AOIs** (opens first) | A table of every analysis, and every AOI saved in Explore. Search or filter it, and click **Name**, **Dates**, **Cloud cover** or **Created On** to sort it. Click a row to open that AOI |
 
-Explore and open AOIs have a sidebar, which can be hidden. An open AOI also has tools on the right of its map. Choose a tool again to close its panel.
+Explore and open AOIs have sidebars, which can be hidden. An open AOI also has tools on the right of its map. Choose a tool again to close its panel.
 
-An open AOI's sidebar has a **card for each analysis** of exactly that area, newest first, because one AOI can have many. Each shows its land cover, name, dates, satellite, cloud cover and when it was started (UTC). Failed and unfinished ones are marked. Areas that only overlap aren't included.
+An open AOI's **first sidebar** has a card for each analysis of exactly that area, newest first, because one AOI can have many. Each looks like an image in Explore, and shows its land cover, target date, baseline date, satellite and when it was started (UTC). Its name is with its results. Failed and unfinished ones are marked. Areas that only overlap aren't included.
 
-Choose a card to open its **results** in the same sidebar: key metrics, risk alerts and land cover on the target date. **Full report** opens the rest, and **All analyses** goes back to the cards.
+Choose a card to open its **results** in a **second sidebar** beside the cards: key metrics, risk alerts and land cover on the target date. **Full report** opens the rest. To close the results, use **✕** or choose the card again.
 
-- **An AOI saved in Explore** starts with the cards and keeps its own map. **Show on map** opens the chosen analysis.
-- **An analysis** starts with its own results. Choosing another one changes the map too, so the results always match it. The card outlined in blue is the one on the map.
+- **An AOI saved in Explore** keeps its own map. **Show on map** opens the chosen analysis.
+- **An analysis** is on the map, so its card is outlined in blue. Choosing another one changes the map too, so the results always match it.
 
-The sidebar starts hidden on small laptops and tablets (861–1239px wide). On phones, it's below the map.
+| Screen width | Layout |
+|--------------|--------|
+| 1700px or more | The cards, results and a tool panel all fit. An analysis starts with its results open |
+| 1101–1699px | Opening the results closes the tool panel, and opening a tool closes the results |
+| 861–1100px | As above, but the results also replace the cards until you close them |
+| 860px or less (phones) | Below the map: the tools, then the cards, then the results |
+
+The sidebars start hidden at 861–1239px.
 
 | Tool | Contents |
 |------|----------|

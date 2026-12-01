@@ -738,6 +738,9 @@ test("an analysis without a baseline opens, and never shows missing results as z
   } }));
   await page.goto("/mining?demo=1"); // page errors fail every test
   await expect(panel(page).locator(".scene-row")).toHaveCount(1);
+  await page.route("**/api/mining/jobs/*/same-area", (route) => route.fulfill({ json: [summary(demo.id, { baseline_date: null })] }));
+  await page.goto("/mining?demo=1"); // reloading would open the real one
+  await runCards(page).click();
   await expect(resultsPanel(page)).toContainText("Risks weren't checked, because this analysis has no baseline date.");
   await expect(resultsPanel(page)).not.toContainText("No risk patterns crossed their thresholds");
   await expect(kpi(page, "Pit area change")).toHaveText("—");
@@ -886,7 +889,13 @@ test("on a phone, Analysis, its form and its calendar fit", async ({ page }) => 
 
 // ---------------------------------------------------------------- an open AOI's sidebar
 
-const resultsPanel = (page: Page) => sidebar(page).getByRole("region", { name: "Analysis results" });
+const runsPanel = (page: Page) => sidebar(page).getByRole("region", { name: "Analyses" });
+const resultsPanel = (page: Page) => page.getByRole("region", { name: "Results", exact: true });
+const runCards = (page: Page) => runsPanel(page).getByRole("list", { name: "Analyses of this area" }).getByRole("button");
+/** Cards don't show their run's name, so this finds one by its ID. */
+const runCard = (page: Page, id: string) => runsPanel(page).locator(`[data-run="${id}"]`);
+const resultsHeading = (page: Page) => resultsPanel(page).getByRole("heading", { name: "Results", exact: true });
+const closeResults = (page: Page) => resultsPanel(page).getByRole("button", { name: "Close results" });
 const kpi = (page: Page, name: string) => resultsPanel(page).locator(".kpi", { hasText: name }).locator(".kpi-value");
 const summary = (id: string, body: object = {}) => ({
   id, status: "SUCCESS", stage: null, is_demo: false, site_name: id, target_date: "2024-03-01", baseline_date: "2021-03-01",
@@ -907,13 +916,22 @@ async function standInResults(page: Page, jobs: ReturnType<typeof summary>[], pi
   }
 }
 
-const runCards = (page: Page) => resultsPanel(page).getByRole("list", { name: "Analyses of this area" }).getByRole("button");
-const backToRuns = (page: Page) => resultsPanel(page).getByRole("button", { name: /^All analyses/ });
-
-test("an analysis's sidebar shows its own results beside the map, and can be hidden", async ({ page }) => {
+/** Opens Gevra, which is in its own list of runs. */
+async function openGevraRuns(page: Page) {
+  const demo = await (await page.request.get("/api/mining/demo")).json();
+  await page.route("**/api/mining/jobs/*/same-area", (route) => route.fulfill({ json: [summary(demo.id, { site_name: demo.site_name })] }));
   await loadGevra(page);
-  const { result } = await (await page.request.get("/api/mining/demo")).json();
+  await expect(page.locator("[data-run]")).toHaveCount(1); // the cards can start hidden
+  return demo;
+}
+
+test("an analysis's results open in a second sidebar beside its card, and both can be hidden", async ({ page }) => {
+  const { result } = await openGevraRuns(page);
   const results = resultsPanel(page);
+  await expect(runCards(page)).toHaveAttribute("aria-current", "true"); // it's on the map
+  await expect(runCards(page)).toHaveAttribute("aria-pressed", "false");
+  await expect(results).toHaveCount(0); // the tool panel has the room
+  await runCards(page).click();
   await expect(results.getByRole("heading", { name: "Gevra Open-Cast Coal Mine, Chhattisgarh" })).toBeVisible();
   await expect(results).toContainText("1 Mar 2021 – 1 Mar 2024");
   await expect(kpi(page, "Pit area change")).toContainText(Math.abs(result.kpis.pit_expansion_ha).toFixed(1));
@@ -922,24 +940,27 @@ test("an analysis's sidebar shows its own results beside the map, and can be hid
   await expect(results.locator(".cover-list li", { hasText: "Active Mine Pit" })).toContainText("509.1 ha · 8.0%");
   await expect(results.getByRole("button", { name: "Show on map" })).toHaveCount(0); // it's already there
 
-  await results.getByRole("button", { name: "Full report" }).click();
-  await expect(panel(page).getByRole("heading", { level: 3, name: "Report", exact: true })).toBeVisible();
-  await results.getByRole("button", { name: "Analyse this AOI" }).click();
-  await expect(card(page)).toBeVisible();
+  // The cards, results and map are side by side.
+  await expect(runCards(page)).toHaveAttribute("aria-pressed", "true");
+  const [cards, shown, mapBox] = [(await sidebar(page).boundingBox())!, (await results.boundingBox())!, (await map(page).boundingBox())!];
+  expect([cards.x, cards.width]).toEqual([56, 303]);
+  expect([shown.x, shown.width]).toEqual([56 + 303, 340]);
+  expect([mapBox.x, mapBox.width]).toEqual([56 + 303 + 340, 1440 - 56 - 303 - 340]);
 
-  const width = async () => (await map(page).boundingBox())!.width;
-  const before = await width();
   await page.getByRole("button", { name: "Hide sidebar" }).click();
-  await expect(results).toBeHidden();
-  await expect.poll(width).toBe(before + 303);
+  await expect(sidebar(page)).toBeHidden();
+  await expect(results).toHaveCount(0);
+  await expect.poll(async () => (await map(page).boundingBox())!.width).toBe(1440 - 56);
   await expect(tab(page, "AOIs")).toHaveAttribute("aria-selected", "true"); // still open
   await page.getByRole("button", { name: "Show sidebar" }).click();
   await expect(results).toBeVisible();
+  await runCards(page).click(); // choosing it again closes it
+  await expect(results).toHaveCount(0);
   await tab(page, "AOIs").click();
-  await expect(sidebar(page)).toBeHidden(); // only open AOIs have results
+  await expect(sidebar(page)).toBeHidden(); // only open AOIs have runs
 });
 
-test("a saved AOI has a card for each run, and each opens its own results in the same sidebar", async ({ page }) => {
+test("a saved AOI has a card for each run, and each opens its own results beside the cards", async ({ page }) => {
   await standInResults(page, [
     summary("Broken", { status: "FAILED", error: "stand-in failure" }),
     summary("Newest", { target_date: "2025-03-01", target_scene_id: "S2C_45QVG_20250301_0_L2A", target_cloud_pct: 1.234 }),
@@ -948,61 +969,74 @@ test("a saved AOI has a card for each run, and each opens its own results in the
   await page.route("**/api/mining/jobs/*/artifacts/target_landcover.png", (route) => route.fulfill({ body: PIXEL, contentType: "image/png" }));
   await page.locator(".aoi-open", { hasText: "North pit" }).click();
   const results = resultsPanel(page);
-  await expect(results).toContainText("3 analyses of this area.");
-  await expect(results.locator(".kpi")).toHaveCount(0); // nothing until one is chosen
+  await expect(runsPanel(page)).toContainText("3 analyses of this area.");
+  await expect(results).toHaveCount(0); // nothing until one is chosen
   await expect(runCards(page)).toHaveText([
-    /Broken.*1 Mar 2021 – 1 Mar 2024.*Failed.*30 Nov 2026, 10:00 UTC/,
-    /Newest.*1 Mar 2021 – 1 Mar 2025.*Sentinel-2C.*1\.23%.*30 Nov 2026, 10:00 UTC/,
-    /Oldest.*Dates: 1 Mar 2024.*29 Nov 2026, 09:05 UTC/,
+    "Target date: 1 Mar 2024Baseline: vs 1 Mar 2021Status: FailedStarted (UTC): 30 Nov 2026, 10:00",
+    "Target date: 1 Mar 2025Baseline: vs 1 Mar 2021Satellite: Sentinel-2CStarted (UTC): 30 Nov 2026, 10:00",
+    "Target date: 1 Mar 2024Baseline: No baselineStarted (UTC): 29 Nov 2026, 09:05", // no name or cloud cover, as the user asked
   ]);
   const pictures = () => runCards(page).locator("img").evaluateAll((all) => all.map((el) => el.getAttribute("src")));
   expect(await pictures()).toEqual(["Newest", "Oldest"].map((id) => `/api/mining/jobs/${id}/artifacts/target_landcover.png`)); // each has its own
 
   for (const [name, pit] of [["Newest", "+12.3"], ["Oldest", "45.6"]]) {
-    await runCards(page).filter({ hasText: name }).click();
-    await expect(results.getByRole("heading", { name })).toBeVisible();
+    await runCard(page, name).click(); // straight from one to the other
+    await expect(results.getByRole("heading", { name, exact: true })).toBeVisible();
     await expect(kpi(page, "Pit area change")).toContainText(pit);
-    await expect(runCards(page)).toHaveCount(0); // it replaces the cards
-    await expect(page).toHaveURL(/\?aoi=area-1&tool=scenes$/); // still the same AOI
-    await expect(backToRuns(page)).toBeFocused();
-    await expect(backToRuns(page)).toHaveText("All analyses (3)");
-    await page.keyboard.press("Enter");
-    await expect(runCards(page)).toHaveCount(3);
-    await expect(runCards(page).filter({ hasText: name })).toBeFocused();
+    await expect(runCards(page)).toHaveCount(3); // they stay
+    await expect(runCards(page).and(page.locator('[aria-pressed="true"]'))).toHaveAttribute("data-run", name); // only this one
+    await expect(page).toHaveURL(/\?aoi=area-1$/); // still the same AOI
+    await expect(resultsHeading(page)).toBeFocused();
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
   }
-  await runCards(page).filter({ hasText: "Broken" }).click();
+  await page.keyboard.press("Tab");
+  await expect(closeResults(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(results).toHaveCount(0);
+  await expect(runCard(page, "Oldest")).toBeFocused();
+
+  await runCard(page, "Broken").click();
   await expect(results).toContainText("This analysis failed, so it has no results.");
   await expect(results).toContainText("stand-in failure");
   await expect(results.getByRole("button", { name: "Full report" })).toHaveCount(0);
 
-  await backToRuns(page).click();
-  await runCards(page).filter({ hasText: "Newest" }).click();
+  await runCard(page, "Newest").click();
   await results.getByRole("button", { name: "Show on map" }).click();
-  await expect(page).toHaveURL(/\?job=Newest&tool=scenes$/);
-  await expect(kpi(page, "Pit area change")).toContainText("+12.3");
+  await expect(page).toHaveURL(/\?job=Newest$/);
+  await expect(kpi(page, "Pit area change")).toContainText("+12.3"); // its results stay open
+  await expect(resultsHeading(page)).toBeFocused();
   await page.goBack();
-  await expect(runCards(page)).toHaveCount(3);
-  await runCards(page).filter({ hasText: "Newest" }).click();
+  await expect(results).toHaveCount(0);
+  await runCard(page, "Newest").click();
   await results.getByRole("button", { name: "Full report" }).click();
   await expect(page).toHaveURL(/\?job=Newest&tool=report$/);
 });
 
-test("with a run on the map, choosing another one changes the map and the results together", async ({ page }) => {
+test("with a run on the map, choosing another changes the map and results together, and the cards stay put", async ({ page }) => {
   await standInResults(page, [summary("Newest"), summary("Oldest")], { Newest: 12.3, Oldest: -45.6 });
   await page.goto("/mining?job=Newest");
-  await expect(kpi(page, "Pit area change")).toContainText("+12.3"); // its results come first
-  await backToRuns(page).click();
-  await expect(runCards(page)).toHaveCount(2);
-  await expect(runCards(page).and(page.locator('[aria-current="true"]'))).toContainText("Newest"); // the one on the map
-  await runCards(page).filter({ hasText: "Newest" }).click();
+  await runCard(page, "Newest").click();
   await expect(kpi(page, "Pit area change")).toContainText("+12.3");
-  await expect(page).toHaveURL(/\?job=Newest/);
-  await backToRuns(page).click();
-  await runCards(page).filter({ hasText: "Oldest" }).click();
-  await expect(page).toHaveURL(/\?job=Oldest/);
+  await runCards(page).first().evaluate((el) => { el.dataset.original = "yes"; });
+  // The next list never arrives, so the cards must come from this one.
+  await page.route("**/api/mining/jobs/Oldest/same-area", () => {});
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/mining/jobs/Oldest", async (route) => {
+    await held;
+    return route.fallback();
+  });
+  await runCard(page, "Oldest").click();
+  await expect(page.getByText("Loading analysis…")).toBeVisible();
+  await expect(kpi(page, "Pit area change")).toContainText("+12.3"); // still matches the map
+  await expect(page).toHaveURL(/\?job=Newest$/);
+  release();
+  await expect(page).toHaveURL(/\?job=Oldest$/);
   await expect(kpi(page, "Pit area change")).toContainText("45.6");
   await expect(page.getByRole("heading", { level: 2, name: "Oldest" })).toBeVisible();
   await expect.poll(async () => (await imagesOn(map(page))).join()).toContain("/jobs/Oldest/");
+  await expect(runCards(page).and(page.locator('[aria-current="true"]'))).toHaveAttribute("data-run", "Oldest");
+  await expect(runsPanel(page).locator('[data-original="yes"]')).toHaveCount(1); // the same cards
 });
 
 test("an area that hasn't been analysed says so, and errors never look like that", async ({ page }) => {
@@ -1012,13 +1046,12 @@ test("an area that hasn't been analysed says so, and errors never look like that
     reply === "fail" ? route.fulfill({ status: 503, json: { detail: "stand-in problem" } })
       : route.fulfill({ json: reply === "one" ? [summary("Newest")] : [] })));
   await page.locator(".aoi-open", { hasText: "North pit" }).click();
-  const results = resultsPanel(page);
-  await expect(results.getByRole("alert")).toContainText("This area's analyses couldn't be loaded. stand-in problem");
-  await expect(results).not.toContainText("hasn't been analysed");
+  await expect(runsPanel(page).getByRole("alert")).toContainText("This area's analyses couldn't be loaded. stand-in problem");
+  await expect(runsPanel(page)).not.toContainText("hasn't been analysed");
   reply = "empty";
-  await results.getByRole("button", { name: "Try again" }).click();
-  await expect(results).toContainText("This exact area hasn't been analysed yet.");
-  await results.getByRole("button", { name: "Open Analysis" }).click();
+  await runsPanel(page).getByRole("button", { name: "Try again" }).click();
+  await expect(runsPanel(page)).toContainText("This exact area hasn't been analysed yet.");
+  await runsPanel(page).getByRole("button", { name: "Open Analysis" }).click();
   await expect(card(page)).toBeVisible();
 
   reply = "one";
@@ -1027,10 +1060,51 @@ test("an area that hasn't been analysed says so, and errors never look like that
     broken ? route.fulfill({ status: 503, json: { detail: "stand-in problem" } }) : route.fallback()));
   await page.reload();
   await runCards(page).click();
-  await expect(results.getByRole("alert")).toContainText("These results couldn't be loaded. stand-in problem");
+  await expect(resultsPanel(page).getByRole("alert")).toContainText("These results couldn't be loaded. stand-in problem");
   broken = false;
-  await results.getByRole("button", { name: "Try again" }).click();
+  await resultsPanel(page).getByRole("button", { name: "Try again" }).click();
   await expect(kpi(page, "Pit area change")).toContainText("+12.3");
+});
+
+test("each line of a card fits, even with the longest dates", async ({ page }) => {
+  await standInResults(page, [
+    summary("Long", { baseline_date: "2024-09-28", target_date: "2026-09-28", created_at: "2026-09-28T20:48:00Z", target_scene_id: "S2C_45QVG_20260928_0_L2A" }),
+    summary("Broken", { status: "FAILED" }),
+  ]);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/mining?aoi=area-1");
+    await expect(runCards(page)).toHaveCount(2);
+    const lines = await runCards(page).locator(".job-fact, .job-fact > span:last-child").evaluateAll((all) => all.map((el) => (
+      { text: el.textContent, fits: el.scrollWidth <= el.clientWidth || getComputedStyle(el).display === "inline", height: el.getBoundingClientRect().height })));
+    expect(lines.filter(({ fits, height }) => !fits || height > 16), `${width}px wide`).toEqual([]);
+    const heights = await runCards(page).evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height));
+    expect(new Set(heights).size, `${width}px wide`).toBe(1); // whatever their status
+  }
+});
+
+test("runs and Explore's images use the same card", async ({ page }) => {
+  await standInResults(page, [summary("Newest", { target_scene_id: "S2C_45QVG_20250301_0_L2A" })]);
+  await page.route("**/api/mining/explore/search", (route) => route.fulfill({
+    json: { images: [savedImage("NEW", "2026-11-25T05:00:00Z")], truncated: false, checked: 1 },
+  }));
+  /** The sizes, spacing and text of a card. Only the space for Explore's menu should be different. */
+  const look = (cardButton: ReturnType<typeof runCards>) => cardButton.evaluate((el) => {
+    const style = (selector: string, ...names: string[]) => {
+      const found = selector ? el.querySelector(selector)! : el;
+      return names.map((name) => `${selector} ${name}: ${getComputedStyle(found).getPropertyValue(name)}`);
+    };
+    const { width, height } = el.getBoundingClientRect();
+    return [width, height, ...style("", "grid-template-columns", "column-gap", "padding", "border-radius", "border-top-width"),
+      ...style(".job-thumb", "width", "height", "border-radius"), ...style(".job-text", "row-gap", "font-size", "line-height", "color"),
+      ...style(".job-fact", "column-gap", "font-weight"), ...style(".job-fact svg", "width", "height", "color")];
+  });
+  await page.locator(".aoi-open", { hasText: "North pit" }).click();
+  const run = await look(runCard(page, "Newest"));
+  await tab(page, "Explore").click();
+  const image = sidebar(page).locator(".image-item");
+  await expect(image).toHaveCount(1);
+  expect(await look(image)).toEqual(run);
 });
 
 test("a running analysis's card and results update when it finishes", async ({ page }) => {
@@ -1046,7 +1120,6 @@ test("a running analysis's card and results update when it finishes", async ({ p
   await expect(resultsPanel(page)).toContainText("The results will appear here when the analysis finishes.");
   job.status = "SUCCESS";
   await expect(kpi(page, "Pit area change")).toContainText("86.0");
-  await backToRuns(page).click();
   await expect(runCards(page)).not.toContainText("In progress");
 });
 
@@ -1059,11 +1132,12 @@ test("slow replies never show one run's or AOI's results as another's", async ({
     return route.fallback();
   });
   await page.locator(".aoi-open", { hasText: "North pit" }).click();
-  const results = resultsPanel(page);
-  await runCards(page).filter({ hasText: "Slow" }).click();
-  await expect(results).toContainText("Loading results…");
-  await backToRuns(page).click();
-  await runCards(page).filter({ hasText: "Quick" }).click();
+  await runCard(page, "Quick").click();
+  await expect(kpi(page, "Pit area change")).toContainText("+12.3");
+  await runCard(page, "Slow").click();
+  await expect(resultsPanel(page)).toContainText("Loading results…");
+  await expect(resultsPanel(page).locator(".kpi")).toHaveCount(0); // not Quick's
+  await runCard(page, "Quick").click();
   await expect(kpi(page, "Pit area change")).toContainText("+12.3");
   release();
   await page.waitForTimeout(800);
@@ -1076,34 +1150,96 @@ test("slow replies never show one run's or AOI's results as another's", async ({
     return route.fulfill({ json: [summary("Quick")] });
   });
   await page.reload();
-  await expect(results).toContainText("Loading analyses…");
+  await expect(runsPanel(page)).toContainText("Loading analyses…");
   await page.route("**/api/mining/jobs/Failed", (route) => route.fulfill({ json: {
     ...newJob(), id: "Failed", site_name: "Failed", status: "FAILED", error: "stand-in failure",
   } }));
   await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button").click();
   await page.locator(".aoi-open", { hasText: "Failed" }).click();
-  await expect(results).toContainText("This analysis failed, so it has no results.");
+  await expect(page.getByRole("heading", { level: 2, name: "Failed" })).toBeVisible();
   releaseList();
   await page.waitForTimeout(800);
-  await expect(results).toContainText("This analysis failed, so it has no results.");
-  await expect(results.locator(".kpi")).toHaveCount(0);
-  await backToRuns(page).click();
   await expect(runCards(page)).toHaveCount(0); // not North pit's
 });
 
-test("the sidebar starts hidden on small laptops, and is below the map on phones", async ({ page }) => {
-  await page.setViewportSize({ width: 1180, height: 800 });
-  await loadGevra(page);
-  await expect(resultsPanel(page)).toBeHidden();
-  await page.getByRole("button", { name: "Show sidebar" }).click();
+test("the results share their space with the tool panel, unless there's room for both", async ({ page }) => {
+  await openGevraRuns(page);
+  await expect(panel(page)).toBeVisible();
+  await runCards(page).click();
   await expect(resultsPanel(page)).toBeVisible();
+  await expect(panel(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\?job=[^&]+$/);
+  await openTool(page, "Layers");
+  await expect(resultsPanel(page)).toHaveCount(0);
+  await runCards(page).click();
+  await resultsPanel(page).getByRole("button", { name: "Full report" }).click();
+  await expect(panel(page).getByRole("heading", { level: 3, name: "Report", exact: true })).toBeVisible();
+  await expect(resultsPanel(page)).toHaveCount(0);
+
+  await page.setViewportSize({ width: 1800, height: 900 });
+  await loadGevra(page);
+  await expect(resultsPanel(page)).toBeVisible(); // it opens with the page
+  await expect(resultsHeading(page)).not.toBeFocused(); // but doesn't take focus
+  await openTool(page, "Layers");
+  await expect(resultsPanel(page)).toBeVisible();
+  await page.waitForTimeout(1500);
+  const [image, left, right] = [(await boxOnMap(map(page), "image-target_rgb.png"))!, (await map(page).boundingBox())!, (await panel(page).boundingBox())!];
+  expect(image.x).toBeGreaterThan(left.x); // all of the AOI is between them
+  expect(image.x + image.width).toBeLessThan(right.x);
+});
+
+test("opening the results keeps the whole AOI in view, or the user's zoom", async ({ page }) => {
+  await openGevraRuns(page);
+  await page.waitForTimeout(1500);
+  const box = async () => (await boxOnMap(map(page), "image-target_rgb.png"))!;
+  const inView = async () => {
+    const [image, frame] = [await box(), (await map(page).boundingBox())!];
+    return image.x >= frame.x && image.x + image.width <= frame.x + frame.width && image.y >= frame.y && image.y + image.height <= frame.y + frame.height;
+  };
+  expect(await inView()).toBe(true);
+  await runCards(page).click();
+  await page.waitForTimeout(1000);
+  expect(await inView()).toBe(true);
+  await closeResults(page).click();
+  await page.waitForTimeout(1000);
+  expect(await inView()).toBe(true);
+
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await page.waitForTimeout(600);
+  }
+  const { width } = await box();
+  await runCards(page).click();
+  await page.waitForTimeout(1000);
+  expect(Math.abs((await box()).width - width)).toBeLessThan(2);
+});
+
+test("on smaller screens, the results replace the cards or go below them", async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 800 });
+  await openGevraRuns(page);
+  await expect(runsPanel(page)).toBeHidden();
+  await page.getByRole("button", { name: "Show sidebar" }).click();
+  await expect(runCards(page)).toBeVisible();
+
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await runCards(page).click();
+  await expect(resultsPanel(page)).toBeVisible();
+  await expect(runCards(page)).toBeHidden();
+  expect((await resultsPanel(page).boundingBox())!.x).toBe(56);
+  expect((await map(page).boundingBox())!.width).toBe(1000 - 56 - 340);
+  await closeResults(page).click();
+  await expect(runCards(page)).toBeFocused();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await loadGevra(page);
+  await page.reload();
   await expect(resultsPanel(page)).toBeVisible();
-  const [tools, results] = [(await panel(page).boundingBox())!, (await resultsPanel(page).boundingBox())!];
-  expect(results.y).toBeGreaterThanOrEqual(tools.y + tools.height);
+  const [tools, cards, results] = [(await panel(page).boundingBox())!, (await runsPanel(page).boundingBox())!, (await resultsPanel(page).boundingBox())!];
+  expect(cards.y).toBeGreaterThanOrEqual(tools.y + tools.height);
+  expect(results.y).toBeGreaterThanOrEqual(cards.y + cards.height);
   expect(await overflowsSideways(page)).toBe(false);
+  await runCards(page).click(); // closes them
+  await runCards(page).click();
+  await expect(resultsHeading(page)).toBeInViewport(); // it scrolls down to them
 });
 
 test("a saved AOI uses its cropped images on the map, in Scenes, on the timeline and for downloads", async ({ page }) => {

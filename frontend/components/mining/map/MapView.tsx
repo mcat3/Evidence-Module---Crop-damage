@@ -44,6 +44,8 @@ export interface MapViewProps {
   covered: number;
   /** Height in pixels that the timeline covers at the bottom. */
   coveredBelow: number;
+  /** Opening or closing the results changes the map's width. */
+  resultsShown: boolean;
   /** Keeps both dates loaded and switches between them, so there is no gap. `singleRole` is the chosen one. */
   timeline: boolean;
   /** On the timeline, reports which date is on the map. The old one stays until the next has loaded. */
@@ -387,6 +389,23 @@ export default function MapView(props: MapViewProps) {
     // only when the timeline opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, coveredBelow]);
+
+  // If all of the AOI could be seen, it's fitted to the new width. Otherwise the user has zoomed in, so nothing moves.
+  const { resultsShown } = props;
+  const resultsWere = useRef(resultsShown);
+  useEffect(() => {
+    if (!map || resultsWere.current === resultsShown) return;
+    resultsWere.current = resultsShown;
+    if (!latestTarget.current) return;
+    const area = geometryBounds(latestTarget.current);
+    const view = map.getBounds();
+    const visible = view.contains(area.getSouthWest()) && view.contains(area.getNorthEast());
+    const width = map.getCanvas().clientWidth;
+    map.resize();
+    if (visible && map.getCanvas().clientWidth !== width) {
+      map.fitBounds(area, { padding: padding({ right: covered, below: coveredBelow }), maxZoom: 15, duration: 300 });
+    }
+  }, [map, resultsShown, covered, coveredBelow]);
 
   return (
     <>

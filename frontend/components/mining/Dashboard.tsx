@@ -3,6 +3,7 @@
 import { ArrowUpDown, ListFilter, Search } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { useServiceStatus } from "@/components/AppStatus";
 import { Button, Note, Spinner } from "@/components/common";
@@ -27,7 +28,6 @@ import Analysis from "./aois/Analysis";
 import AnalysisDialog, { type AnalysisStart } from "./aois/AnalysisDialog";
 import AoiDetail from "./aois/AoiDetail";
 import AoiMenu, { type AoiActions } from "./aois/AoiMenu";
-import AoiResultsPanel from "./aois/AoiResultsPanel";
 import AoiTable from "./aois/AoiTable";
 import AoiToolbar from "./aois/AoiToolbar";
 import IndexLegend from "./aois/IndexLegend";
@@ -35,6 +35,8 @@ import Overview from "./aois/Overview";
 import SceneDialog from "./aois/SceneDialog";
 import Scenes from "./aois/Scenes";
 import Timeline from "./aois/Timeline";
+import ResultsSidebar from "./aois/ResultsSidebar";
+import RunsPanel from "./aois/RunsPanel";
 import { useRuns } from "./aois/useAoiResults";
 import { useImageStatus, useIndices } from "./aois/useIndices";
 import Visualization from "./aois/Visualization";
@@ -92,8 +94,11 @@ const MIN_WIDTH_BESIDE_PANEL = 1100;
 /** Space the timeline takes up at the bottom of the map. On phones, it's below the map instead. */
 const TIMELINE_HEIGHT = 215;
 const PHONE_WIDTH = 860;
-/** An open AOI's results start hidden on screens narrower than this, where they'd leave little room for the map. Phones show them below it. */
-const RESULTS_WIDTH = 1240;
+/** An open AOI's runs start hidden on screens narrower than this, where they'd leave little room for the map. Phones show them below it. */
+const RUNS_WIDTH = 1240;
+/** Below this, opening the results closes the tool panel, and the other way round. Phones have room, because they're below each other. */
+const BOTH_WIDTH = 1700;
+const roomForBoth = () => window.innerWidth >= BOTH_WIDTH || window.innerWidth <= PHONE_WIDTH;
 
 const ignore = () => {};
 
@@ -112,6 +117,8 @@ interface Visit {
   tool?: Tool | null;
   /** False when the address is already right, such as after Back. */
   push?: boolean;
+  /** Opens an analysis's results too, because the user chose it from the runs. */
+  results?: boolean;
 }
 
 function aoiUrl(kind: AoiKind | null, id?: string, tool?: Tool | null) {
@@ -152,11 +159,14 @@ export default function Dashboard() {
   const listing = section === "aois" && !opened;
   const showing = section === "aois" ? opened : null;
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  /** The sidebar of an open AOI. Null until it's shown or hidden, so it depends on the screen at first. */
-  const [resultsChoice, setResultsChoice] = useState<boolean | null>(null);
-  const resultsOpen = !!showing && (resultsChoice ?? (window.innerWidth >= RESULTS_WIDTH || window.innerWidth <= PHONE_WIDTH));
+  /** The sidebars of an open AOI. Null until they're shown or hidden, so it depends on the screen at first. */
+  const [runsChoice, setRunsChoice] = useState<boolean | null>(null);
+  const runsOpen = !!showing && (runsChoice ?? (window.innerWidth >= RUNS_WIDTH || window.innerWidth <= PHONE_WIDTH));
+  /** The run in the second sidebar. `byUser` is false if it opened with its page. */
+  const [chosenRun, setChosenRun] = useState<{ id: string; byUser: boolean } | null>(null);
+  const resultsShown = runsOpen && !!chosenRun;
   const exploring = section === "explore";
-  const sidebarShown = exploring ? sidebarOpen : resultsOpen;
+  const sidebarShown = exploring ? sidebarOpen : runsOpen;
   const explore = useExplore(exploring, listing);
   const { setFocus } = explore;
   /** Null until changed: open at first, except on phones, where it would cover the map. */
@@ -214,6 +224,7 @@ export default function Dashboard() {
     setSection("aois");
     setOpened(kind);
     setTool(next);
+    if (next && !roomForBoth()) setChosenRun(null);
     setDrawTool("off");
     setUrl(aoiUrl(kind, id, next), push ? "pushState" : "replaceState");
   }, []);
@@ -223,7 +234,8 @@ export default function Dashboard() {
       setMode("single");
       setSingleRole("target");
       setIndex(null);
-    }
+      setChosenRun({ id: next.id, byUser: !!options.results });
+    } else if (options.results) setChosenRun({ id: next.id, byUser: true });
     openedId.current = next.id;
     setJob(next);
     enter("analysis", next.id, options);
@@ -271,6 +283,7 @@ export default function Dashboard() {
     if (openedId.current !== id) {
       setMode("single");
       setIndex(null);
+      setChosenRun(null);
     }
     openedId.current = id;
     setOpenArea(next);
@@ -327,7 +340,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     sidebarBody.current?.scrollTo({ top: 0 });
-  }, [section, opened, job?.id, openArea?.area.id]);
+  }, [section, opened]);
 
   const toggleVector = (v: VectorLayer) =>
     setVectors((cur) => {
@@ -339,6 +352,7 @@ export default function Dashboard() {
 
   const chooseTool = (next: Tool | null) => {
     setTool(next);
+    if (next && !roomForBoth()) setChosenRun(null);
     const id = opened === "saved" ? openArea?.area.id : job?.id;
     if (opened && id) setUrl(aoiUrl(opened, id, next), "replaceState");
   };
@@ -389,7 +403,7 @@ export default function Dashboard() {
   };
 
   const toggleSidebar = () => {
-    if (showing) return setResultsChoice(!resultsOpen);
+    if (showing) return setRunsChoice(!runsOpen);
     setDrawTool("off");
     setSidebarOpen(!sidebarOpen);
   };
@@ -608,6 +622,21 @@ export default function Dashboard() {
   const title = showing === "analysis" ? job?.site_name : showing === "saved" ? openArea?.area.name : null;
   const openId = showing === "saved" ? openArea?.area.id : job?.id;
   const runs = useRuns(showing, openId, `${run?.id} ${run?.status}`);
+  /** Puts a run and its results on the page. On narrower screens, there's no room for a tool panel too. */
+  const openRun = (id: string) => void openAoi("analysis", id, { results: true, tool: roomForBoth() ? tool : null });
+  /** Opens a run's results, or closes them if they're open. */
+  const chooseRun = (id: string) => {
+    if (chosenRun?.id === id) return setChosenRun(null);
+    // With a run on the map, another one's results would be beside the wrong map. So this opens both.
+    if (showing === "analysis" && id !== job?.id) return openRun(id);
+    if (!roomForBoth()) chooseTool(null);
+    setChosenRun({ id, byUser: true });
+  };
+  /** Closes the results, and goes back to their card. Some screens only show it once they've closed. */
+  const closeResults = () => {
+    flushSync(() => setChosenRun(null));
+    if (chosenRun) document.querySelector<HTMLElement>(`[data-run="${CSS.escape(chosenRun.id)}"]`)?.focus();
+  };
   const openReport = (id: string) => {
     if (showing === "analysis" && id === job?.id) chooseTool("report");
     else void openAoi("analysis", id, { tool: "report" });
@@ -631,11 +660,11 @@ export default function Dashboard() {
         area: openArea.area.geometry, image: areaImage && drawn(areaImage), onArea: ignore, onView: ignore, onShown: setFrameShown,
         nearby: timeline ? datedImages.slice(Math.max(0, frameIndex - 1), frameIndex + 2).map(drawn) : null,
       } : null;
-  const covered = showing && tool && window.innerWidth >= (resultsOpen ? RESULTS_WIDTH : MIN_WIDTH_BESIDE_PANEL) ? PANEL_WIDTH : 0;
+  const covered = showing && tool && window.innerWidth >= (resultsShown ? BOTH_WIDTH : runsOpen ? RUNS_WIDTH : MIN_WIDTH_BESIDE_PANEL) ? PANEL_WIDTH : 0;
   const coveredBelow = timeline && window.innerWidth > PHONE_WIDTH ? TIMELINE_HEIGHT : 0;
 
   return (
-    <main className="mining-app" data-sidebar={sidebarShown ? "open" : "closed"}
+    <main className="mining-app" data-sidebar={sidebarShown ? "open" : "closed"} data-results={resultsShown ? "open" : "closed"}
       data-view={listing ? "aois" : showing ? "aoi" : section}>
       <Rail section={section} open={sidebarShown} onSelect={goTo}
         onToggle={exploring || showing ? toggleSidebar : null} />
@@ -672,14 +701,18 @@ export default function Dashboard() {
               onOpenAoi={(id) => void openSaved(id)} />
           </div>
           {showing && title && (
-            <section aria-label="Analysis results">
-              <AoiResultsPanel key={openId} name={title} job={showing === "analysis" ? job : null} list={runs}
-                size={showing === "analysis" ? jobSize : openArea!.area.geometry.type === "Point" ? "Point" : areaSize(openArea!.area.geometry)}
-                onOpen={(id) => void openAoi("analysis", id)} onReport={openReport} onAnalyse={() => chooseTool("analysis")} />
-            </section>
+            <RunsPanel name={title} list={runs} onMap={showing === "analysis" ? job!.id : null} chosen={chosenRun?.id ?? null}
+              size={showing === "analysis" ? jobSize : openArea!.area.geometry.type === "Point" ? "Point" : areaSize(openArea!.area.geometry)}
+              onChoose={chooseRun} onAnalyse={() => chooseTool("analysis")} />
           )}
         </div>
       </div>
+
+      {resultsShown && chosenRun && (
+        <ResultsSidebar key={chosenRun.id} id={chosenRun.id} status={runs.runs?.find(({ id }) => id === chosenRun.id)?.status}
+          job={showing === "analysis" ? job : null} takeFocus={chosenRun.byUser}
+          onOpen={() => openRun(chosenRun.id)} onReport={() => openReport(chosenRun.id)} onClose={closeResults} />
+      )}
 
       <div className="map-area" ref={mapArea}>
         {/* The map stays loaded behind the AOIs page, but can't be used. */}
@@ -688,7 +721,7 @@ export default function Dashboard() {
             swipe={comparing} singleRole={singleRole} swipeRatio={ratio}
             drawTool={drawTool} onDrawToolChange={setDrawTool}
             focus={explore.focus} covered={covered} explore={exploreMap} coveredBelow={coveredBelow}
-            timeline={timeline && showing === "analysis"} onRoleShown={setFrameShown} />
+            resultsShown={resultsShown} timeline={timeline && showing === "analysis"} onRoleShown={setFrameShown} />
 
           {exploring && explore.moved && drawTool === "off" && (
             <div className="map-search">

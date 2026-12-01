@@ -1,12 +1,13 @@
 "use client";
 
 import { Calendar, Check, Cloud, Copy, EllipsisVertical, ImageDown, Info, Satellite, SquareDashed, X } from "lucide-react";
-import { memo, useState } from "react";
+import { memo } from "react";
 
 import { MENU_ITEM } from "@/components/common";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { imageDate, measure, type ExploreImage } from "@/lib/mining/explore";
 import Fact from "../Fact";
+import ImageCard from "../ImageCard";
 
 export type ImageAction = "choose" | "remove" | "copy" | "export" | "create-area" | "info";
 
@@ -22,25 +23,15 @@ export default memo(function ImageRow({ image, marked, ticked, removable, canCre
   cropped: boolean;
   onAction: (action: ImageAction, image: ExploreImage) => void;
 }) {
-  const [failed, setFailed] = useState(false);
   const label = `${image.platform}, ${imageDate(image)}`;
   return (
     <li className="image-row">
-      <button type="button" className="image-item" aria-pressed={marked} title={image.id} onClick={() => onAction("choose", image)}>
-        <span className="job-thumb">
-          {!failed && (
-            // eslint-disable-next-line @next/next/no-img-element -- drawn on request by the image service
-            <img src={image.thumbnail} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
-          )}
-          {failed && <span className="image-failed">No preview</span>}
-          {ticked && <span className="image-tick"><Check aria-hidden /></span>}
-        </span>
-        <span className="job-text">
-          <Fact Icon={Calendar} label="Date">{imageDate(image)}</Fact>
-          <Fact Icon={Satellite} label="Satellite">{image.platform}</Fact>
-          {image.cloud !== null && <Fact Icon={Cloud} label="Cloud coverage">{measure(image.cloud, "%")}</Fact>}
-        </span>
-      </button>
+      <ImageCard picture={image.thumbnail} badge={ticked && <span className="image-tick"><Check aria-hidden /></span>}
+        aria-pressed={marked} title={image.id} onClick={() => onAction("choose", image)}>
+        <Fact Icon={Calendar} label="Date">{imageDate(image)}</Fact>
+        <Fact Icon={Satellite} label="Satellite">{image.platform}</Fact>
+        {image.cloud !== null && <Fact Icon={Cloud} label="Cloud coverage">{measure(image.cloud, "%")}</Fact>}
+      </ImageCard>
       {removable && (
         <button type="button" className="image-remove" aria-label={`Remove ${label}`} title="Remove"
           onClick={() => onAction("remove", image)}>

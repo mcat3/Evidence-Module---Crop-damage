@@ -6,15 +6,17 @@
   --rail-w: 56px;
   --topbar-h: 49px;
   --sidebar-w: 303px;
+  --results-w: 0px;
 
   font-size: 12px; line-height: 16px;
   .muted { color: var(--muted-foreground); }
 
   /* ---------- app shell: icon strip | top bar over (sidebar | map) ---------- */
   display: grid; height: 100dvh;
-  grid-template: var(--topbar-h) minmax(0, 1fr) / var(--rail-w) var(--sidebar-w) minmax(0, 1fr);
-  grid-template-areas: "rail top top" "rail side map";
+  grid-template: var(--topbar-h) minmax(0, 1fr) / var(--rail-w) var(--sidebar-w) var(--results-w) minmax(0, 1fr);
+  grid-template-areas: "rail top top top" "rail side results map";
   &[data-sidebar="closed"] { --sidebar-w: 0px; }
+  &[data-results="open"] { --results-w: 340px; }
   [hidden] { display: none !important; }
 
   .rail {
@@ -51,6 +53,8 @@
 
   .sidebar { grid-area: side; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
   .sidebar-head { flex: none; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border); }
+  .results-sidebar { grid-area: results; }
+  .sidebar-head h3 { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.084px; }
   .sidebar-tools { display: flex; gap: 2px; margin-left: auto; }
   .tool-button { position: relative; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; color: var(--muted-foreground); }
   .tool-button svg { width: var(--icon); height: var(--icon); }
@@ -119,9 +123,6 @@
   .results-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .results-group { display: grid; gap: 8px; margin-top: 6px; }
   .results-empty { display: grid; justify-items: start; gap: 8px; }
-  .results-back { display: flex; align-items: center; gap: 4px; height: 24px; margin-left: -4px; padding-right: 6px; border-radius: 4px; font-weight: 500; }
-  .results-back:hover { background: var(--secondary); }
-  .results-back svg { width: var(--icon); height: var(--icon); }
   .cover-list { display: grid; gap: 10px; }
   .cover-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
   .cover-value { color: var(--muted-foreground); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -229,13 +230,12 @@
   .image-item[aria-pressed="true"] { border-color: var(--primary); }
   .image-item .job-text { padding-right: 30px; }
   .image-item[aria-current="true"] { border-color: var(--primary); }
-  .run-row .job-text { padding-right: 4px; }
-  .run-row .job-fact { align-items: flex-start; }
-  .run-row .job-fact svg { margin-top: 2px; }
-  .run-row .job-fact > span:last-child { white-space: normal; }
-  .run-row .image-failed svg { width: 24px; height: 24px; }
+  .run-row .image-item[aria-pressed="true"] { background: var(--primary-soft); }
+  .run-row .job-text { padding-right: 0; } /* there's no menu */
+  .run-row .image-failed svg { width: 20px; height: 20px; }
   .run-status { color: var(--primary-ink); }
   .run-status[data-status="failed"] { color: var(--destructive-ink); }
+  .run-status .job-fact svg { color: inherit; }
   .image-failed { display: grid; place-items: center; height: 100%; font-size: 11px; color: var(--muted-foreground); }
   .image-tick, .image-remove { position: absolute; top: 6px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: #fff; }
   .image-tick { left: 6px; background: var(--primary); }
@@ -467,6 +467,11 @@
   .empty { display: flex; flex-direction: column; gap: 12px; }
 
   /* ---------- responsive ---------- */
+  @media (min-width: 861px) and (max-width: 1100px) {
+    /* Not enough room for both sidebars, so the results replace the runs until they're closed. */
+    &[data-results="open"] { --sidebar-w: 0px; }
+    &[data-results="open"] #mining-sidebar { display: none; }
+  }
   @media (max-width: 860px) {
     /* Phones: top bar, map, the sections as a row of icons, then the open section. */
     &, &[data-sidebar="closed"] { display: flex; flex-direction: column; height: auto; min-height: 100dvh; }
@@ -478,6 +483,7 @@
     }
     .rail-tabs, .rail-apps { display: flex; gap: 6px; }
     .sidebar { order: 4; border-right: 0; }
+    .results-sidebar { order: 5; border-top: 1px solid var(--border); }
     .sidebar-body { overflow: visible; }
     .map-caption, .map-readout { display: none; }
     .swipe-label { font-size: 11px; }
