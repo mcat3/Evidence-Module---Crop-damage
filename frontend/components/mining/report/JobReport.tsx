@@ -25,6 +25,7 @@ export default function JobReport({ job }: { job: Job }) {
   const r = job.result!;
   const { baseline, target } = r.scenes;
   const coreg = r.validation.qa_checks.coregistration;
+  const change = r.change_detection;
   return (
     <div className="report">
       <div className="report-head">
@@ -47,7 +48,7 @@ export default function JobReport({ job }: { job: Job }) {
           </div>
         </div>
         <div className="report-meta">
-          AOI {fixed((job.aoi_area_ha ?? 0) / 100, 1)} km² · cloud {fixed(baseline?.aoi_cloud_pct ?? 0)}% / {fixed(target?.aoi_cloud_pct ?? 0)}%
+          AOI {fixed((job.aoi_area_ha ?? 0) / 100, 1)} km² · cloud {baseline && `${fixed(baseline.aoi_cloud_pct)}% / `}{fixed(target.aoi_cloud_pct)}%
           · runtime {fixed(r.pipeline_runtime_s, 0)} s
         </div>
       </div>
@@ -56,8 +57,8 @@ export default function JobReport({ job }: { job: Job }) {
         <KpiGrid result={r} />
       </Section>
 
-      <Section title="Risk alerts" aside={`${r.risk_flags.length} flagged`}>
-        <RiskAlerts flags={r.risk_flags} />
+      <Section title="Risk alerts" aside={change ? `${r.risk_flags.length} flagged` : "Not checked"}>
+        {change ? <RiskAlerts flags={r.risk_flags} /> : <p className="muted">Risks weren&apos;t checked, because this analysis has no baseline date.</p>}
       </Section>
 
       <Section title="Evidence & integrity" aside="SHA-256">
@@ -68,14 +69,17 @@ export default function JobReport({ job }: { job: Job }) {
         <MineralChart hs={r.hyperspectral} />
       </Section>
 
-      <Section title="Land-cover change" aside={`${fixed(r.change_detection.comparable_area_ha, 0)} ha compared`}>
-        <LandCoverChange result={r} />
+      <Section title="Land-cover change" aside={change ? `${fixed(change.comparable_area_ha, 0)} ha compared` : "Not measured"}>
+        {change ? <LandCoverChange change={change} legend={r.class_legend} />
+          : <p className="muted">Change wasn&apos;t measured, because this analysis has no baseline date.</p>}
       </Section>
 
       <Section title="Validation audit">
         <dl className="qa-list">
           <dt>Co-registration (FFT phase corr.)</dt>
-          <dd className={coreg.pass ? "ok" : "bad"}>{coreg.pass ? "✓" : "✕"} {fixed(coreg.shift_px, 3)} px ({fixed(coreg.shift_m, 2)} m)</dd>
+          {coreg ? (
+            <dd className={coreg.pass ? "ok" : "bad"}>{coreg.pass ? "✓" : "✕"} {fixed(coreg.shift_px, 3)} px ({fixed(coreg.shift_m, 2)} m)</dd>
+          ) : <dd>Not checked: no baseline</dd>}
           <dt>Cloud-free AOI</dt>
           <dd>{Object.entries(r.validation.per_date).map(([k, v]) => `${k} ${fixed(v.cloud_free_aoi_pct)}%`).join(" · ")}</dd>
           <dt>Low-confidence pixels (&lt; 70%)</dt>

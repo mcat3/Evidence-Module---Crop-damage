@@ -110,7 +110,7 @@ function SaveForm({ explore, onBusy }: { explore: Explore; onBusy: (busy: boolea
         {" "}It doesn&apos;t start an analysis.
         {" "}{area?.type !== "Polygon" ? "A point can't be analysed."
           : polygonAreaKm2(area) > MAX_KM2 ? `This AOI is too large to analyse: the limit is ${MAX_KM2} km².`
-            : "To start one, open the saved AOI and choose Run analysis."}
+            : "To start one, open the saved AOI and choose Analysis."}
       </p>
       {error && (
         <Note tone="danger" role="alert" action={failed.length > 0 && (

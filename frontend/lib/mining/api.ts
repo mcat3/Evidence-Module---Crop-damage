@@ -3,16 +3,17 @@ import type { FeatureCollection, Polygon } from "geojson";
 export type JobState = "PENDING" | "RUNNING" | "SUCCESS" | "FAILED";
 export type LatLng = [number, number];
 
+/** The values that compare two dates are missing if there's no baseline. */
 export interface Kpis {
-  pit_expansion_ha: number;
-  pit_expansion_pct: number | null;
-  overburden_change_ha: number;
-  vegetation_change_ha: number;
-  vegetation_lost_to_mining_ha: number;
-  new_stockpiles_detected: number;
+  pit_expansion_ha?: number;
+  pit_expansion_pct?: number | null;
+  overburden_change_ha?: number;
+  vegetation_change_ha?: number;
+  vegetation_lost_to_mining_ha?: number;
+  new_stockpiles_detected?: number;
   mean_confidence_pct: number;
   evidence_reliability_grade: "HIGH" | "MEDIUM" | "LOW";
-  risk_flag_count: number;
+  risk_flag_count?: number;
 }
 
 export interface RiskFlag {
@@ -54,12 +55,13 @@ export interface JobResult {
   kpis: Kpis;
   risk_flags: RiskFlag[];
   risk_metrics: Record<string, number>;
+  /** Null if there's no baseline. Risks aren't checked then either, so `risk_flags` being empty doesn't mean there are none. */
   change_detection: {
     per_class: Record<string, ClassChange>;
     comparable_area_ha: number;
     vegetation_lost_to_mining_ha: number;
-  };
-  land_cover_area_ha: Record<"baseline" | "target", Record<string, number>>;
+  } | null;
+  land_cover_area_ha: { baseline?: Record<string, number>; target: Record<string, number> };
   scenes: { baseline?: Scene; target: Scene };
   image_bounds_wgs84: [LatLng, LatLng];
   image_corners_wgs84?: { top_left: LatLng; top_right: LatLng; bottom_left: LatLng; bottom_right: LatLng } | null;
@@ -68,7 +70,7 @@ export interface JobResult {
     grade: string;
     reasons: string[];
     per_date: Record<string, { mean_confidence: number; low_confidence_pct: number; cloud_free_aoi_pct: number }>;
-    qa_checks: { coregistration: { shift_m: number; shift_px: number; pass: boolean }; comparable_area_pct: number };
+    qa_checks: { coregistration?: { shift_m: number; shift_px: number; pass: boolean }; comparable_area_pct?: number };
   };
   hyperspectral: {
     data_source: string;

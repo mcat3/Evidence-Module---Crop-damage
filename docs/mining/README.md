@@ -55,12 +55,12 @@ Explore has a sidebar, which can be hidden. An open AOI has a full-size map, wit
 |------|----------|
 | **Overview** | ID, area, satellites, dates and position, with a GeoJSON download |
 | **Scenes** | The AOI's images. Click one to show it on the map, view its details, or download the image shown |
+| **Analysis** | What can be run on this AOI, with a description of what it does. See below |
 | **Layers** (analyses only) | Basemap, swipe or single date, imagery, opacity, overlays and legends |
 | **Report** (analyses only) | Full report, integrity check and downloads |
 | **Compare** (AOIs with two or more dated images) | **Single** shows one image, **Swipe** (analyses only) puts both dates side by side, and **Timeline** moves through the images by date |
-| **Run analysis** | Analyses the open AOI without drawing it again. See below |
 
-**Run analysis** asks for a name and dates, then saves the result as a new analysis. The open AOI never changes. An AOI saved in Explore starts with its own date range. If those dates are 30 days apart or less, both could use the same image, so the suggested baseline is a year before the target date instead. An analysis starts with the dates it used before. You can change any of these. For each date, the pipeline picks its own Sentinel-2 image from up to 15 days before or after, so it may not use the images in Scenes. AOIs over 150 km² and points can't be analysed, and the form says why.
+**Analysis** has one card, **Mining activity**, because every run does all the steps. Choose **ⓘ** to see what they are. After an analysis, the card shows its land cover. Choosing the card asks for a name and dates, then saves the result as a new analysis. The open AOI never changes. An AOI saved in Explore starts with its own date range. If those dates are 30 days apart or less, both could use the same image, so the suggested baseline is a year before the target date instead. An analysis starts with the dates it used before. You can change any of these. For each date, the pipeline picks its own Sentinel-2 image from up to 15 days before or after, so it may not use the images in Scenes. AOIs over 150 km² and points can't be analysed, and Analysis or its form says why. Without a baseline date, change isn't measured and risks aren't checked. The report says so.
 
 **Timeline** has one bar per image, oldest first. The bars are all the same width, and the line below them gives the real number of days since the first image. Hover to preview a date. To choose an image, click, drag, use the arrow keys or press **Play**. The heading always describes the image on the map: it doesn't change until the next image has loaded, and Play waits for it. Shapes found on an analysis's target date, such as new stockpiles, are hidden on the baseline image. An analysis only has its two dates, while an AOI saved in Explore has every image saved with it.
 
@@ -71,7 +71,7 @@ Use **AOIs** at the top, or the browser's Back button, to return to the table. T
 Analyses can't be renamed, because their sealed evidence includes the name. AOIs can't be deleted from the site yet. The map buttons change the background, zoom to the current area, and zoom in and out.
 
 - **Upload:** in **Explore**, the area is searched straight away. **Draw AOI** and **Upload AOI** on the AOIs page also use Explore. If it already has an unsaved AOI, they show that instead, and ask you to save or discard it first. Choose a GeoJSON file (up to 1 MB) with exactly one polygon in longitude and latitude (WGS84). The browser checks the file and uses only the area's outline. Explore sends that outline to our API, which searches Microsoft's Planetary Computer with it. No analysis starts until you run one.
-- **Gevra Open-Cast Coal Mine** on the AOIs page is the showcase (2021 vs 2024). Links: `/mining?demo=1` for the showcase, `/mining?job=<id>` for an analysis, and `/mining?aoi=<id>` for an AOI saved in Explore. Add `&tool=overview`, `scenes`, `layers` or `report` to choose the panel. The default is scenes, and saved AOIs only have the first two.
+- **Gevra Open-Cast Coal Mine** on the AOIs page is the showcase (2021 vs 2024). Links: `/mining?demo=1` for the showcase, `/mining?job=<id>` for an analysis, and `/mining?aoi=<id>` for an AOI saved in Explore. Add `&tool=overview`, `scenes`, `visualization`, `analysis`, `layers` or `report` to choose the panel. The default is scenes, and saved AOIs only have the first four.
 - **Split-screen swipe:** choose **Swipe** in Compare to compare baseline and target imagery. In Layers, turn on True-color RGB, False-color SWIR, NDVI or the ML classification raster, then drag the divider. ML land-classification polygons swipe with the comparison. Mineral tags, new stockpiles and low-confidence zones are target-date products, so they show on the target side only.
 - **Basemaps:** Esri World Imagery, and OpenFreeMap's Positron style (OpenStreetMap data). Neither needs an API key. Maps need a browser with WebGL 2.
 - **Raster placement:** the pipeline renders rasters on a UTM grid, which is rotated relative to lon/lat. The dashboard places each raster through its true corner coordinates (`image_corners_wgs84`) with an affine transform, so imagery and vector polygons stay registered.
@@ -79,11 +79,11 @@ Analyses can't be renamed, because their sealed evidence includes the name. AOIs
   - the 6 core KPIs, risk alerts, the SAM mineral breakdown, land-cover change and the validation audit
   - **Verify Cryptographic Integrity**, which re-hashes every artifact stored in MinIO
   - PDF dossier and evidence JSON downloads
-- **Custom AOI:** to analyse an AOI in the table, open it and use **Run analysis**. For a new area, draw or upload it in Explore (up to 150 km²), select at least one image and save it. Then choose **Open AOI** and **Run analysis**. A stage tracker follows the Celery worker, and the results open automatically when it finishes (usually a few minutes, mostly spent downloading imagery).
+- **Custom AOI:** to analyse an AOI in the table, open it and choose **Mining activity** in **Analysis**. For a new area, draw or upload it in Explore (up to 150 km²), select at least one image and save it. Then choose **Open AOI**, **Analysis** and **Mining activity**. A stage tracker follows the Celery worker, and the results open automatically when it finishes (usually a few minutes, mostly spent downloading imagery).
 
 ## Explore
 
-Explore finds public satellite images. It doesn't start analyses. To analyse an AOI, save it, open it and use **Run analysis**.
+Explore finds public satellite images. It doesn't start analyses. To analyse an AOI, save it, open it and use **Analysis**.
 
 1. Opening Explore searches the part of the map you can see. After you move the map, choose **Search this area** to search again. Click an image to see it on the map.
 2. Create an AOI by drawing a rectangle, circle, point or polygon, or by uploading a file. Its size is shown inside it on the map, or just above it if it's too small to fit. It is searched straight away, and again whenever you change the filters.

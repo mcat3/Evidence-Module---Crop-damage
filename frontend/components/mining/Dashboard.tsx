@@ -17,12 +17,13 @@ import {
 import { suggestDates } from "@/lib/mining/analysis";
 import { api, artifactUrl, type Job, type JobSummary, type Scene } from "@/lib/mining/api";
 import {
-  IMAGE_SORTS, areaSize, exploreApi, exportImage, imageKey, saveFile, type ExploreImage, type ImageSort, type SavedArea,
+  IMAGE_SORTS, areaSize, exploreApi, exportImage, imageKey, saveFile, type Area, type ExploreImage, type ImageSort, type SavedArea,
 } from "@/lib/mining/explore";
 import { fixed } from "@/lib/mining/format";
 import type { RasterLayer, Role, VectorLayer } from "@/lib/mining/layers";
 import { MAX_UPLOAD_BYTES, parseAoi } from "@/lib/mining/upload";
 import { areaSource, indexUrl, jobSource, type SpectralIndex } from "@/lib/mining/visualize";
+import Analysis from "./aois/Analysis";
 import AnalysisDialog, { type AnalysisStart } from "./aois/AnalysisDialog";
 import AoiDetail from "./aois/AoiDetail";
 import AoiMenu, { type AoiActions } from "./aois/AoiMenu";
@@ -81,8 +82,8 @@ function SortMenu<T extends string>({ value, options, onChange }: {
   );
 }
 
-const ANALYSIS_TOOLS: Tool[] = ["overview", "scenes", "visualization", "layers", "report"];
-const SAVED_TOOLS: Tool[] = ["overview", "scenes", "visualization"];
+const ANALYSIS_TOOLS: Tool[] = ["overview", "scenes", "visualization", "analysis", "layers", "report"];
+const SAVED_TOOLS: Tool[] = ["overview", "scenes", "visualization", "analysis"];
 /** Space the panel takes up on the right of the map, unless the screen is too narrow to keep the AOI beside it. */
 const PANEL_WIDTH = 500;
 const MIN_WIDTH_BESIDE_PANEL = 1100;
@@ -502,6 +503,17 @@ export default function Dashboard() {
   );
   const shownFile = result && !index && !comparing && raster !== "none" ? result.layers[raster]?.[roleShown] : undefined;
 
+  const analyse = (button: HTMLElement, start: AnalysisStart) => {
+    setAnalyseButton(button);
+    setAnalysing({ start, visit: visit.current });
+  };
+  const analysisPanel = (area: Area | null, picture: string | null, start: Omit<AnalysisStart, "area">) => (
+    <Analysis picture={picture} unavailable={!area ? "This AOI has no outline, so it can't be analysed."
+      : area.type === "Point" ? "Analysis needs an area. This AOI is a point. Draw an area around it in Explore." : null}
+      onChoose={(button) => { if (area?.type === "Polygon") analyse(button, { area, ...start }); }} />
+  );
+  const landCover = result?.layers.landcover?.target;
+
   const analysisPanels = job && {
     overview: (
       <Overview id={job.id} name={job.site_name} area={job.aoi_geojson} rows={[
@@ -524,6 +536,8 @@ export default function Dashboard() {
       })} />
     ) : unfinished("images"),
     visualization: result ? visualization(jobSource(job.id, roleShown), null) : unfinished("indices"),
+    analysis: analysisPanel(job.aoi_geojson, landCover ? artifactUrl(job.id, landCover) : null,
+      { name: job.site_name, target: job.target_date, baseline: job.baseline_date }),
     layers: (
       <LayerPanel result={result} basemap={basemap} onBasemap={setBasemap} raster={raster} index={index?.name ?? null}
         onRaster={(next) => { setIndex(null); setRaster(next); }}
@@ -566,12 +580,10 @@ export default function Dashboard() {
     visualization: visualization(savedSource, savedSource ? null
       : openArea.area.geometry.type === "Point" ? "Indices need an area. This AOI is a point."
         : areaImage ? "Indices only work with Sentinel-2 images. Choose one in Scenes." : "This AOI has no images to show."),
+    analysis: analysisPanel(openArea.area.geometry, null,
+      { name: openArea.area.name, ...suggestDates(openArea.area.start_date, openArea.area.end_date) }),
   };
 
-  const analyse = (button: HTMLElement, start: AnalysisStart) => {
-    setAnalyseButton(button);
-    setAnalysing({ start, visit: visit.current });
-  };
   /** Opens the new analysis. If the user has gone somewhere else, it only shows its progress there. */
   const analysisStarted = (started: Job) => {
     if (analysing?.visit === visit.current) show(started);
@@ -697,18 +709,13 @@ export default function Dashboard() {
           {job && (
             <div className="aoi-tools-view" hidden={showing !== "analysis"}>
               <AoiDetail id="analysis" tools={ANALYSIS_TOOLS} tool={tool} onTool={chooseTool} download={download} panels={analysisPanels!}
-                compare={scenes?.baseline ? { modes: ["single", "swipe", "timeline"], mode, onMode: chooseMode } : null}
-                onAnalyse={(button) => analyse(button, { area: job.aoi_geojson, name: job.site_name, target: job.target_date, baseline: job.baseline_date })} />
+                compare={scenes?.baseline ? { modes: ["single", "swipe", "timeline"], mode, onMode: chooseMode } : null} />
             </div>
           )}
           {openArea && showing === "saved" && (
             <div className="aoi-tools-view">
               <AoiDetail id="saved" tools={SAVED_TOOLS} tool={tool} onTool={chooseTool} download={download} panels={savedPanels!}
-                compare={datedImages.length > 1 ? { modes: ["single", "timeline"], mode: timeline ? mode : "single", onMode: chooseMode } : null}
-                onAnalyse={(button) => analyse(button, {
-                  area: openArea.area.geometry, name: openArea.area.name,
-                  ...suggestDates(openArea.area.start_date, openArea.area.end_date),
-                })} />
+                compare={datedImages.length > 1 ? { modes: ["single", "timeline"], mode: timeline ? mode : "single", onMode: chooseMode } : null} />
             </div>
           )}
         </div>

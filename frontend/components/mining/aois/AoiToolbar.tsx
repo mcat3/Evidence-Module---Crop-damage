@@ -64,7 +64,7 @@ export default function AoiToolbar({ filters, onFilters }: {
               tags stockpile mineralogy with a spectral angle mapper, and seals the result in a SHA-256 evidence package.
             </p>
             <ol className="grid list-decimal gap-1 pl-4 text-muted-foreground">
-              <li>Draw or upload an AOI in Explore, choose an image and save it. Open it, then choose Run analysis.</li>
+              <li>Draw or upload an AOI in Explore, choose an image and save it. Open it, then choose Mining activity in Analysis.</li>
               <li>Open an analysis, then use Compare to swipe between its two dates.</li>
               <li>Toggle RGB, SWIR, NDVI, ML polygons and mineral tags in Layers.</li>
               <li>Verify the evidence hashes and download the PDF dossier in Report.</li>

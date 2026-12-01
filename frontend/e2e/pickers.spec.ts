@@ -6,7 +6,7 @@ const calendar = (page: Page, label: string) => page.getByRole("dialog", { name:
 const day = (page: Page, date: string) => page.locator(`button[data-day="${date}"]`);
 const combobox = (page: Page, name: string) => page.getByRole("combobox", { name });
 
-/** Opens Run analysis for a saved AOI whose dates go past today, so its target date is today. */
+/** Opens the analysis form for a saved AOI whose dates go past today, so its target date is today. */
 async function openRun(page: Page) {
   const geometry = { type: "Polygon", coordinates: [[[82.5, 22.3], [82.54, 22.3], [82.54, 22.34], [82.5, 22.34], [82.5, 22.3]]] };
   await page.route("**/api/mining/explore/images", (route) => route.fulfill({ json: { images: [], missing: [] } }));
@@ -14,8 +14,8 @@ async function openRun(page: Page) {
     id: "area-1", name: "North pit", geometry, satellite: "sentinel-2", start_date: "2020-01-01", end_date: "2099-01-01",
     max_cloud: 100, frequency: "all", frequency_days: null, updated_at: "2026-11-30T08:00:00Z", images: [],
   }] }));
-  await page.goto("/mining?aoi=area-1");
-  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
+  await page.goto("/mining?aoi=area-1&tool=analysis");
+  await page.getByRole("button", { name: /^Mining activity, / }).click();
   await expect(dateButton(page, "Target date")).toBeVisible();
 }
 

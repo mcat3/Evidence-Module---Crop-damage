@@ -26,7 +26,7 @@ const map = (page: Page) => page.locator(".tp-map.maplibregl-map");
 const baseline = (page: Page) => page.locator(".tp-baseline");
 const panel = (page: Page) => page.locator(".aoi-panel:visible");
 const legend = (page: Page) => page.getByRole("region", { name: "Index on the map" });
-const rows = (page: Page) => panel(page).locator(".index-row");
+const rows = (page: Page) => panel(page).getByRole("list", { name: "Indices" }).locator(".index-row");
 const choose = (page: Page, name: string) => panel(page).getByRole("button", { name: new RegExp(`^${name}, `) }).click();
 const toolButton = (page: Page, name: string) =>
   page.getByRole("group", { name: "AOI tools" }).getByRole("button", { name, exact: true });

@@ -28,6 +28,14 @@ async function openTool(page: Page, name: string) {
   await expect(panel(page).getByRole("heading", { level: 3, name, exact: true })).toBeVisible();
 }
 
+const card = (page: Page) => panel(page).getByRole("button", { name: /^Mining activity, / });
+
+/** Opens the Analysis panel, then the form. */
+async function openAnalysis(page: Page) {
+  await openTool(page, "Analysis");
+  await card(page).click();
+}
+
 async function compare(page: Page, mode: "Single" | "Swipe" | "Timeline" = "Swipe") {
   await toolButton(page, "Compare").click();
   await page.getByRole("menuitemradio", { name: mode }).click();
@@ -112,7 +120,7 @@ test("every control can be found", async ({ page }) => {
   }
 
   await loadGevra(page);
-  for (const name of ["Overview", "Scenes", "Layers", "Report", "Compare", "Run analysis"]) await expect(toolButton(page, name)).toBeVisible();
+  for (const name of ["Overview", "Scenes", "Analysis", "Layers", "Report", "Compare"]) await expect(toolButton(page, name)).toBeVisible();
   await openTool(page, "Layers");
   for (const name of ["Satellite (Esri)", "Streets (OpenFreeMap)", "Split-screen swipe", "Single date", "Timeline"]) {
     await expect(panel(page).getByRole("radio", { name })).toBeVisible();
@@ -285,7 +293,7 @@ test("borders are light and thin, but switches and checkboxes are still easy to 
     await page.keyboard.press("Escape");
 
     await loadGevra(page);
-    await toolButton(page, "Run analysis").click();
+    await openAnalysis(page);
     await page.getByLabel("Compare with a baseline date").uncheck();
     await expect.poll(() => border('[data-slot="input"]')).toBe(`0.5px ${field}`);
     await page.getByLabel("Site name").focus();
@@ -676,18 +684,80 @@ async function standInStart(page: Page, hold: Promise<void> = Promise.resolve())
   return sent;
 }
 
-test("Run analysis is right after Compare, and analyses a saved AOI without drawing it again", async ({ page }) => {
+test("Analysis is right below Visualization, with a card like its ones that says what it does", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
   await standInAois(page);
   const sent = await standInStart(page);
   await page.locator(".aoi-open", { hasText: "North pit" }).click();
   const buttons = page.getByRole("group", { name: "AOI tools" }).getByRole("button");
-  await expect(buttons.nth(-2)).toHaveAccessibleName("Compare");
-  await expect(buttons.last()).toHaveAccessibleName("Run analysis");
-  const [compareBox, runBox] = [(await buttons.nth(-2).boundingBox())!, (await buttons.last().boundingBox())!];
-  expect([runBox.x, runBox.width, runBox.height]).toEqual([compareBox.x, compareBox.width, compareBox.height]);
+  const names = () => buttons.evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")));
+  await expect.poll(names).toEqual(["Overview", "Scenes", "Visualization", "Analysis", "Compare"]);
+  const [above, below] = [(await toolButton(page, "Visualization").boundingBox())!, (await toolButton(page, "Analysis").boundingBox())!];
+  expect([below.x, below.y, below.width]).toEqual([above.x, above.y + above.height + 8, above.width]);
 
-  await buttons.last().click();
+  await openTool(page, "Analysis");
+  await expect(page).toHaveURL(/\?aoi=area-1&tool=analysis$/);
+  await expect(panel(page).getByRole("list", { name: "Analyses" }).getByRole("listitem")).toHaveCount(1);
+  await expect(card(page)).toContainText("Maps pits, stockpiles, vegetation, water and roads");
+  await expect(card(page).locator("svg")).toBeVisible(); // nothing has been analysed, so there's no picture
+  const about = card(page).locator(".analysis-about");
+  expect(await about.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true); // not cut off
+  await panel(page).getByRole("button", { name: "About Mining activity" }).click();
+  const details = page.getByRole("dialog", { name: "About Mining activity" });
+  for (const text of ["Land cover", "simulated hyperspectral data, so it isn't a measurement", "Change and Risks need a baseline date", "isn't a measure of accuracy"]) {
+    await expect(details).toContainText(text);
+  }
+  await page.keyboard.press("Escape");
+  await expect(analysisForm(page)).toHaveCount(0); // reading about it doesn't open the form
+  await page.reload();
+  await expect(card(page)).toBeVisible();
+  expect(sent).toEqual([]);
+
+  await page.goto("/mining?demo=1&tool=analysis"); // the stand-in table doesn't have Gevra
+  await expect.poll(names).toEqual(["Overview", "Scenes", "Visualization", "Analysis", "Layers", "Report", "Compare"]);
+  const picture = await card(page).locator(".index-preview").evaluate((el) => (el as HTMLElement).style.backgroundImage);
+  expect(picture).toContain("target_landcover.png"); // this analysis's own result
+  const url = /url\("(.+)"\)/.exec(picture)![1];
+  expect((await page.request.get(url)).headers()["content-type"]).toBe("image/png");
+  await expect(card(page).locator("svg")).toHaveCount(0);
+});
+
+test("an analysis without a baseline opens, and never shows missing results as zero or safe", async ({ page }) => {
+  const demo = await (await page.request.get("/api/mining/demo")).json();
+  const { result } = demo;
+  const only = (layers: Record<string, unknown>) => Object.fromEntries(Object.entries(layers).filter(([name]) => name !== "new_stockpiles")
+    .map(([name, files]) => [name, typeof files === "object" ? { target: (files as { target: string }).target } : files]));
+  await page.route("**/api/mining/demo", (route) => route.fulfill({ json: {
+    ...demo, baseline_date: null,
+    result: {
+      ...result, change_detection: null, risk_flags: [], risk_metrics: {}, layers: only(result.layers),
+      kpis: { mean_confidence_pct: 90, evidence_reliability_grade: "MEDIUM" },
+      scenes: { target: result.scenes.target }, land_cover_area_ha: { target: result.land_cover_area_ha.target },
+      validation: { ...result.validation, qa_checks: {}, per_date: { target: result.validation.per_date.target } },
+    },
+  } }));
+  await page.goto("/mining?demo=1"); // page errors fail every test
+  await expect(panel(page).locator(".scene-row")).toHaveCount(1);
+  await openTool(page, "Report");
+  await expect(panel(page)).toContainText("Risks weren't checked, because this analysis has no baseline date.");
+  await expect(panel(page)).toContainText("Change wasn't measured, because this analysis has no baseline date.");
+  await expect(panel(page)).not.toContainText("No risk patterns crossed their thresholds");
+  await expect(panel(page)).toContainText("Not checked: no baseline");
+  await expect(panel(page).locator(".kpi", { hasText: "Needs a baseline date" })).toHaveCount(4);
+  for (const name of ["Pit area change", "Overburden change", "Vegetation lost to mining", "New stockpiles"]) {
+    await expect(panel(page).locator(".kpi", { hasText: name }).locator(".kpi-value")).toHaveText("—");
+  }
+  await expect(panel(page).locator(".report-meta")).not.toContainText("% /"); // no cloud value for a missing image
+  await openAnalysis(page);
+  await expect(analysisForm(page).getByLabel("Compare with a baseline date")).not.toBeChecked();
+});
+
+test("Analysis can analyse a saved AOI without drawing it again", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
+  await standInAois(page);
+  const sent = await standInStart(page);
+  await page.locator(".aoi-open", { hasText: "North pit" }).click();
+  await openAnalysis(page);
   const form = analysisForm(page);
   await expect(form.getByLabel("Site name")).toHaveValue("North pit");
   await expect(dateButton(form, "Baseline date")).toHaveText("30 Nov 2025"); // the AOI's date range
@@ -695,10 +765,10 @@ test("Run analysis is right after Compare, and analyses a saved AOI without draw
   await expect(form).toContainText("may not use the images in Scenes");
   await page.keyboard.press("Escape");
   await expect(form).toHaveCount(0);
-  await expect(buttons.last()).toBeFocused();
+  await expect(card(page)).toBeFocused();
   expect(sent).toEqual([]); // opening and closing it starts nothing
 
-  await buttons.last().click();
+  await card(page).click();
   await chooseDate(page, form, "Baseline date", "2024-11-20");
   await expect(form).toBeVisible();
   await form.getByRole("button", { name: "Run analysis" }).click();
@@ -720,7 +790,7 @@ test("an analysis can be run again on the same area, starting with its own dates
   const sent = await standInStart(page);
   await loadGevra(page);
   const job = await (await page.request.get("/api/mining/demo")).json();
-  await toolButton(page, "Run analysis").click();
+  await openAnalysis(page);
   const form = analysisForm(page);
   await expect(form.getByLabel("Site name")).toHaveValue(job.site_name);
   await form.getByLabel("Compare with a baseline date").uncheck();
@@ -734,7 +804,7 @@ test("an analysis is only sent once, and its reply doesn't move the user if they
   await standInAois(page);
   const sent = await standInStart(page, new Promise<void>((resolve) => { release = resolve; }));
   await page.locator(".aoi-open", { hasText: "North pit" }).click();
-  await toolButton(page, "Run analysis").click();
+  await openAnalysis(page);
   const form = analysisForm(page);
   const submit = form.getByRole("button", { name: "Run analysis" });
   await submit.click();
@@ -754,7 +824,7 @@ test("an analysis is only sent once, and its reply doesn't move the user if they
   expect(sent).toHaveLength(2); // the first one failed
 });
 
-test("Run analysis explains AOIs it can't use, and never suggests dates that could share an image", async ({ page }) => {
+test("Analysis explains AOIs it can't use, and never suggests dates that could share an image", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
   await standInAois(page);
   const sent = await standInStart(page);
@@ -766,9 +836,9 @@ test("Run analysis explains AOIs it can't use, and never suggests dates that cou
         frequency_days: null, created_at: "2026-11-29T08:00:00Z", updated_at: "2026-11-30T08:00:00Z", images: [],
       }],
     }));
-    await page.goto("/mining?aoi=area-1");
-    await toolButton(page, "Run analysis").click();
-    await expect(analysisForm(page)).toBeVisible();
+    await page.goto("/mining?aoi=area-1&tool=analysis");
+    await expect(panel(page).getByRole("heading", { level: 3, name: "Analysis" })).toBeVisible();
+    if ((geometry as { type: string }).type === "Polygon") await card(page).click();
   };
   const form = analysisForm(page);
   const submit = form.getByRole("button", { name: "Run analysis" });
@@ -787,15 +857,17 @@ test("Run analysis explains AOIs it can't use, and never suggests dates that cou
   await expect(form).toContainText("the limit is 150 km²");
   await expect(submit).toBeDisabled();
   await open({ type: "Point", coordinates: [82.5, 22.3] }, "2025-11-30", "2026-11-30");
-  await expect(form).toContainText("this AOI is a point");
-  await expect(submit).toHaveCount(0);
+  await expect(panel(page)).toContainText("Analysis needs an area. This AOI is a point.");
+  await expect(card(page)).toHaveCount(0);
   expect(sent).toEqual([]);
 });
 
-test("on a phone, Run analysis and its calendar fit", async ({ page }) => {
+test("on a phone, Analysis, its form and its calendar fit", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await loadGevra(page);
-  await toolButton(page, "Run analysis").click();
+  await openTool(page, "Analysis");
+  expect(await overflowsSideways(page)).toBe(false);
+  await card(page).click();
   const form = analysisForm(page);
   await expect(form).toBeVisible();
   await dateButton(form, "Target date").click();

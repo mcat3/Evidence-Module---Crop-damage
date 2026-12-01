@@ -128,6 +128,9 @@
   .index-text { display: grid; gap: 4px; padding-right: 28px; }
   .index-text strong { font-size: 14px; line-height: 20px; font-weight: 500; }
   .index-text small { display: -webkit-box; overflow: hidden; color: var(--muted-foreground); font-size: 12px; line-height: 16px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .analysis-preview { display: grid; place-items: center; background-position: center; background-size: cover; color: var(--primary); }
+  .analysis-preview svg { width: 24px; height: 24px; }
+  .index-text .analysis-about { display: block; }
   .index-row .index-info { position: absolute; top: 6px; right: 6px; }
   .index-legend { display: grid; gap: 6px; padding: 8px 12px 12px; border-radius: 4px; }
   .index-legend header { display: flex; align-items: center; justify-content: space-between; margin-right: -4px; }
