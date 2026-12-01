@@ -84,7 +84,7 @@ export default function AoiTable({ rows, total, sort, onSort, actions }: {
         </TableBody>
       </Table>
       <p className="aoi-count" role="status">
-        {total === 0 ? "No AOIs yet. Draw or upload one to start an analysis."
+        {total === 0 ? "No AOIs yet. Draw or upload one to get started."
           : rows.length === 0 ? "No AOIs match your search or filters."
             : rows.length < total && `Showing ${rows.length} of ${total} AOIs.`}
       </p>

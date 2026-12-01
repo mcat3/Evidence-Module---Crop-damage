@@ -42,15 +42,14 @@ Change ports and credentials with the `MINING_*` values in `.env` (see `.env.exa
 
 ## Dashboard
 
-The icon strip switches between three sections and links to the home page and AgriProof. Job progress, errors and the offline message show in every section.
+The icon strip switches between two sections and links to the home page and AgriProof. Job progress, errors and the offline message show in every section.
 
 | Section | Contents |
 |---------|----------|
 | **Explore** | Create an AOI and find satellite images of it. See [Explore](#explore) |
 | **AOIs** (opens first) | A table of every analysis, and every AOI saved in Explore. Search or filter it, and click **Name**, **Dates**, **Cloud cover** or **Created On** to sort it. Click a row to open that AOI |
-| **New** | Draw or upload an area, set the dates and start an analysis |
 
-Explore and New have a sidebar, which can be hidden. An open AOI has a full-size map, with tools on the right. Choose a tool again to close its panel.
+Explore has a sidebar, which can be hidden. An open AOI has a full-size map, with tools on the right. Choose a tool again to close its panel.
 
 | Tool | Contents |
 |------|----------|
@@ -65,13 +64,13 @@ Explore and New have a sidebar, which can be hidden. An open AOI has a full-size
 
 **Timeline** has one bar per image, oldest first. The bars are all the same width, and the line below them gives the real number of days since the first image. Hover to preview a date. To choose an image, click, drag, use the arrow keys or press **Play**. The heading always describes the image on the map: it doesn't change until the next image has loaded, and Play waits for it. Shapes found on an analysis's target date, such as new stockpiles, are hidden on the baseline image. An analysis only has its two dates, while an AOI saved in Explore has every image saved with it.
 
-If the site is updated while a tab is open, the tab shows **A new version of Solaris is available** within about a minute, or when you return to it. It never refreshes by itself. If refreshing would clear an unsaved AOI in Explore, or an area in New or Agri, it says so and asks first. **Later** hides the message for 15 minutes.
+If the site is updated while a tab is open, the tab shows **A new version of Solaris is available** within about a minute, or when you return to it. It never refreshes by itself. If refreshing would clear an unsaved AOI in Explore, or an area in Agri, it says so and asks first. **Later** hides the message for 15 minutes.
 
 Use **AOIs** at the top, or the browser's Back button, to return to the table. The **⋯** menu copies a link to the AOI. For an AOI saved in Explore, it can also open it there for editing. Opening one of these sends its image IDs to Microsoft's Planetary Computer to get their details. Its cropped images come from our own storage, but a point's images come from Microsoft.
 
 Analyses can't be renamed, because their sealed evidence includes the name. AOIs can't be deleted from the site yet. The map buttons change the background, zoom to the current area, and zoom in and out.
 
-- **Upload:** in **Explore**, the area is searched straight away. **Draw AOI** and **Upload AOI** on the AOIs page open **New**, which can also upload files. Choose a GeoJSON file (up to 1 MB) with exactly one polygon in longitude and latitude (WGS84). The browser checks the file, and only the area's outline is added to the map. Outside Explore, nothing is sent until you start an analysis.
+- **Upload:** in **Explore**, the area is searched straight away. **Draw AOI** and **Upload AOI** on the AOIs page also use Explore. If it already has an unsaved AOI, they show that instead, and ask you to save or discard it first. Choose a GeoJSON file (up to 1 MB) with exactly one polygon in longitude and latitude (WGS84). The browser checks the file and uses only the area's outline. Explore sends that outline to our API, which searches Microsoft's Planetary Computer with it. No analysis starts until you run one.
 - **Gevra Open-Cast Coal Mine** on the AOIs page is the showcase (2021 vs 2024). Links: `/mining?demo=1` for the showcase, `/mining?job=<id>` for an analysis, and `/mining?aoi=<id>` for an AOI saved in Explore. Add `&tool=overview`, `scenes`, `layers` or `report` to choose the panel. The default is scenes, and saved AOIs only have the first two.
 - **Split-screen swipe:** choose **Swipe** in Compare to compare baseline and target imagery. In Layers, turn on True-color RGB, False-color SWIR, NDVI or the ML classification raster, then drag the divider. ML land-classification polygons swipe with the comparison. Mineral tags, new stockpiles and low-confidence zones are target-date products, so they show on the target side only.
 - **Basemaps:** Esri World Imagery, and OpenFreeMap's Positron style (OpenStreetMap data). Neither needs an API key. Maps need a browser with WebGL 2.
@@ -80,11 +79,11 @@ Analyses can't be renamed, because their sealed evidence includes the name. AOIs
   - the 6 core KPIs, risk alerts, the SAM mineral breakdown, land-cover change and the validation audit
   - **Verify Cryptographic Integrity**, which re-hashes every artifact stored in MinIO
   - PDF dossier and evidence JSON downloads
-- **Custom AOI:** to analyse an AOI in the table, open it and use **Run analysis**. For a new area, in New, draw a rectangle or polygon (Terra Draw), choose the dates and run a live job. A stage tracker follows the Celery worker, and the results open automatically when it finishes (usually a few minutes, mostly spent downloading imagery).
+- **Custom AOI:** to analyse an AOI in the table, open it and use **Run analysis**. For a new area, draw or upload it in Explore (up to 150 km²), select at least one image and save it. Then choose **Open AOI** and **Run analysis**. A stage tracker follows the Celery worker, and the results open automatically when it finishes (usually a few minutes, mostly spent downloading imagery).
 
 ## Explore
 
-Explore finds public satellite images. It doesn't start analyses, and its AOI is separate from the one in **New**.
+Explore finds public satellite images. It doesn't start analyses. To analyse an AOI, save it, open it and use **Run analysis**.
 
 1. Opening Explore searches the part of the map you can see. After you move the map, choose **Search this area** to search again. Click an image to see it on the map.
 2. Create an AOI by drawing a rectangle, circle, point or polygon, or by uploading a file. Its size is shown inside it on the map, or just above it if it's too small to fit. It is searched straight away, and again whenever you change the filters.

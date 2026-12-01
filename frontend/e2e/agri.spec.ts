@@ -142,6 +142,56 @@ test("editing a loaded area changes what is submitted", async ({ page }) => {
   expect(moved.length).toBeGreaterThan(0);
 });
 
+test("areas with holes and precise coordinates can be edited, but can't cross themselves", async ({ page }) => {
+  const square = (lon: number, lat: number, size: number) =>
+    [[lon, lat], [lon + size, lat], [lon + size, lat + size], [lon, lat + size], [lon, lat]];
+  const outer = square(75.7001234567891, 18.9, 0.004);
+  const hole = square(75.7015, 18.9015, 0.001);
+  await page.route("**/api/agri/demo/cases", async (route) => {
+    const cases = await (await route.fetch()).json();
+    return route.fulfill({
+      json: cases.map((c: { request: object }) => ({ ...c, request: { ...c.request, aoi: { type: "Polygon", coordinates: [outer, hole] } } })),
+    });
+  });
+  const sent = await captureAssess(page);
+  await page.goto("/agri?demo=beed"); // also sends the area, which the stand-in refuses
+  await expect(response(page)).toContainText("stand-in reply");
+  await page.waitForTimeout(1000); // let the zoom animation finish
+  await page.getByRole("button", { name: "Edit area" }).click();
+  const corners = map(page).locator(".area-corner");
+  const midpoints = map(page).locator(".area-midpoint");
+  await expect(corners).toHaveCount(8);
+  await expect(midpoints).toHaveCount(8);
+  const drag = async (handle: ReturnType<typeof map>, dx: number, dy: number) => {
+    const box = (await handle.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 8 });
+    await page.mouse.up();
+  };
+  const submit = async () => {
+    const count = sent.length;
+    await run(page).click();
+    await expect.poll(() => sent.length).toBe(count + 1);
+    await expect(response(page)).toContainText("stand-in reply");
+    return sent.at(-1)!.aoi.coordinates;
+  };
+  const box = (await boxOnMap(map(page), "aoi"))!;
+  await drag(corners.first(), box.width * 0.5, -box.height - 35); // past the top edge, so it would cross itself
+  expect(await submit()).toEqual([outer, hole]);
+  await drag(corners.first(), -20, 15);
+  await drag(midpoints.first(), 0, 15); // adds a corner
+  await expect(corners).toHaveCount(9);
+  await corners.nth(1).click({ button: "right" }); // removes it
+  await expect(corners).toHaveCount(8);
+  const [ring, inner] = await submit();
+  expect(inner).toEqual(hole);
+  expect(ring.slice(1, 4)).toEqual(outer.slice(1, 4));
+  expect(ring[0]).not.toEqual(outer[0]);
+  expect(ring[4]).toEqual(ring[0]);
+});
+
 test("a slow job cannot replace a newer report", async ({ page }) => {
   const town = (await (await page.request.get("/api/agri/jobs")).json()).map((j: { job_id: string }) => j.job_id);
   let release = () => {};

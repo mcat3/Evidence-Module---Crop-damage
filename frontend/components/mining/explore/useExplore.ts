@@ -50,7 +50,8 @@ export function useExplore(active: boolean, listing: boolean) {
   const [sort, setSort] = useState<ImageSort>("date");
   const [tab, setTab] = useState<ExploreTab>("all");
   const [dialog, setDialog] = useState<ExploreDialog>(null);
-  const [notice, setNotice] = useState<{ tone: "success" | "warning" | "danger"; text: string } | null>(null);
+  /** `areaId` adds a button that opens that saved AOI. */
+  const [notice, setNotice] = useState<{ tone: "success" | "warning" | "danger"; text: string; areaId?: string } | null>(null);
 
   const [area, setArea] = useState<Area | null>(null);
   /** The saved area being edited. Saving again updates it. */
@@ -101,7 +102,8 @@ export function useExplore(active: boolean, listing: boolean) {
     exploreApi.areas().then(setSavedAreas).catch(() => undefined);
   }, [needed, active]);
 
-  useUnsavedWork("your unsaved AOI in Explore", !!area && saved?.contents !== contentsOf(filters, selected));
+  const unsaved = !!area && saved?.contents !== contentsOf(filters, selected);
+  useUnsavedWork("your unsaved AOI in Explore", unsaved);
 
   // With an AOI, the map only shows images cropped to it, so you see what would be saved.
   const croppable = area?.type === "Polygon";
@@ -148,6 +150,13 @@ export function useExplore(active: boolean, listing: boolean) {
   const discard = () => {
     replaceArea(null);
     setSearchedView(view);
+  };
+
+  /** Clears the current AOI so another can be created. If it isn't saved, it's kept, and this explains why and returns false. */
+  const makeRoom = () => {
+    if (!unsaved) discard();
+    else setNotice({ tone: "warning", text: "This AOI isn't saved. Save or discard it before creating another." });
+    return !unsaved;
   };
 
   const onView = useCallback((next: MapExtent) => {
@@ -216,7 +225,7 @@ export function useExplore(active: boolean, listing: boolean) {
     if (version.current !== started) return;
     setSaved({ id: reply.id, name: reply.name, contents: contentsOf(filters, selected) });
     setDialog(null);
-    setNotice({ tone: "success", text: `Saved “${reply.name}”.` });
+    setNotice({ tone: "success", text: `Saved “${reply.name}”.`, areaId: reply.id });
   };
 
   const [opening, setOpening] = useState<string | null>(null);
@@ -253,7 +262,7 @@ export function useExplore(active: boolean, listing: boolean) {
 
   return {
     satellites, savedAreas, filters, changeFilters, sort, setSort, tab, setTab, dialog, setDialog, notice, setNotice,
-    area, createArea, discard, saved, save, open, opening, selected, choose, remove, current, setCurrent, mapImage, cropping, croppable,
+    area, createArea, discard, makeRoom, unsaved, saved, save, open, opening, selected, choose, remove, current, setCurrent, mapImage, cropping, croppable,
     focus, setFocus,
     images: found?.images ?? [], truncated: found?.truncated ?? false, checked: found?.checked ?? 0, error: found?.error ?? null, pending,
     retry: () => setAttempt((n) => n + 1),

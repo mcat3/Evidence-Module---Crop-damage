@@ -687,6 +687,43 @@ test("with an AOI, exporting saves the cropped image", async ({ page }) => {
   expect(await readFile(await file.path())).toEqual(PIXEL);
 });
 
+test("a newly saved AOI can be opened straight away, then analysed", async ({ page }) => {
+  await openExplore(page);
+  const saved: Record<string, unknown>[] = [];
+  const started: Record<string, unknown>[] = [];
+  await page.route(/\/api\/mining\/explore\/areas(\/.*)?$/, (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: saved });
+    saved.push({ ...route.request().postDataJSON(), id: "area-1", updated_at: "2026-11-30T00:00:00Z" });
+    return route.fulfill({ status: 201, json: saved[0] });
+  });
+  await page.route("**/api/mining/explore/images", (route) => route.fulfill({ json: { images: [FOUND[0]], missing: [] } }));
+  await page.route("**/api/mining/jobs", (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    started.push(route.request().postDataJSON());
+    return route.fulfill({ status: 422, json: { detail: "stand-in" } });
+  });
+  await page.getByTestId("aoi-file").setInputFiles({
+    name: "small.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ type: "Polygon", coordinates: [[[82.5, 22.3], [82.54, 22.3], [82.54, 22.34], [82.5, 22.34], [82.5, 22.3]]] })),
+  });
+  await expect(switcher(page, /^All \(3\)$/)).toBeVisible();
+  await rows(page).first().click();
+  await areaActions(page).getByRole("button", { name: "Save" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("open the saved AOI and choose Run analysis");
+  await dialog.getByLabel("Name").fill("North pit");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(sidebar(page).getByText("Saved “North pit”.")).toBeVisible();
+  expect(started).toEqual([]); // saving doesn't start one
+
+  await sidebar(page).getByRole("button", { name: "Open AOI" }).click();
+  await expect(page).toHaveURL(/\?aoi=area-1&tool=scenes$/);
+  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
+  await dialog.getByRole("button", { name: "Run analysis" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("stand-in");
+  expect(started).toEqual([expect.objectContaining({ site_name: "North pit", aoi_geojson: saved[0].geometry })]);
+});
+
 test("an AOI is saved, then updated", async ({ page }) => {
   await openExplore(page);
   const sent: { url: string; body: Record<string, unknown> }[] = [];
@@ -702,6 +739,7 @@ test("an AOI is saved, then updated", async ({ page }) => {
   await rows(page).first().click();
   await areaActions(page).getByRole("button", { name: "Save" }).click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("This AOI is too large to analyse: the limit is 150 km²."); // but it can be saved
   await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
   await dialog.getByLabel("Name").fill("North pit");
   await dialog.getByRole("button", { name: "Save" }).click();
@@ -792,7 +830,7 @@ test("a slow reply for an earlier search is ignored", async ({ page }) => {
   await expect(rows(page)).toHaveAttribute("title", "FRESH");
 });
 
-test("Explore and New keep separate areas, and Explore never starts an analysis", async ({ page }) => {
+test("Explore keeps its AOI while other sections are open, and never starts an analysis", async ({ page }) => {
   let jobs = 0;
   await page.route("**/api/mining/jobs", (route) => {
     if (route.request().method() !== "POST") return route.continue();
@@ -800,31 +838,14 @@ test("Explore and New keep separate areas, and Explore never starts an analysis"
     return route.fulfill({ status: 422, json: { detail: "stand-in" } });
   });
   const searches = await openExplore(page);
-  const corners = map(page).locator(".area-corner");
-  await tab(page, "New").click();
-  await page.keyboard.press("Escape");
-  await page.getByTestId("aoi-file").setInputFiles({
-    name: "small.json", mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify({ type: "Polygon", coordinates: [[[82.5, 22.3], [82.54, 22.3], [82.54, 22.34], [82.5, 22.34], [82.5, 22.3]]] })),
-  });
-  await expect(corners).toHaveCount(4);
-
-  await tab(page, "Explore").click();
-  await expect(corners).toHaveCount(0);
-  await page.waitForTimeout(600);
   await drawArea(page);
   await rows(page).first().click();
   const explored = await page.getByTestId("explore-area-size").textContent();
   const sent = searches.length;
 
-  await tab(page, "New").click();
-  await expect(corners).toHaveCount(4); // still there, and still editable
-  await expect(page.locator(".aoi-area")).toContainText("18.3 km²");
+  await tab(page, "AOIs").click();
   await expect.poll(() => areaLayers(page)).toBe(0);
   await expect(areaActions(page)).toHaveCount(0);
-  for (const name of ["Circle", "Point"]) { // these can't be analysed
-    await expect(sidebar(page).getByRole("button", { name, exact: true })).toHaveCount(0);
-  }
 
   await tab(page, "Explore").click();
   await expect(page.getByTestId("explore-area-size")).toHaveText(explored!);

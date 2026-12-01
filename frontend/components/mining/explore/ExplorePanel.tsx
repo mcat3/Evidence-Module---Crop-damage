@@ -12,8 +12,10 @@ import ImageRow, { type ImageAction } from "./ImageRow";
 import type { Explore } from "./useExplore";
 
 /** Explore's sidebar: the area, saved areas, and the images found or selected. */
-export default function ExplorePanel({ explore, tool, onTool, onUpload }: {
+export default function ExplorePanel({ explore, tool, onTool, onUpload, onOpenAoi }: {
   explore: Explore; tool: DrawTool; onTool: (tool: DrawTool) => void; onUpload: () => void;
+  /** Opens a saved AOI on its own page, where it can be analysed. */
+  onOpenAoi: (id: string) => void;
 }) {
   const { area, saved, savedAreas, opening, images, truncated, checked, filters, pending, error, notice, selected, current, sort, tab } = explore;
   const shown = useMemo(() => sortImages(tab === "all" ? images : selected, sort), [tab, images, selected, sort]);
@@ -76,7 +78,10 @@ export default function ExplorePanel({ explore, tool, onTool, onUpload }: {
       {notice && (
         <Note tone={notice.tone} role={notice.tone === "danger" ? "alert" : "status"}
           action={<Button variant="ghost" size="sm" onClick={() => explore.setNotice(null)}>Dismiss</Button>}>
-          {notice.text}
+          <p>{notice.text}</p>
+          {notice.areaId && (
+            <Button variant="outline" size="sm" className="justify-self-start" onClick={() => onOpenAoi(notice.areaId!)}>Open AOI</Button>
+          )}
         </Note>
       )}
 

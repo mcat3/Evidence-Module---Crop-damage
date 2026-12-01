@@ -5,6 +5,8 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { Button, Input, Note } from "@/components/common";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { MAX_KM2 } from "@/lib/mining/analysis";
+import { polygonAreaKm2 } from "@/lib/mining/format";
 import { areaCenter, areaGeoJSON, areaSize, imageDate, imageKey, measure, type Area, type ExploreImage } from "@/lib/mining/explore";
 import { CropError, type Explore } from "./useExplore";
 
@@ -70,7 +72,7 @@ function AreaInfo({ area }: { area: Area }) {
 }
 
 function SaveForm({ explore, onBusy }: { explore: Explore; onBusy: (busy: boolean) => void }) {
-  const { saved, selected, save, croppable } = explore;
+  const { area, saved, selected, save, croppable } = explore;
   const [name, setName] = useState(saved?.name ?? "");
   /** How many images have been cropped. Null when not saving. */
   const [done, setDone] = useState<number | null>(null);
@@ -106,6 +108,9 @@ function SaveForm({ explore, onBusy }: { explore: Explore; onBusy: (busy: boolea
           ? `Crops ${count} selected ${images} to your AOI, then saves the cropped ${images}, the AOI and its filters.`
           : `Saves the AOI, its filters and which ${count} ${images} you selected. A point has no outline to crop to, so the ${images} won't be stored.`}
         {" "}It doesn&apos;t start an analysis.
+        {" "}{area?.type !== "Polygon" ? "A point can't be analysed."
+          : polygonAreaKm2(area) > MAX_KM2 ? `This AOI is too large to analyse: the limit is ${MAX_KM2} km².`
+            : "To start one, open the saved AOI and choose Run analysis."}
       </p>
       {error && (
         <Note tone="danger" role="alert" action={failed.length > 0 && (

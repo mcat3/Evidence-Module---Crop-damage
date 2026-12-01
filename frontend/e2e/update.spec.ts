@@ -187,20 +187,16 @@ test("opening a saved AOI in Explore isn't unsaved work until it's changed", asy
   await expect.poll(() => isMarked(page).catch(() => true)).toBe(false);
 });
 
-test("refreshing lists everything it would clear, and can still go ahead", async ({ page }) => {
+test("refreshing says what it would clear, and can still go ahead", async ({ page }) => {
   await standInExplore(page);
   const version = await standInVersion(page);
   await page.goto("/mining");
-  await page.getByRole("tab", { name: "New", exact: true }).click();
-  await upload(page);
-  await expect(page.locator(".aoi-area")).toContainText("km²");
-  await page.getByRole("tab", { name: "Explore", exact: true }).click();
-  await upload(page);
+  await upload(page); // opens it in Explore
   await expect(page.locator(".image-item").first()).toBeVisible();
   await mark(page);
   await version.update();
   await button(page, "Refresh").click();
-  await expect(notice(page)).toContainText(/Refreshing will clear your (area in New and your unsaved AOI in Explore|unsaved AOI in Explore and your area in New)\./);
+  await expect(notice(page)).toContainText("Refreshing will clear your unsaved AOI in Explore.");
   version.finish();
   await button(page, "Refresh anyway").click();
   await expect.poll(() => isMarked(page).catch(() => true)).toBe(false);
@@ -220,10 +216,11 @@ test("in Agri, a drawn area is unsaved work but a finished assessment isn't", as
 
 test("on a phone, the message fits", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await standInExplore(page);
   const version = await standInVersion(page);
   await page.goto("/mining");
-  await page.getByRole("tab", { name: "New", exact: true }).click();
   await upload(page);
+  await expect(page.getByTestId("explore-area-size")).toBeVisible();
   await version.update();
   await button(page, "Refresh").click();
   await expect(button(page, "Refresh anyway")).toBeInViewport({ ratio: 1 });

@@ -1,17 +1,16 @@
 "use client";
 
-import { Compass, Map as MapIcon, PanelLeftClose, PanelLeftOpen, Pickaxe, SquareDashedMousePointer, Sprout, type LucideIcon } from "lucide-react";
+import { Compass, Map as MapIcon, PanelLeftClose, PanelLeftOpen, Pickaxe, Sprout, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-export type Section = "explore" | "aois" | "new";
+export type Section = "explore" | "aois";
 
 export const SECTIONS: { id: Section; label: string; Icon: LucideIcon }[] = [
   { id: "explore", label: "Explore", Icon: Compass },
   { id: "aois", label: "AOIs", Icon: MapIcon },
-  { id: "new", label: "New", Icon: SquareDashedMousePointer },
 ];
 
 const KEYS: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };

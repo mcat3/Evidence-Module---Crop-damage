@@ -43,12 +43,12 @@ export default function AnalysisDialog({ start, button, onClose, onSubmitted }: 
               It usually takes a few minutes.
             </DialogDescription>
             <AnalysisForm aoi={area} name={start.name} target={start.target} baseline={start.baseline}
-              submitLabel="Run analysis" onBusy={setBusy} onSubmitted={onSubmitted} />
+              onBusy={setBusy} onSubmitted={onSubmitted} />
           </>
         ) : (
           <DialogDescription asChild>
             <Note>
-              {area ? "An analysis needs an area, and this AOI is a point. Draw an area around it in Explore or New."
+              {area ? "An analysis needs an area, and this AOI is a point. Draw an area around it in Explore."
                 : "This AOI has no outline, so it can't be analysed."}
             </Note>
           </DialogDescription>

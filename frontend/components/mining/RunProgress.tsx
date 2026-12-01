@@ -1,15 +1,5 @@
-"use client";
-
-import type { Polygon } from "geojson";
-import { Pentagon, RectangleHorizontal, Upload } from "lucide-react";
-
 import { Badge, Button, Note, type Tone } from "@/components/common";
-import { todayIso } from "@/lib/dates";
-import { MAX_KM2 } from "@/lib/mining/analysis";
 import type { Job, JobState } from "@/lib/mining/api";
-import { fixed, polygonAreaKm2, shiftYears } from "@/lib/mining/format";
-import AnalysisForm from "./AnalysisForm";
-import type { DrawTool } from "./map/MapView";
 
 const STAGES = [
   { match: "Queued", label: "Queued for worker" },
@@ -27,14 +17,15 @@ const STATE_BADGE: Record<JobState, Tone> = {
   PENDING: "primary", RUNNING: "primary", SUCCESS: "success", FAILED: "danger",
 };
 
-export function stageIndex(job: Job): number {
+function stageIndex(job: Job): number {
   if (job.status === "SUCCESS") return STAGES.length;
   if (!job.stage || job.status === "PENDING") return 0;
   const i = STAGES.findIndex((s) => job.stage!.startsWith(s.match));
   return i < 0 ? 0 : i;
 }
 
-export function RunProgress({ run, onOpen, onDismiss }: { run: Job; onOpen: () => void; onDismiss: () => void }) {
+/** A running or finished analysis, and how far it has got. */
+export default function RunProgress({ run, onOpen, onDismiss }: { run: Job; onOpen: () => void; onDismiss: () => void }) {
   const idx = stageIndex(run);
   const failed = run.status === "FAILED";
   return (
@@ -59,63 +50,6 @@ export function RunProgress({ run, onOpen, onDismiss }: { run: Job; onOpen: () =
         {run.status === "SUCCESS" && <Button size="sm" onClick={onOpen}>Open results</Button>}
         {(failed || run.status === "SUCCESS") && <Button variant="outline" size="sm" onClick={onDismiss}>Dismiss</Button>}
       </div>
-    </section>
-  );
-}
-
-interface Props {
-  aoi: Polygon | null;
-  tool: DrawTool;
-  onTool: (t: DrawTool) => void;
-  onClear: () => void;
-  onUpload: () => void;
-  onSubmitted: (job: Job) => void;
-  onClose: () => void;
-}
-
-export default function CustomAoiPanel({ aoi, tool, onTool, onClear, onUpload, onSubmitted, onClose }: Props) {
-  const today = todayIso();
-  const km2 = aoi ? polygonAreaKm2(aoi) : 0;
-
-  return (
-    <section className="panel custom">
-      <header className="panel-head">
-        <h3>Live custom AOI analysis</h3>
-        <Button variant="ghost" size="sm" onClick={onClose}>Close</Button>
-      </header>
-      <p className="muted">
-        Draw an area on the map, or upload a GeoJSON file with one polygon. The worker searches Sentinel-2 L2A (&lt; 20% cloud, ±15 days of each date), runs the full
-        5-stage pipeline and seals the evidence package. A typical 60 km² run takes about 2 minutes.
-      </p>
-
-      <div className="draw-tools">
-        <Button variant="outline" size="sm" aria-pressed={tool === "rectangle"} onClick={() => onTool(tool === "rectangle" ? "off" : "rectangle")}
-          icon={<RectangleHorizontal aria-hidden />}>
-          Rectangle
-        </Button>
-        <Button variant="outline" size="sm" aria-pressed={tool === "polygon"} onClick={() => onTool(tool === "polygon" ? "off" : "polygon")}
-          icon={<Pentagon aria-hidden />}>
-          Polygon
-        </Button>
-        <Button variant="outline" size="sm" icon={<Upload aria-hidden />} onClick={onUpload}>Upload</Button>
-        {aoi && <Button variant="ghost" size="sm" onClick={onClear}>Clear</Button>}
-      </div>
-      {tool !== "off" && (
-        <p className="hint">
-          {tool === "rectangle" ? "Click one corner on the map, then click the opposite corner." : "Click to add vertices; click the first vertex to close."}
-        </p>
-      )}
-
-      {aoi ? (
-        <div className={`aoi-area ${km2 > MAX_KM2 ? "bad" : ""}`}>
-          AOI area <strong className="mono">{fixed(km2)} km²</strong> <span className="muted">/ {MAX_KM2} km² limit · drag vertices to edit</span>
-        </div>
-      ) : (
-        <div className="aoi-area muted">No AOI drawn yet.</div>
-      )}
-
-      <AnalysisForm aoi={aoi} name="Custom AOI" target={today} baseline={shiftYears(today, -2)}
-        submitLabel="Run live analysis" onSubmitted={onSubmitted} />
     </section>
   );
 }

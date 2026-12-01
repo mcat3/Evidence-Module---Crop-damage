@@ -34,6 +34,14 @@ export default function DatePicker({ label, value, min = "2000-01-01", max, disa
     setOpen(false);
   };
 
+  /** Inside a dialog, the calendar's own focus is undone, because the dialog takes it back while the calendar is opening. */
+  const focusDay = (event: Event) => {
+    const day = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('button[data-day][tabindex="0"]');
+    if (!day) return;
+    event.preventDefault();
+    day.focus();
+  };
+
   return (
     <Field id={id} label={label}>
       <Popover open={open} onOpenChange={setOpen}>
@@ -43,7 +51,7 @@ export default function DatePicker({ label, value, min = "2000-01-01", max, disa
             <span className="truncate">{text}</span> <CalendarIcon className="text-muted-foreground" aria-hidden />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto p-0" aria-label={`Choose ${label.toLowerCase()}`}>
+        <PopoverContent align="start" className="w-auto p-0" onOpenAutoFocus={focusDay} aria-label={`Choose ${label.toLowerCase()}`}>
           {/* `required` means choosing the same day again keeps it. */}
           <DateCalendar mode="single" required selected={value ? toDate(value) : undefined} defaultMonth={toDate(first)}
             startMonth={from} endMonth={to} disabled={{ before: from, after: to }} onSelect={(day: Date) => choose(toIso(day))} />

@@ -4,7 +4,6 @@ import type { Feature, FeatureCollection, Geometry, Polygon } from "geojson";
 import { MercatorCoordinate, Popup, type ImageSource, type Map as MapLibreMap, type MapMouseEvent } from "maplibre-gl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import AreaHandles from "@/components/map/AreaHandles";
 import GeoLayer, { layerId, type ShapeStyle } from "@/components/map/GeoLayer";
 import MapError from "@/components/map/MapError";
 import { useDrawing, type DrawTool } from "@/components/map/useDrawing";
@@ -21,7 +20,6 @@ import ExploreLayers, { type ExploreMap } from "./ExploreLayers";
 import MapControls from "./MapControls";
 import { useBaselineMap } from "./useBaselineMap";
 
-/** Circles and points are only for Explore. */
 export type { DrawTool };
 
 export interface MapViewProps {
@@ -37,12 +35,8 @@ export interface MapViewProps {
   singleRole: Role;
   swipeRatio: number;
   drawTool: DrawTool;
-  drawnAoi: Polygon | null;
-  /** A new object moves the map to this area. */
-  uploadedAoi: { geometry: Polygon } | null;
-  onAoiDrawn: (aoi: Polygon | null) => void;
   onDrawToolChange: (tool: DrawTool) => void;
-  /** Null outside Explore. In Explore, the analysis area is hidden but kept. */
+  /** Explore, or an open AOI saved there. Otherwise null. Drawing is only for Explore. */
   explore: ExploreMap | null;
   /** A new object moves the map to this place. */
   focus: { geometry: Geometry } | null;
@@ -167,10 +161,6 @@ const PENDING_AREA: ShapeStyle[] = [
   { type: "fill", paint: { "fill-color": AREA_COLOR, "fill-opacity": 0.08 } },
   { type: "line", paint: { "line-color": AREA_COLOR, "line-width": 3, "line-dasharray": [2.67, 2] } },
 ];
-const DRAWN_AREA: ShapeStyle[] = [
-  { type: "fill", paint: { "fill-color": AREA_COLOR, "fill-opacity": 0.12 } },
-  { type: "line", paint: { "line-color": AREA_COLOR, "line-width": 2.5 } },
-];
 
 function LandcoverPolygons({ map, job, role }: { map: MapLibreMap; job: Job; role: Role }) {
   const raw = useGeoJSON(job.id, job.result?.layers.landcover_polygons?.[role], true);
@@ -252,40 +242,33 @@ function popupContent({ title, rows }: Details): HTMLElement {
 }
 
 /** Shows a shape's details when it is clicked. `mapAt` gives the map that is visible at a point. */
-function Popups({ map, job, mapAt, enabled }: {
-  map: MapLibreMap; job: Job; mapAt: (x: number) => MapLibreMap; enabled: boolean;
+function Popups({ map, job, mapAt }: {
+  map: MapLibreMap; job: Job; mapAt: (x: number) => MapLibreMap;
 }) {
-  const current = useRef({ mapAt, enabled });
+  const current = useRef(mapAt);
   useEffect(() => {
-    current.current = { mapAt, enabled };
-  }, [mapAt, enabled]);
+    current.current = mapAt;
+  }, [mapAt]);
 
   useEffect(() => {
     const container = map.getCanvasContainer();
     const popup = new Popup({ maxWidth: "280px" });
-    // Finishing a shape turns drawing off before its click arrives, so check when the press starts.
-    let armed = false;
-    const onPress = () => { armed = current.current.enabled; };
-
     const shapeAt = ({ point, originalEvent }: MapMouseEvent) => {
-      if (originalEvent.target !== map.getCanvas()) return undefined; // a handle
-      if (map.getLayer(layerId("drawn-aoi")) && map.queryRenderedFeatures(point, { layers: [layerId("drawn-aoi")] }).length) return undefined;
-      const shown = current.current.mapAt(point.x);
+      if (originalEvent.target !== map.getCanvas()) return undefined; // something on top of the map
+      const shown = current.current(point.x);
       const layers = Object.keys(DETAILS).map((id) => layerId(id)).filter((id) => shown.getLayer(id));
       return layers.length ? shown.queryRenderedFeatures(point, { layers })[0] : undefined;
     };
     const onClick = (event: MapMouseEvent) => {
-      const shape = armed ? shapeAt(event) : undefined;
+      const shape = shapeAt(event);
       if (shape) popup.setLngLat(event.lngLat).setDOMContent(popupContent(DETAILS[shape.source](shape.properties, job))).addTo(map);
     };
     const onMove = (event: MapMouseEvent) => {
-      container.style.cursor = current.current.enabled && shapeAt(event) ? "pointer" : "";
+      container.style.cursor = shapeAt(event) ? "pointer" : "";
     };
-    container.addEventListener("pointerdown", onPress, true);
     map.on("click", onClick);
     map.on("mousemove", onMove);
     return () => {
-      container.removeEventListener("pointerdown", onPress, true);
       map.off("click", onClick);
       map.off("mousemove", onMove);
       container.style.cursor = "";
@@ -299,7 +282,7 @@ function Popups({ map, job, mapAt, enabled }: {
 
 const padding = ({ right, below }: { right: number; below: number }) => ({ top: 56, bottom: 56 + below, left: 56, right: 56 + right });
 
-function useFit(map: MapLibreMap | null, job: Job | null, uploaded: MapViewProps["uploadedAoi"], focus: MapViewProps["focus"], right: number, below: number) {
+function useFit(map: MapLibreMap | null, job: Job | null, focus: MapViewProps["focus"], right: number, below: number) {
   const covered = useRef({ right, below });
   useEffect(() => {
     covered.current = { right, below };
@@ -320,12 +303,6 @@ function useFit(map: MapLibreMap | null, job: Job | null, uploaded: MapViewProps
   }, [map, id, finished]);
 
   useEffect(() => {
-    if (!map || !uploaded) return;
-    map.resize();
-    map.fitBounds(geometryBounds(uploaded.geometry), { padding: 56, maxZoom: 15, duration: 500 });
-  }, [map, uploaded]);
-
-  useEffect(() => {
     if (!map || !focus) return;
     map.resize();
     map.fitBounds(geometryBounds(focus.geometry), { padding: padding(covered.current), maxZoom: 13, duration: 500 });
@@ -337,8 +314,8 @@ function useFit(map: MapLibreMap | null, job: Job | null, uploaded: MapViewProps
 const hasSize = (shape: Geometry | null): shape is Polygon => shape?.type === "Polygon" && polygonAreaKm2(shape) > 0;
 
 export default function MapView(props: MapViewProps) {
-  const { job, basemap, raster, indexImages, vectors, opacity, swipe, singleRole, swipeRatio, drawTool, drawnAoi, explore } = props;
-  const { onAoiDrawn, onDrawToolChange } = props;
+  const { job, basemap, raster, indexImages, vectors, opacity, swipe, singleRole, swipeRatio, drawTool, explore } = props;
+  const { onDrawToolChange } = props;
   const container = useRef<HTMLDivElement>(null);
   const { map, error } = useMap(container, INDIA, basemap);
 
@@ -373,34 +350,25 @@ export default function MapView(props: MapViewProps) {
   );
   const images = timeline ? (["baseline", "target"] as Role[]).map((role) => ({ role, on: map })) : dates;
 
-  useFit(map, job, props.uploadedAoi, props.focus, props.covered, props.coveredBelow);
+  useFit(map, job, props.focus, props.covered, props.coveredBelow);
 
   const exploreArea = explore?.onArea;
   const sketch = useDrawing(map, drawTool, AREA_COLOR, useCallback((shape: Geometry) => {
     // A shape has no size after two clicks in one place.
-    if (exploreArea) {
-      if (shape.type === "Point" || hasSize(shape)) exploreArea(shape as Area);
-    } else if (hasSize(shape)) {
-      onAoiDrawn(shape);
-    }
+    if (shape.type === "Point" || hasSize(shape)) exploreArea?.(shape as Area);
     onDrawToolChange("off");
-  }, [exploreArea, onAoiDrawn, onDrawToolChange]));
+  }, [exploreArea, onDrawToolChange]));
 
-  /** The analysis area while one of its corners is being dragged. */
-  const [dragged, setDragged] = useState<Polygon | null>(null);
-  // Explore has its own area, so the analysis area is hidden there.
-  const analysisArea = explore ? null : drawnAoi && (dragged ?? drawnAoi);
-  const labelled = explore ? explore.area : analysisArea;
+  const labelled = explore?.area;
 
   const mapAt = useCallback(
     (x: number) => (baseline.map && map && x < map.getContainer().clientWidth * swipeRatio ? baseline.map : map!),
     [map, baseline.map, swipeRatio],
   );
 
-  /** In Explore, its area or image. Otherwise the analysis area, then the open job. */
+  /** In Explore, its area or image. Otherwise the open job. */
   const fitTarget = (): Geometry | null => {
     if (explore) return explore.area ?? explore.image?.geometry ?? null;
-    if (drawnAoi) return drawnAoi;
     if (!result) return job?.aoi_geojson ?? null;
     const [[s, w], [n, e]] = result.image_bounds_wgs84;
     return { type: "MultiPoint", coordinates: [[w, s], [e, n]] };
@@ -438,23 +406,12 @@ export default function MapView(props: MapViewProps) {
             <LandcoverPolygons key={`${shownJob.id}-${role}`} map={on} job={shownJob} role={role} />
           ))}
           {shownJob && <TargetShapes key={shownJob.id} map={map} job={shownJob} vectors={targetShapes} />}
-          {shownJob && <Popups map={map} job={shownJob} mapAt={mapAt} enabled={drawTool === "off"} />}
+          {shownJob && <Popups map={map} job={shownJob} mapAt={mapAt} />}
           {job && !result && job.aoi_geojson && (
             <GeoLayer map={map} id="pending-aoi" data={job.aoi_geojson} styles={PENDING_AREA} slot="areas" />
           )}
           {explore && <ExploreLayers map={map} explore={explore} />}
 
-          {analysisArea && <GeoLayer map={map} id="drawn-aoi" data={analysisArea} styles={DRAWN_AREA} slot="areas" />}
-          {/* The baseline map covers the main one, so it needs its own copy of anything drawn. */}
-          {analysisArea && baseline.map && (
-            <GeoLayer map={baseline.map} id="drawn-aoi" data={analysisArea} styles={DRAWN_AREA} slot="areas" />
-          )}
-          {sketch && baseline.map && (
-            <GeoLayer map={baseline.map} id="sketch" data={sketch} styles={DRAWN_AREA} slot="areas" />
-          )}
-          {!explore && drawnAoi && drawTool === "off" && (
-            <AreaHandles map={map} area={drawnAoi} onPreview={setDragged} onChange={onAoiDrawn} />
-          )}
           {labelled?.type === "Polygon" && <AreaLabel map={map} area={labelled} />}
           {hasSize(sketch) && <AreaLabel map={map} area={sketch} className="drawing-size" />}
         </>

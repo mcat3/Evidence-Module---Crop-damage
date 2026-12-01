@@ -6,7 +6,7 @@ import { boxOnMap, choose, chooseDate, dateButton, drawRectangle, expect, images
 const map = (page: Page) => page.locator(".tp-map.maplibregl-map");
 /** The map on the left of the swipe, which covers the main one. */
 const baseline = (page: Page) => page.locator(".tp-baseline");
-const corners = (page: Page) => map(page).locator(".area-corner");
+const exploreSize = (page: Page) => page.getByTestId("explore-area-size");
 const sidebar = (page: Page) => page.locator("#mining-sidebar");
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 
@@ -34,16 +34,17 @@ async function compare(page: Page, mode: "Single" | "Swipe" | "Timeline" = "Swip
   await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
-/** Zooms in far enough to stay under the 150 km² limit, then draws a small rectangle. */
-async function drawSmallArea(page: Page) {
-  const box = (await map(page).boundingBox())!;
-  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5);
-  for (let i = 0; i < 12; i++) {
-    await page.mouse.wheel(0, -400);
-    await page.waitForTimeout(250);
-  }
-  await drawRectangle(page, map(page), [0.35, 0.45], [0.42, 0.55]);
-  await expect(page.locator(".aoi-area")).toContainText("limit");
+/** Stand-ins for Explore's searches and images. Returns the searches. */
+async function standInExplore(page: Page) {
+  const searches: { geometry: unknown }[] = [];
+  await page.route("https://planetarycomputer.microsoft.com/**", (route) => route.fulfill({
+    body: PIXEL, contentType: "image/png", headers: { "access-control-allow-origin": "*" },
+  }));
+  await page.route("**/api/mining/explore/search", (route) => {
+    searches.push(route.request().postDataJSON());
+    return route.fulfill({ json: { images: [], truncated: false, checked: 0 } });
+  });
+  return searches;
 }
 
 test("the Gevra demo opens on its scenes, and shows its report and map images", async ({ page }) => {
@@ -101,14 +102,14 @@ test("every control can be found", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.locator(".mining-app").getByText("Online", { exact: true })).toHaveCount(0); // removed at the user's request
 
-  await tab(page, "New").click();
-  for (const name of ["Rectangle", "Polygon", "Upload", "Run live analysis"]) {
+  await standInExplore(page);
+  const sections = page.getByRole("tablist", { name: "Mining tools" }).getByRole("tab");
+  expect(await sections.evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")))).toEqual(["Explore", "AOIs"]);
+  await tab(page, "Explore").click();
+  await expect(page.locator(".topbar button")).toHaveCount(0); // its tools are in the sidebar
+  for (const name of ["Rectangle", "Circle", "Point", "Polygon", "Upload"]) {
     await expect(sidebar(page).getByRole("button", { name, exact: true })).toBeVisible();
   }
-  for (const label of ["Site name", "Compare with a baseline date"]) {
-    await expect(sidebar(page).getByLabel(label, { exact: true })).toBeVisible();
-  }
-  for (const label of ["Baseline date", "Target date"]) await expect(dateButton(sidebar(page), label)).toBeVisible();
 
   await loadGevra(page);
   for (const name of ["Overview", "Scenes", "Layers", "Report", "Compare", "Run analysis"]) await expect(toolButton(page, name)).toBeVisible();
@@ -210,10 +211,11 @@ test("an AOI's map fills the page, and the panel opens and closes over it withou
 test("the top bar names the open section, or links back from an open AOI", async ({ page }) => {
   await page.goto("/mining");
   const title = page.locator(".topbar").getByRole("heading", { level: 2 });
-  for (const name of ["AOIs", "New"]) {
+  await expect(title).toHaveText("AOIs");
+  await standInExplore(page);
+  for (const name of ["Explore", "AOIs"]) {
     await tab(page, name).click();
     await expect(title).toHaveText(name);
-    await expect(page.locator(".sidebar-head")).toHaveCount(0); // no empty row
   }
   await loadGevra(page);
   await expect(title).toHaveText(/Gevra/);
@@ -232,8 +234,9 @@ test("icons are small, their buttons stay easy to click, and the icon strip has 
   await page.goto("/mining");
   await expect(rows(page).first()).toBeVisible();
   await check("AOIs");
-  await tab(page, "New").click();
-  await check("New");
+  await standInExplore(page);
+  await tab(page, "Explore").click();
+  await check("Explore");
   await loadGevra(page);
   for (const name of ["Overview", "Layers", "Report", "Scenes"]) {
     await openTool(page, name);
@@ -281,13 +284,15 @@ test("borders are light and thin, but switches and checkboxes are still easy to 
     expect(await border('[data-slot="popover-content"] [data-slot="select-trigger"]:not(:focus)')).toBe(`0.5px ${field}`);
     await page.keyboard.press("Escape");
 
-    await tab(page, "New").click();
-    expect(await border('[data-slot="input"]')).toBe(`0.5px ${field}`);
+    await loadGevra(page);
+    await toolButton(page, "Run analysis").click();
     await page.getByLabel("Compare with a baseline date").uncheck();
+    await expect.poll(() => border('[data-slot="input"]')).toBe(`0.5px ${field}`);
     await page.getByLabel("Site name").focus();
     await expect.poll(() => border('[data-slot="checkbox"]')).toBe(`1px ${control}`);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    await loadGevra(page);
     await openTool(page, "Layers");
     expect(await border('[data-slot="toggle-group-item"]')).toBe(`0.5px ${field}`);
     expect(await style('.aoi-panel [data-slot="switch"][data-state="unchecked"]', "background-color")).toBe(control);
@@ -297,14 +302,17 @@ test("borders are light and thin, but switches and checkboxes are still easy to 
 });
 
 test("the sections and rows work with a keyboard", async ({ page }) => {
+  await standInExplore(page);
   await page.goto("/mining");
   await tab(page, "AOIs").focus();
-  await page.keyboard.press("ArrowDown");
-  await expect(tab(page, "New")).toBeFocused();
+  await page.keyboard.press("ArrowDown"); // goes back to the first
+  await expect(tab(page, "Explore")).toBeFocused();
   await expect(tab(page, "AOIs")).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Enter");
-  await expect(tab(page, "New")).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel", { name: "New" })).toBeVisible();
+  await expect(tab(page, "Explore")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel", { name: "Explore" })).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(tab(page, "AOIs")).toBeFocused();
   await page.keyboard.press("Home");
   await expect(tab(page, "Explore")).toBeFocused();
 
@@ -404,7 +412,8 @@ test("failed and running jobs show their progress", async ({ page }) => {
   await page.getByRole("button", { name: /In progress: Running site/ }).click();
   await expect(panel(page)).toContainText("The images will appear here when the analysis finishes.");
   await expect(page.locator(".stages li.active")).toHaveText("Spectral indices & composites");
-  for (const name of ["AOIs", "New"]) {
+  await standInExplore(page);
+  for (const name of ["AOIs", "Explore"]) {
     await tab(page, name).click();
     await expect(page.locator(".stages li.active:visible")).toHaveText("Spectral indices & composites");
   }
@@ -426,72 +435,23 @@ test("errors are shown, and a slow reply is ignored after going somewhere else",
   fail = false;
   await page.goto("/mining?demo=1");
   await expect(page.getByText("Loading Gevra case study…")).toBeVisible();
-  await tab(page, "New").click();
+  await standInExplore(page);
+  await tab(page, "Explore").click();
   await expect(page.getByText("Loading Gevra case study…")).toHaveCount(0);
   release();
   await page.waitForTimeout(1000);
-  await expect(tab(page, "New")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Explore")).toHaveAttribute("aria-selected", "true");
   await page.goto("/mining?job=00000000-0000-0000-0000-000000000000");
   await expect(page.locator(".mining-app").getByRole("alert")).toBeVisible();
   await expect(rows(page).first()).toBeVisible(); // a bad link still shows the AOIs
-});
-
-test("a drawn area is kept between sections, then submitted, and API errors are shown", async ({ page }) => {
-  let sent: Record<string, unknown> | undefined;
-  await page.route("**/api/mining/jobs", (route) => {
-    if (route.request().method() !== "POST") return route.continue();
-    sent = route.request().postDataJSON();
-    return route.fulfill({ status: 422, json: { detail: "stand-in reply" } });
-  });
-  await page.goto("/mining");
-  const submit = page.getByRole("button", { name: "Run live analysis" });
-  await page.getByRole("button", { name: "Draw AOI" }).click();
-  await expect(submit).toBeDisabled();
-  await drawSmallArea(page);
-  await page.getByLabel("Site name").fill("Browser test");
-  await chooseDate(page, page, "Target date", "2025-03-01");
-  const area = await page.locator(".aoi-area").textContent();
-
-  await tab(page, "AOIs").click();
-  await rows(page).first().getByRole("button").first().click();
-  await expect(corners(page)).toHaveCount(0); // it isn't part of another AOI
-  await tab(page, "New").click();
-  await expect(corners(page)).toHaveCount(4);
-  await expect(page.getByLabel("Site name")).toHaveValue("Browser test");
-  await expect(dateButton(page, "Target date")).toHaveText("1 Mar 2025");
-  await expect(page.locator(".aoi-area")).toHaveText(area!);
-
-  await submit.click();
-  await expect(page.getByText("stand-in reply")).toBeVisible();
-  expect(sent).toMatchObject({ site_name: "Browser test", target_date: "2025-03-01", aoi_geojson: { type: "Polygon" } });
-});
-
-test("a submitted job shows its progress and clears the form", async ({ page }) => {
-  const job = {
-    id: "new-job", status: "PENDING", stage: null, error: null, is_demo: false, site_name: "Submitted site",
-    target_date: "2025-03-01", baseline_date: null, evidence_sha256: null, aoi_geojson: null, aoi_area_ha: 10, result: null,
-  };
-  await page.route("**/api/mining/jobs", (route) => (
-    route.request().method() === "POST" ? route.fulfill({ status: 202, json: job }) : route.continue()));
-  await page.route("**/api/mining/jobs/new-job", (route) => route.fulfill({ json: job }));
-  await page.goto("/mining");
-  await tab(page, "New").click();
-  await drawSmallArea(page);
-  await page.getByLabel("Site name").fill("Submitted site");
-  await page.getByRole("button", { name: "Run live analysis" }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Submitted site" })).toBeVisible();
-  await expect(page.locator(".stages li.active:visible")).toHaveText("Queued for worker");
-  await expect(page).toHaveURL(/job=new-job/);
-  await tab(page, "New").click();
-  await expect(page.getByLabel("Site name")).toHaveValue("Custom AOI");
-  await expect(page.locator(".aoi-area")).toContainText("No AOI drawn yet");
 });
 
 test("on a phone, the table, the sections and an AOI's tools all fit", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/mining");
   await expect(rows(page).first()).toBeVisible();
-  for (const name of ["New", "AOIs"]) {
+  await standInExplore(page);
+  for (const name of ["Explore", "AOIs"]) {
     await tab(page, name).click();
     await expect(page.getByRole("tabpanel", { name })).toBeVisible();
     expect(await overflowsSideways(page), name).toBe(false);
@@ -1120,58 +1080,90 @@ const feature = (geometry: unknown) => ({ type: "Feature", properties: {}, geome
 const uploadFile = (page: Page, content: string, name = "area.geojson") =>
   page.getByTestId("aoi-file").setInputFiles({ name, mimeType: "application/geo+json", buffer: Buffer.from(content) });
 
-test("an uploaded area appears on the map, can be edited and replaced, and is submitted", async ({ page }) => {
-  const sent: { aoi_geojson: { type: string; coordinates: number[][][] } }[] = [];
+test("Upload AOI opens the area in Explore, and starts nothing", async ({ page }) => {
+  const jobs: unknown[] = [];
   await page.route("**/api/mining/jobs", (route) => {
     if (route.request().method() !== "POST") return route.continue();
-    sent.push(route.request().postDataJSON());
+    jobs.push(route.request().postDataJSON());
     return route.fulfill({ status: 422, json: { detail: "stand-in reply" } });
   });
+  const searches = await standInExplore(page);
   await page.goto("/mining");
-  await tab(page, "New").click();
   const chooser = page.waitForEvent("filechooser");
-  await sidebar(page).getByRole("button", { name: "Upload", exact: true }).click();
+  await page.getByRole("button", { name: "Upload AOI" }).click();
   const withHeight = square().map((point) => [...point, 250]);
   await (await chooser).setFiles({
     name: "area.geojson", mimeType: "application/geo+json",
     buffer: Buffer.from(JSON.stringify({ type: "FeatureCollection", features: [feature(polygon(withHeight))] })),
   });
-  await expect(tab(page, "New")).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator(".aoi-area")).toContainText("18.3 km²");
-  await expect(corners(page)).toHaveCount(4); // editable corners
-  expect(sent).toHaveLength(0); // choosing a file sends nothing
-
-  const submit = page.getByRole("button", { name: "Run live analysis" });
-  await submit.click();
-  await expect(page.getByText("stand-in reply")).toBeVisible();
-  expect(sent[0].aoi_geojson).toEqual(polygon());
-
+  await expect(tab(page, "Explore")).toHaveAttribute("aria-selected", "true");
+  await expect(exploreSize(page)).toHaveText(/^18\.\d+ km²$/);
+  await expect.poll(() => searches.at(-1)?.geometry).toEqual(polygon());
   await page.waitForTimeout(800); // let the zoom finish
-  const corner = (await corners(page).first().boundingBox())!;
-  await page.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(corner.x + 30, corner.y - 20, { steps: 8 });
-  await page.mouse.up();
-  await expect(page.locator(".aoi-area")).not.toContainText("18.3 km²");
-  await submit.click();
-  await expect.poll(() => sent.length).toBe(2);
-  expect(sent[1].aoi_geojson).not.toEqual(polygon());
+  const frame = (await map(page).boundingBox())!;
+  const area = (await boxOnMap(map(page), "explore-aoi"))!;
+  expect(area.width).toBeGreaterThan(100); // the map moved to it
+  expect(area.x).toBeGreaterThan(frame.x);
+  expect(area.x + area.width).toBeLessThan(frame.x + frame.width);
 
   await uploadFile(page, JSON.stringify(feature({ type: "MultiPolygon", coordinates: [[square(82.6, 22.4, 0.02)]] })));
-  await expect(page.locator(".aoi-area")).toContainText("4.6 km²");
-  await expect(corners(page)).toHaveCount(4); // replaced, not added
-  await sidebar(page).getByRole("button", { name: "Clear" }).click();
-  await expect(page.locator(".aoi-area")).toContainText("No AOI drawn yet");
-  await expect.poll(() => boxOnMap(map(page), "drawn-aoi")).toBeNull();
-  // Clear also starts the rectangle tool, which hides handles. Turn it off to check none are left.
-  await sidebar(page).getByRole("button", { name: "Rectangle", exact: true }).click();
-  await expect(corners(page)).toHaveCount(0);
+  await expect(exploreSize(page)).toHaveText(/^4\.\d+ km²$/);
+  expect(jobs).toEqual([]);
+});
+
+test("Draw AOI and Upload AOI never replace an unsaved AOI, and Draw AOI starts a new one after it's discarded", async ({ page }) => {
+  await standInExplore(page);
+  await page.goto("/mining");
+  await expect(rows(page).first()).toBeVisible();
+  const rectangle = sidebar(page).getByRole("button", { name: "Rectangle", exact: true });
+  await page.getByRole("button", { name: "Draw AOI" }).click();
+  await expect(tab(page, "Explore")).toHaveAttribute("aria-selected", "true");
+  await expect(rectangle).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(500);
+  await drawRectangle(page, map(page), [0.5, 0.4], [0.6, 0.55]);
+  const size = (await exploreSize(page).textContent())!;
+
+  let choosers = 0;
+  page.on("filechooser", () => { choosers += 1; });
+  for (const name of ["Draw AOI", "Upload AOI"]) {
+    await tab(page, "AOIs").click();
+    await page.getByRole("button", { name }).click();
+    await expect(sidebar(page).getByText("This AOI isn't saved. Save or discard it before creating another."), name).toBeVisible();
+    await expect(exploreSize(page), name).toHaveText(size);
+    await sidebar(page).getByRole("button", { name: "Dismiss" }).click();
+  }
+  expect(choosers).toBe(0);
+
+  await sidebar(page).getByRole("button", { name: "Discard" }).click();
+  await tab(page, "AOIs").click();
+  await page.getByRole("button", { name: "Draw AOI" }).click();
+  await expect(rectangle).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Draw AOI starts a new AOI if the one in Explore is saved", async ({ page }) => {
+  await standInAois(page);
+  await page.getByRole("button", { name: "More for North pit" }).click();
+  await page.getByRole("menuitem", { name: "Edit in Explore" }).click();
+  await expect(sidebar(page).getByRole("radio", { name: "Selected (2)" })).toBeChecked();
+  await tab(page, "AOIs").click();
+  await page.getByRole("button", { name: "Draw AOI" }).click();
+  await expect(sidebar(page).getByRole("button", { name: "Rectangle", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(exploreSize(page)).toHaveCount(0);
+  await expect(sidebar(page).getByText("This AOI isn't saved")).toHaveCount(0);
+  await tab(page, "AOIs").click();
+  await expect(rows(page).filter({ hasText: "North pit" })).toBeVisible(); // it's still saved
 });
 
 test("files that can't be used are explained, and the current area is kept", async ({ page }) => {
+  await standInExplore(page);
   await page.goto("/mining");
+  await uploadFile(page, "hello", "first.json");
+  await expect(page.locator("#section-aois").getByRole("alert")).toContainText("first.json can't be used because it is not valid JSON");
+  await expect(tab(page, "AOIs")).toHaveAttribute("aria-selected", "true"); // nothing to show in Explore
   await uploadFile(page, JSON.stringify(polygon()));
-  await expect(page.locator(".aoi-area")).toContainText("18.3 km²");
+  await expect(exploreSize(page)).toHaveText(/^18\.\d+ km²$/);
+  await expect(page.getByText("first.json")).toHaveCount(0);
+  const size = (await exploreSize(page).textContent())!;
   const many = { type: "FeatureCollection", features: [feature(polygon()), feature(polygon())] };
   const cases: [string, string, string][] = [
     ["text", "hello", "it is not valid JSON"],
@@ -1191,25 +1183,11 @@ test("files that can't be used are explained, and the current area is kept", asy
   for (const [name, content, reason] of cases) {
     await uploadFile(page, content, `${name}.json`);
     await expect(sidebar(page).getByRole("alert"), name).toContainText(`${name}.json can't be used because ${reason}`);
-    await expect(page.locator(".aoi-area"), name).toContainText("18.3 km²");
+    await expect(exploreSize(page), name).toHaveText(size);
   }
   await uploadFile(page, JSON.stringify(polygon(square(82, 22, 1))), "big.json");
   await expect(sidebar(page).getByRole("alert")).toHaveCount(0);
-  await expect(page.getByText(/the limit is 150 km²/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Run live analysis" })).toBeDisabled();
-});
-
-test("New's drawing tools are in the sidebar, not the top bar", async ({ page }) => {
-  await page.goto("/mining");
-  await tab(page, "New").click(); // starts the rectangle tool
-  await expect(page.locator(".topbar button")).toHaveCount(0);
-  for (const name of ["Polygon", "Rectangle"]) {
-    const tool = sidebar(page).getByRole("button", { name, exact: true });
-    await tool.click();
-    await expect(tool).toHaveAttribute("aria-pressed", "true");
-  }
-  await drawRectangle(page, map(page), [0.3, 0.3], [0.5, 0.5]);
-  await expect(page.locator(".aoi-area")).toContainText("limit");
+  await expect(exploreSize(page)).not.toHaveText(size); // Explore has no size limit
 });
 
 test("the map buttons work and never draw on the map", async ({ page }) => {
@@ -1238,19 +1216,24 @@ test("the map buttons work and never draw on the map", async ({ page }) => {
   await openTool(page, "Layers");
   await expect(page.getByRole("radio", { name: "Satellite (Esri)" })).toBeChecked(); // same setting as Layers
 
-  await tab(page, "New").click();
+  await standInExplore(page);
+  await tab(page, "Explore").click();
+  const rectangle = sidebar(page).getByRole("button", { name: "Rectangle", exact: true });
+  await rectangle.click();
   await page.getByRole("button", { name: "Zoom in" }).click();
   await page.getByRole("button", { name: "Zoom out" }).click();
-  await expect(page.locator(".aoi-area")).toContainText("No AOI drawn yet");
+  await expect(rectangle).toHaveAttribute("aria-pressed", "true"); // still waiting for a first corner
+  await expect(exploreSize(page)).toHaveCount(0);
 
   const box = (await map(page).boundingBox())!;
-  await page.mouse.move(box.x + 100, box.y + 200);
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5); // clear of the filters
   await expect(page.getByTestId("coordinates")).toHaveText(/^22\.\d{5}°N, 82\.\d{5}°E$/);
 });
 
 test("with nothing open, there is no area to zoom to", async ({ page }) => {
+  await standInExplore(page);
   await page.goto("/mining");
-  await tab(page, "New").click();
+  await tab(page, "Explore").click();
   await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Zoom to area" })).toBeDisabled();
 });
@@ -1297,48 +1280,3 @@ test("clicking a shape shows its details for the date on that side", async ({ pa
   }
 });
 
-test("areas with holes and precise coordinates can be edited and drawn over a comparison", async ({ page }) => {
-  const sent: { aoi_geojson: { coordinates: number[][][] } }[] = [];
-  await page.route("**/api/mining/jobs", (route) => {
-    if (route.request().method() !== "POST") return route.continue();
-    sent.push(route.request().postDataJSON());
-    return route.fulfill({ status: 422, json: { detail: "stand-in reply" } });
-  });
-  await loadGevra(page);
-  await compare(page);
-  const outer = square(82.5001234567891, 22.3);
-  const hole = square(82.515, 22.315, 0.01);
-  await uploadFile(page, JSON.stringify({ type: "Polygon", coordinates: [outer, hole] }));
-  await expect(corners(page)).toHaveCount(8);
-  await expect(map(page).locator(".area-midpoint")).toHaveCount(8);
-  await expect.poll(() => boxOnMap(baseline(page), "drawn-aoi")).not.toBeNull(); // the baseline side shows it too
-  await page.waitForTimeout(1000);
-
-  const drag = async (handle: ReturnType<typeof corners>, dx: number, dy: number) => {
-    const box = (await handle.boundingBox())!;
-    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x + dx, y + dy, { steps: 8 });
-    await page.mouse.up();
-  };
-  const size = page.locator(".aoi-area");
-  const before = await size.textContent();
-  const box = (await boxOnMap(map(page), "drawn-aoi"))!;
-  await drag(corners(page).first(), box.width * 0.5, -box.height * 1.3); // would cross itself
-  await expect(size).toHaveText(before!);
-  await drag(corners(page).first(), -20, 15);
-  await expect(size).not.toHaveText(before!);
-  await drag(map(page).locator(".area-midpoint").first(), 0, 15); // adds a corner
-  await expect(corners(page)).toHaveCount(9);
-  await corners(page).nth(1).click({ button: "right" }); // removes it
-  await expect(corners(page)).toHaveCount(8);
-
-  await page.getByRole("button", { name: "Run live analysis" }).click();
-  await expect.poll(() => sent.length).toBe(1);
-  const [ring, inner] = sent[0].aoi_geojson.coordinates;
-  expect(inner).toEqual(hole);
-  expect(ring.slice(1, 4)).toEqual(outer.slice(1, 4));
-  expect(ring[0]).not.toEqual(outer[0]);
-  expect(ring[4]).toEqual(ring[0]);
-});

@@ -1,6 +1,5 @@
 "use client";
 
-import type { Polygon } from "geojson";
 import { ArrowUpDown, ListFilter, Search } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -24,7 +23,6 @@ import { fixed } from "@/lib/mining/format";
 import type { RasterLayer, Role, VectorLayer } from "@/lib/mining/layers";
 import { MAX_UPLOAD_BYTES, parseAoi } from "@/lib/mining/upload";
 import { areaSource, indexUrl, jobSource, type SpectralIndex } from "@/lib/mining/visualize";
-import { useUnsavedWork } from "@/lib/unsaved";
 import AnalysisDialog, { type AnalysisStart } from "./aois/AnalysisDialog";
 import AoiDetail from "./aois/AoiDetail";
 import AoiMenu, { type AoiActions } from "./aois/AoiMenu";
@@ -37,7 +35,6 @@ import Scenes from "./aois/Scenes";
 import Timeline from "./aois/Timeline";
 import { useImageStatus, useIndices } from "./aois/useIndices";
 import Visualization from "./aois/Visualization";
-import CustomAoiPanel, { RunProgress } from "./CustomAoiPanel";
 import ExploreDialogs from "./explore/ExploreDialogs";
 import ExploreFiltersPanel from "./explore/ExploreFiltersPanel";
 import ExplorePanel from "./explore/ExplorePanel";
@@ -49,6 +46,7 @@ import type { DrawTool } from "./map/MapView";
 import Rail, { SECTIONS, type Section } from "./Rail";
 import SwipeHandle from "./map/SwipeHandle";
 import JobReport from "./report/JobReport";
+import RunProgress from "./RunProgress";
 import TopBar from "./TopBar";
 
 const MapView = dynamic(() => import("./map/MapView"), {
@@ -157,14 +155,8 @@ export default function Dashboard() {
   const imageFiltersOpen = exploring && (imageFilters ?? !window.matchMedia("(max-width: 860px)").matches);
   const sidebarBody = useRef<HTMLDivElement>(null);
 
-  /** Changes after each submission, which resets the new-analysis form. */
-  const [formKey, setFormKey] = useState(0);
   const [drawTool, setDrawTool] = useState<DrawTool>("off");
-  const [drawnAoi, setDrawnAoi] = useState<Polygon | null>(null);
-  /** A new object puts this area on the map, replacing any drawn one. */
-  const [uploadedAoi, setUploadedAoi] = useState<{ geometry: Polygon } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  useUnsavedWork("your area in New", !!drawnAoi);
 
   const [filters, setFilters] = useState(NO_FILTERS);
   const [search, setSearch] = useState("");
@@ -186,7 +178,7 @@ export default function Dashboard() {
 
   const refreshJobs = useCallback(() => api.jobs().then(setJobs).catch(() => undefined), []);
 
-  /** Goes to a section, or back to the AOIs page. Drawing stops, but a finished area and everything typed are kept. */
+  /** Goes to a section, or back to the AOIs page. Drawing stops, but Explore keeps its AOI. */
   const goTo = useCallback((next: Section, push = true) => {
     visit.current += 1;
     setLoading(null);
@@ -359,28 +351,28 @@ export default function Dashboard() {
 
   const actions: AoiActions = { onOpen: openAoi, onCopyLink: copyLink, onEdit: editSaved };
 
-  const startDraw = () => {
-    if (section === "new" && sidebarOpen) return;
-    goTo("new");
-    setDrawTool(drawnAoi ? "off" : "rectangle");
-  };
-
   const chooseFile = () => fileInput.current?.click();
 
-  /** Reads the file here in the browser. Only its outline is used: Explore searches it straight away, and New sends it when an analysis starts. */
+  /** The AOIs page's Draw and Upload buttons use Explore. They never replace an AOI that isn't saved there. */
+  const drawAoi = () => {
+    goTo("explore");
+    setDrawTool(explore.makeRoom() ? "rectangle" : "off");
+  };
+  const uploadAoi = () => {
+    if (!explore.unsaved) return chooseFile();
+    goTo("explore");
+    explore.makeRoom();
+  };
+
+  /** Reads the file here in the browser. Only its outline is used, and Explore searches it straight away. */
   const upload = async (file: File) => {
     try {
       if (file.size > MAX_UPLOAD_BYTES) throw new Error("it is larger than 1 MB");
       const geometry = parseAoi(await file.text());
       setError(null);
-      if (exploring) {
-        setDrawTool("off");
-        explore.createArea(geometry, true);
-        return;
-      }
-      setDrawnAoi(geometry);
-      setUploadedAoi({ geometry });
-      goTo("new");
+      setDrawTool("off");
+      if (!exploring) goTo("explore");
+      explore.createArea(geometry, true);
     } catch (e) {
       fail(`${file.name} can't be used because ${(e as Error).message}.`);
     }
@@ -390,10 +382,6 @@ export default function Dashboard() {
     setDrawTool("off");
     setSidebarOpen(!sidebarOpen);
   };
-
-  const panel = (id: Section) => ({
-    id: `section-${id}`, role: "tabpanel", "aria-labelledby": `tab-${id}`, hidden: section !== id, className: "section",
-  });
 
   const result = job?.status === "SUCCESS" ? job.result : null;
   const scenes = result?.scenes;
@@ -405,7 +393,6 @@ export default function Dashboard() {
   const datedImages = useMemo(
     () => (openArea?.images ?? []).filter(({ date }) => date).sort((a, b) => a.date!.localeCompare(b.date!)), [openArea],
   );
-  const hasSidebar = section !== "aois";
 
   const version = indexList.list?.version ?? "";
   const areaOf = openArea?.area;
@@ -617,12 +604,12 @@ export default function Dashboard() {
   const coveredBelow = timeline && window.innerWidth > PHONE_WIDTH ? TIMELINE_HEIGHT : 0;
 
   return (
-    <main className="mining-app" data-sidebar={hasSidebar && sidebarOpen ? "open" : "closed"}
-      data-size={exploring ? "list" : "wide"} data-view={listing ? "aois" : showing ? "aoi" : section}>
-      <Rail section={section} open={sidebarOpen} onSelect={(id) => (id === "new" ? startDraw() : goTo(id))}
-        onToggle={hasSidebar ? toggleSidebar : null} />
+    <main className="mining-app" data-sidebar={exploring && sidebarOpen ? "open" : "closed"}
+      data-view={listing ? "aois" : showing ? "aoi" : section}>
+      <Rail section={section} open={sidebarOpen} onSelect={goTo}
+        onToggle={exploring ? toggleSidebar : null} />
       <TopBar title={title ?? SECTIONS.find((s) => s.id === section)!.label}
-        list={listing ? { search, onSearch: setSearch, onDraw: startDraw, onUpload: chooseFile } : null}
+        list={listing ? { search, onSearch: setSearch, onDraw: drawAoi, onUpload: uploadAoi } : null}
         onBack={showing ? () => goTo("aois") : null}
         menu={showing && openId && title && <AoiMenu kind={showing} id={openId} name={title} actions={actions} />} />
       <input ref={fileInput} type="file" accept=".geojson,.json,application/geo+json,application/json" hidden
@@ -632,7 +619,7 @@ export default function Dashboard() {
           if (file) void upload(file);
         }} />
 
-      <div id="mining-sidebar" className="sidebar" hidden={!hasSidebar || !sidebarOpen}>
+      <div id="mining-sidebar" className="sidebar" hidden={!exploring || !sidebarOpen}>
         {exploring && (
           <div className="sidebar-head">
             {explore.area && <ImageTabs explore={explore} />}
@@ -647,23 +634,11 @@ export default function Dashboard() {
         )}
 
         <div className="sidebar-body" ref={sidebarBody}>
-          {hasSidebar && messages}
+          {exploring && messages}
 
-          {/* Hidden sections stay mounted, so the form survives switching. */}
-          <div {...panel("explore")}>
-            <ExplorePanel explore={explore} tool={drawTool} onTool={setDrawTool} onUpload={chooseFile} />
-          </div>
-
-          <div {...panel("new")}>
-            <CustomAoiPanel key={formKey} aoi={drawnAoi} tool={drawTool} onTool={setDrawTool} onUpload={chooseFile}
-              onClear={() => { setDrawnAoi(null); setDrawTool("rectangle"); }}
-              onSubmitted={(submitted) => {
-                setDrawnAoi(null);
-                setFormKey((k) => k + 1);
-                show(submitted);
-                void refreshJobs();
-              }}
-              onClose={() => goTo("aois")} />
+          <div id="section-explore" role="tabpanel" aria-labelledby="tab-explore" hidden={!exploring} className="section">
+            <ExplorePanel explore={explore} tool={drawTool} onTool={setDrawTool} onUpload={chooseFile}
+              onOpenAoi={(id) => void openSaved(id)} />
           </div>
         </div>
       </div>
@@ -672,8 +647,8 @@ export default function Dashboard() {
         {/* The map stays loaded behind the AOIs page, but can't be used. */}
         <div className="map-stage" inert={listing}>
           <MapView job={mapJob} basemap={basemap} onBasemap={setBasemap} raster={raster} indexImages={jobIndex} vectors={vectors} opacity={opacity}
-            swipe={comparing} singleRole={singleRole} swipeRatio={ratio} uploadedAoi={uploadedAoi}
-            drawTool={drawTool} drawnAoi={showing ? null : drawnAoi} onAoiDrawn={setDrawnAoi} onDrawToolChange={setDrawTool}
+            swipe={comparing} singleRole={singleRole} swipeRatio={ratio}
+            drawTool={drawTool} onDrawToolChange={setDrawTool}
             focus={explore.focus} covered={covered} explore={exploreMap} coveredBelow={coveredBelow}
             timeline={timeline && showing === "analysis"} onRoleShown={setFrameShown} />
 

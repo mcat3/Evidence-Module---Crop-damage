@@ -14,7 +14,6 @@
   display: grid; height: 100dvh;
   grid-template: var(--topbar-h) minmax(0, 1fr) / var(--rail-w) var(--sidebar-w) minmax(0, 1fr);
   grid-template-areas: "rail top top" "rail side map";
-  &[data-size="wide"] { --sidebar-w: 380px; }
   &[data-sidebar="closed"] { --sidebar-w: 0px; }
   [hidden] { display: none !important; }
 
@@ -426,12 +425,9 @@
   .qa-list dd.ok { color: var(--success-ink); }
   .qa-list dd.bad { color: var(--destructive-ink); }
 
-  /* custom AOI + run progress */
-  .custom .muted, .empty p { font-size: 12px; color: var(--muted-foreground); }
-  .draw-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+  /* run progress */
+  .empty p { font-size: 12px; color: var(--muted-foreground); }
   .hint { font-size: 12px; color: var(--primary-ink); }
-  .aoi-area { font-size: 12px; padding: 8px 10px; border-radius: 7px; background: var(--background); border: 1px solid var(--border); }
-  .aoi-area.bad { border-color: color-mix(in oklab, var(--destructive) 60%, transparent); }
   .stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12px; }
   .stages li { display: flex; align-items: center; gap: 9px; color: var(--muted-foreground); }
   .stage-dot { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--control); display: grid; place-items: center; font-size: 10px; font-weight: 800; }
@@ -446,13 +442,9 @@
   .empty { display: flex; flex-direction: column; gap: 12px; }
 
   /* ---------- responsive ---------- */
-  @media (max-width: 1100px) {
-    &[data-size="wide"] { --sidebar-w: 340px; }
-    &[data-sidebar="closed"] { --sidebar-w: 0px; }
-  }
   @media (max-width: 860px) {
     /* Phones: top bar, map, the sections as a row of icons, then the open section. */
-    &, &[data-size="wide"], &[data-sidebar="closed"] { display: flex; flex-direction: column; height: auto; min-height: 100dvh; }
+    &, &[data-sidebar="closed"] { display: flex; flex-direction: column; height: auto; min-height: 100dvh; }
     .topbar { order: 1; flex: none; height: var(--topbar-h); padding: 0 12px; }
     .map-area { order: 2; flex: none; height: 55dvh; min-height: 360px; }
     .rail {
