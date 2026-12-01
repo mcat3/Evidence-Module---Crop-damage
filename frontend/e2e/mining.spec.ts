@@ -111,7 +111,7 @@ test("every control can be found", async ({ page }) => {
   for (const label of ["Baseline date", "Target date"]) await expect(dateButton(sidebar(page), label)).toBeVisible();
 
   await loadGevra(page);
-  for (const name of ["Overview", "Scenes", "Layers", "Report", "Compare"]) await expect(toolButton(page, name)).toBeVisible();
+  for (const name of ["Overview", "Scenes", "Layers", "Report", "Compare", "Run analysis"]) await expect(toolButton(page, name)).toBeVisible();
   await openTool(page, "Layers");
   for (const name of ["Satellite (Esri)", "Streets (OpenFreeMap)", "Split-screen swipe", "Single date", "Timeline"]) {
     await expect(panel(page).getByRole("radio", { name })).toBeVisible();
@@ -694,6 +694,159 @@ test("an AOI saved in Explore opens with its images, and can be edited there", a
   await expect(sidebar(page).getByRole("radio", { name: "Selected (2)" })).toBeChecked();
   await page.goBack();
   await expect(panel(page)).toContainText("area-1");
+});
+
+const analysisForm = (page: Page) => page.getByRole("dialog", { name: "Run analysis" });
+const newJob = (body: object = {}) => ({
+  id: "new-job", status: "PENDING", stage: null, error: null, is_demo: false, site_name: "North pit", target_date: "2026-11-30",
+  baseline_date: "2025-11-30", evidence_sha256: null, aoi_geojson: AREA, aoi_area_ha: 11400, result: null, ...body,
+});
+
+/** Catches new analyses, so a real one never starts. The reply waits for `hold`. */
+async function standInStart(page: Page, hold: Promise<void> = Promise.resolve()) {
+  const sent: Record<string, unknown>[] = [];
+  await page.route("**/api/mining/jobs", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    sent.push(route.request().postDataJSON());
+    if (sent.length === 1) return route.fulfill({ status: 422, json: { detail: "stand-in problem" } });
+    await hold;
+    return route.fulfill({ status: 202, json: newJob() });
+  });
+  await page.route("**/api/mining/jobs/new-job", (route) => route.fulfill({ json: newJob() }));
+  return sent;
+}
+
+test("Run analysis is right after Compare, and analyses a saved AOI without drawing it again", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
+  await standInAois(page);
+  const sent = await standInStart(page);
+  await page.locator(".aoi-open", { hasText: "North pit" }).click();
+  const buttons = page.getByRole("group", { name: "AOI tools" }).getByRole("button");
+  await expect(buttons.nth(-2)).toHaveAccessibleName("Compare");
+  await expect(buttons.last()).toHaveAccessibleName("Run analysis");
+  const [compareBox, runBox] = [(await buttons.nth(-2).boundingBox())!, (await buttons.last().boundingBox())!];
+  expect([runBox.x, runBox.width, runBox.height]).toEqual([compareBox.x, compareBox.width, compareBox.height]);
+
+  await buttons.last().click();
+  const form = analysisForm(page);
+  await expect(form.getByLabel("Site name")).toHaveValue("North pit");
+  await expect(dateButton(form, "Baseline date")).toHaveText("30 Nov 2025"); // the AOI's date range
+  await expect(dateButton(form, "Target date")).toHaveText("30 Nov 2026");
+  await expect(form).toContainText("may not use the images in Scenes");
+  await page.keyboard.press("Escape");
+  await expect(form).toHaveCount(0);
+  await expect(buttons.last()).toBeFocused();
+  expect(sent).toEqual([]); // opening and closing it starts nothing
+
+  await buttons.last().click();
+  await chooseDate(page, form, "Baseline date", "2024-11-20");
+  await expect(form).toBeVisible();
+  await form.getByRole("button", { name: "Run analysis" }).click();
+  await expect(form.getByRole("alert")).toHaveText("stand-in problem");
+  await expect(dateButton(form, "Baseline date")).toHaveText("20 Nov 2024"); // nothing is lost
+  await form.getByRole("button", { name: "Run analysis" }).click();
+  await expect(page).toHaveURL(/\?job=new-job/);
+  await expect(form).toHaveCount(0);
+  await expect(page.locator(".stages li.active:visible")).toHaveText("Queued for worker");
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toEqual({ aoi_geojson: AREA, site_name: "North pit", baseline_date: "2024-11-20", target_date: "2026-11-30" });
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 2, name: "North pit" })).toBeVisible();
+  await expect(page).toHaveURL(/\?aoi=area-1/);
+  await expect(form).toHaveCount(0);
+});
+
+test("an analysis can be run again on the same area, starting with its own dates", async ({ page }) => {
+  const sent = await standInStart(page);
+  await loadGevra(page);
+  const job = await (await page.request.get("/api/mining/demo")).json();
+  await toolButton(page, "Run analysis").click();
+  const form = analysisForm(page);
+  await expect(form.getByLabel("Site name")).toHaveValue(job.site_name);
+  await form.getByLabel("Compare with a baseline date").uncheck();
+  await form.getByRole("button", { name: "Run analysis" }).click();
+  await expect(form.getByRole("alert")).toBeVisible();
+  expect(sent).toEqual([{ aoi_geojson: job.aoi_geojson, site_name: job.site_name, baseline_date: null, target_date: job.target_date }]);
+});
+
+test("an analysis is only sent once, and its reply doesn't move the user if they've gone somewhere else", async ({ page }) => {
+  let release = () => {};
+  await standInAois(page);
+  const sent = await standInStart(page, new Promise<void>((resolve) => { release = resolve; }));
+  await page.locator(".aoi-open", { hasText: "North pit" }).click();
+  await toolButton(page, "Run analysis").click();
+  const form = analysisForm(page);
+  const submit = form.getByRole("button", { name: "Run analysis" });
+  await submit.click();
+  await expect(form.getByRole("alert")).toBeVisible();
+  await submit.click();
+  await expect(submit).toHaveAttribute("aria-busy", "true");
+  await submit.click({ force: true }); // Playwright would wait for it to be ready
+  await form.getByLabel("Site name").press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(form).toBeVisible(); // it stays open until there's a reply
+  await page.goBack();
+  await expect(form).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(6);
+  release();
+  await expect(page.locator(".stages li.active:visible")).toHaveText("Queued for worker");
+  await expect(page).toHaveURL(/\/mining$/);
+  expect(sent).toHaveLength(2); // the first one failed
+});
+
+test("Run analysis explains AOIs it can't use, and never suggests dates that could share an image", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
+  await standInAois(page);
+  const sent = await standInStart(page);
+  const big = { type: "Polygon", coordinates: [[[82, 22], [83, 22], [83, 23], [82, 23], [82, 22]]] };
+  const open = async (geometry: object, start_date: string, end_date: string) => {
+    await page.route("**/api/mining/explore/areas", (route) => route.fulfill({
+      json: [{
+        id: "area-1", name: "North pit", geometry, satellite: "sentinel-2", start_date, end_date, max_cloud: 100, frequency: "all",
+        frequency_days: null, created_at: "2026-11-29T08:00:00Z", updated_at: "2026-11-30T08:00:00Z", images: [],
+      }],
+    }));
+    await page.goto("/mining?aoi=area-1");
+    await toolButton(page, "Run analysis").click();
+    await expect(analysisForm(page)).toBeVisible();
+  };
+  const form = analysisForm(page);
+  const submit = form.getByRole("button", { name: "Run analysis" });
+
+  for (const [start, end, baselineText, targetText] of [
+    ["2026-10-30", "2026-11-29", "29 Nov 2025", "29 Nov 2026"], // 30 days apart: both could use the same image
+    ["2026-10-29", "2026-11-29", "29 Oct 2026", "29 Nov 2026"],
+    ["2015-01-01", "2020-06-01", "28 Mar 2017", "1 Jun 2020"], // before Sentinel-2's first date
+  ]) {
+    await open(AREA, start, end);
+    await expect(dateButton(form, "Baseline date")).toHaveText(baselineText);
+    await expect(dateButton(form, "Target date")).toHaveText(targetText);
+    await expect(submit).toBeEnabled();
+  }
+  await open(big, "2025-11-30", "2026-11-30");
+  await expect(form).toContainText("the limit is 150 km²");
+  await expect(submit).toBeDisabled();
+  await open({ type: "Point", coordinates: [82.5, 22.3] }, "2025-11-30", "2026-11-30");
+  await expect(form).toContainText("this AOI is a point");
+  await expect(submit).toHaveCount(0);
+  expect(sent).toEqual([]);
+});
+
+test("on a phone, Run analysis and its calendar fit", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loadGevra(page);
+  await toolButton(page, "Run analysis").click();
+  const form = analysisForm(page);
+  await expect(form).toBeVisible();
+  await dateButton(form, "Target date").click();
+  const calendar = page.getByRole("dialog", { name: "Choose target date" });
+  await expect(calendar).toBeVisible();
+  await page.waitForTimeout(400); // both slide into place
+  for (const box of [await form.boundingBox(), await calendar.boundingBox()]) {
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  }
+  expect(await overflowsSideways(page)).toBe(false);
 });
 
 test("a saved AOI uses its cropped images on the map, in Scenes, on the timeline and for downloads", async ({ page }) => {

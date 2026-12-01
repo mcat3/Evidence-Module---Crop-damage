@@ -2,17 +2,14 @@
 
 import type { Polygon } from "geojson";
 import { Pentagon, RectangleHorizontal, Upload } from "lucide-react";
-import { useState } from "react";
 
-import { Badge, Button, Checkbox, Input, Note, type Tone } from "@/components/common";
-import DatePicker from "@/components/DatePicker";
-import { api, type Job, type JobState } from "@/lib/mining/api";
-import { fixed, isoDate, polygonAreaKm2, shiftYears } from "@/lib/mining/format";
-import { useInBrowser } from "@/lib/useInBrowser";
+import { Badge, Button, Note, type Tone } from "@/components/common";
+import { todayIso } from "@/lib/dates";
+import { MAX_KM2 } from "@/lib/mining/analysis";
+import type { Job, JobState } from "@/lib/mining/api";
+import { fixed, polygonAreaKm2, shiftYears } from "@/lib/mining/format";
+import AnalysisForm from "./AnalysisForm";
 import type { DrawTool } from "./map/MapView";
-
-const MAX_KM2 = 150;
-const S2_START = "2017-03-28";
 
 const STAGES = [
   { match: "Queued", label: "Queued for worker" },
@@ -77,36 +74,8 @@ interface Props {
 }
 
 export default function CustomAoiPanel({ aoi, tool, onTool, onClear, onUpload, onSubmitted, onClose }: Props) {
-  const inBrowser = useInBrowser();
-  const today = isoDate(new Date());
-  const [name, setName] = useState("Custom AOI");
-  const [target, setTarget] = useState(shiftYears(today, 0));
-  const [baseline, setBaseline] = useState(shiftYears(today, -2));
-  const [useBaseline, setUseBaseline] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
+  const today = todayIso();
   const km2 = aoi ? polygonAreaKm2(aoi) : 0;
-  const problems: string[] = [];
-  if (aoi && km2 > MAX_KM2) problems.push(`AOI is ${fixed(km2)} km²; the limit is ${MAX_KM2} km²`);
-  if (target > today) problems.push("Target date cannot be in the future");
-  if (target < S2_START) problems.push(`Sentinel-2 L2A starts ${S2_START}`);
-  if (useBaseline && baseline >= target) problems.push("Baseline must be before the target date");
-  if (useBaseline && baseline < S2_START) problems.push(`Baseline predates Sentinel-2 L2A (${S2_START})`);
-
-  const submit = async () => {
-    if (!aoi) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const job = await api.createJob({ aoi_geojson: aoi, target_date: target, baseline_date: useBaseline ? baseline : null, site_name: name.trim() || "Custom AOI" });
-      onSubmitted(job);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <section className="panel custom">
@@ -145,20 +114,8 @@ export default function CustomAoiPanel({ aoi, tool, onTool, onClear, onUpload, o
         <div className="aoi-area muted">No AOI drawn yet.</div>
       )}
 
-      <form className="form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        <Input label="Site name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
-        <Checkbox checked={useBaseline} onChange={setUseBaseline}>Compare with a baseline date</Checkbox>
-        {/* These start from today's date, which can't be in the page's ready-made HTML. */}
-        {inBrowser && (
-          <div className="form-row">
-            <DatePicker label="Baseline date" value={baseline} min={S2_START} disabled={!useBaseline} onChange={setBaseline} />
-            <DatePicker label="Target date" value={target} min={S2_START} onChange={setTarget} />
-          </div>
-        )}
-        {problems.map((p) => <p key={p} className="error-text">{p}</p>)}
-        {error && <Note tone="danger" role="alert">{error}</Note>}
-        <Button type="submit" block loading={busy} disabled={!aoi || problems.length > 0}>Run live analysis</Button>
-      </form>
+      <AnalysisForm aoi={aoi} name="Custom AOI" target={today} baseline={shiftYears(today, -2)}
+        submitLabel="Run live analysis" onSubmitted={onSubmitted} />
     </section>
   );
 }

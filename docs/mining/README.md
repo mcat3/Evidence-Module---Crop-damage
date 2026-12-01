@@ -59,6 +59,9 @@ Explore and New have a sidebar, which can be hidden. An open AOI has a full-size
 | **Layers** (analyses only) | Basemap, swipe or single date, imagery, opacity, overlays and legends |
 | **Report** (analyses only) | Full report, integrity check and downloads |
 | **Compare** (AOIs with two or more dated images) | **Single** shows one image, **Swipe** (analyses only) puts both dates side by side, and **Timeline** moves through the images by date |
+| **Run analysis** | Analyses the open AOI without drawing it again. See below |
+
+**Run analysis** asks for a name and dates, then saves the result as a new analysis. The open AOI never changes. An AOI saved in Explore starts with its own date range. If those dates are 30 days apart or less, both could use the same image, so the suggested baseline is a year before the target date instead. An analysis starts with the dates it used before. You can change any of these. For each date, the pipeline picks its own Sentinel-2 image from up to 15 days before or after, so it may not use the images in Scenes. AOIs over 150 km² and points can't be analysed, and the form says why.
 
 **Timeline** has one bar per image, oldest first. The bars are all the same width, and the line below them gives the real number of days since the first image. Hover to preview a date. To choose an image, click, drag, use the arrow keys or press **Play**. The heading always describes the image on the map: it doesn't change until the next image has loaded, and Play waits for it. Shapes found on an analysis's target date, such as new stockpiles, are hidden on the baseline image. An analysis only has its two dates, while an AOI saved in Explore has every image saved with it.
 
@@ -77,7 +80,7 @@ Analyses can't be renamed, because their sealed evidence includes the name. AOIs
   - the 6 core KPIs, risk alerts, the SAM mineral breakdown, land-cover change and the validation audit
   - **Verify Cryptographic Integrity**, which re-hashes every artifact stored in MinIO
   - PDF dossier and evidence JSON downloads
-- **Custom AOI:** in New, draw a rectangle or polygon (Terra Draw), choose the dates and run a live job. A stage tracker follows the Celery worker, and the results open automatically when it finishes (usually a few minutes, mostly spent downloading imagery).
+- **Custom AOI:** to analyse an AOI in the table, open it and use **Run analysis**. For a new area, in New, draw a rectangle or polygon (Terra Draw), choose the dates and run a live job. A stage tracker follows the Celery worker, and the results open automatically when it finishes (usually a few minutes, mostly spent downloading imagery).
 
 ## Explore
 

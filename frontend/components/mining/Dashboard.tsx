@@ -15,6 +15,7 @@ import {
   DEFAULT_SORT, NO_FILTERS, aoiRows, filterAois, isTool, satelliteName, satelliteNames, showDay,
   type AoiKind, type CompareMode, type Frame, type Tool,
 } from "@/lib/mining/aois";
+import { suggestDates } from "@/lib/mining/analysis";
 import { api, artifactUrl, type Job, type JobSummary, type Scene } from "@/lib/mining/api";
 import {
   IMAGE_SORTS, areaSize, exploreApi, exportImage, imageKey, saveFile, type ExploreImage, type ImageSort, type SavedArea,
@@ -24,6 +25,7 @@ import type { RasterLayer, Role, VectorLayer } from "@/lib/mining/layers";
 import { MAX_UPLOAD_BYTES, parseAoi } from "@/lib/mining/upload";
 import { areaSource, indexUrl, jobSource, type SpectralIndex } from "@/lib/mining/visualize";
 import { useUnsavedWork } from "@/lib/unsaved";
+import AnalysisDialog, { type AnalysisStart } from "./aois/AnalysisDialog";
 import AoiDetail from "./aois/AoiDetail";
 import AoiMenu, { type AoiActions } from "./aois/AoiMenu";
 import AoiTable from "./aois/AoiTable";
@@ -136,6 +138,9 @@ export default function Dashboard() {
   const [areaImage, setAreaImage] = useState<ExploreImage | null>(null);
   /** Which of the analysis's images has its details open. */
   const [sceneInfo, setSceneInfo] = useState<Role | null>(null);
+  /** The form for analysing the open AOI, and the visit it was opened on. Null when closed. */
+  const [analysing, setAnalysing] = useState<{ start: AnalysisStart; visit: number } | null>(null);
+  const [analyseButton, setAnalyseButton] = useState<HTMLElement | null>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   /** Changes whenever the user goes somewhere, so slow replies about an earlier AOI are ignored. */
   const visit = useRef(0);
@@ -186,6 +191,7 @@ export default function Dashboard() {
     visit.current += 1;
     setLoading(null);
     setNotice(null);
+    setAnalysing(null);
     setSection(next);
     setSidebarOpen(true);
     setDrawTool("off");
@@ -202,6 +208,7 @@ export default function Dashboard() {
     setLoading(null);
     setError(null);
     setNotice(null);
+    setAnalysing(null);
     setSection("aois");
     setOpened(kind);
     setTool(next);
@@ -574,6 +581,17 @@ export default function Dashboard() {
         : areaImage ? "Indices only work with Sentinel-2 images. Choose one in Scenes." : "This AOI has no images to show."),
   };
 
+  const analyse = (button: HTMLElement, start: AnalysisStart) => {
+    setAnalyseButton(button);
+    setAnalysing({ start, visit: visit.current });
+  };
+  /** Opens the new analysis. If the user has gone somewhere else, it only shows its progress there. */
+  const analysisStarted = (started: Job) => {
+    if (analysing?.visit === visit.current) show(started);
+    else setRun(started);
+    void refreshJobs();
+  };
+
   const title = showing === "analysis" ? job?.site_name : showing === "saved" ? openArea?.area.name : null;
   const openId = showing === "saved" ? openArea?.area.id : job?.id;
   const saveIndex = async () => {
@@ -704,13 +722,18 @@ export default function Dashboard() {
           {job && (
             <div className="aoi-tools-view" hidden={showing !== "analysis"}>
               <AoiDetail id="analysis" tools={ANALYSIS_TOOLS} tool={tool} onTool={chooseTool} download={download} panels={analysisPanels!}
-                compare={scenes?.baseline ? { modes: ["single", "swipe", "timeline"], mode, onMode: chooseMode } : null} />
+                compare={scenes?.baseline ? { modes: ["single", "swipe", "timeline"], mode, onMode: chooseMode } : null}
+                onAnalyse={(button) => analyse(button, { area: job.aoi_geojson, name: job.site_name, target: job.target_date, baseline: job.baseline_date })} />
             </div>
           )}
           {openArea && showing === "saved" && (
             <div className="aoi-tools-view">
               <AoiDetail id="saved" tools={SAVED_TOOLS} tool={tool} onTool={chooseTool} download={download} panels={savedPanels!}
-                compare={datedImages.length > 1 ? { modes: ["single", "timeline"], mode: timeline ? mode : "single", onMode: chooseMode } : null} />
+                compare={datedImages.length > 1 ? { modes: ["single", "timeline"], mode: timeline ? mode : "single", onMode: chooseMode } : null}
+                onAnalyse={(button) => analyse(button, {
+                  area: openArea.area.geometry, name: openArea.area.name,
+                  ...suggestDates(openArea.area.start_date, openArea.area.end_date),
+                })} />
             </div>
           )}
         </div>
@@ -718,6 +741,7 @@ export default function Dashboard() {
         {loading && <div className="map-toast" role="status"><Spinner /> {loading}</div>}
       </div>
       <ExploreDialogs explore={explore} />
+      <AnalysisDialog start={analysing?.start ?? null} button={analyseButton} onClose={() => setAnalysing(null)} onSubmitted={analysisStarted} />
       <SceneDialog scene={sceneInfo && scenes?.[sceneInfo]} onClose={() => setSceneInfo(null)} />
     </main>
   );

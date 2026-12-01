@@ -1,5 +1,5 @@
 import {
-  ChartColumn, Columns2, Download, Image as ImageIcon, History, Info, Layers, Palette, PanelRightClose, RectangleHorizontal, SquareSplitHorizontal, type LucideIcon,
+  ChartColumn, Columns2, Download, Image as ImageIcon, History, Info, Layers, Palette, PanelRightClose, RectangleHorizontal, ScanSearch, SquareSplitHorizontal, type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -14,12 +14,14 @@ const MODE_ICONS: Record<CompareMode, LucideIcon> = {
 };
 
 /** The buttons on the right of an open AOI, and the panel for the chosen one. Choosing it again closes the panel. */
-export default function AoiDetail({ id, tools, tool, onTool, compare, download, panels }: {
+export default function AoiDetail({ id, tools, tool, onTool, compare, onAnalyse, download, panels }: {
   /** Keeps element IDs unique. */
   id: string;
   tools: Tool[]; tool: Tool | null; onTool: (tool: Tool | null) => void;
   /** Null if there aren't two dates to compare. */
   compare: { modes: CompareMode[]; mode: CompareMode; onMode: (mode: CompareMode) => void } | null;
+  /** Opens the form that starts an analysis of this AOI. */
+  onAnalyse: (button: HTMLElement) => void;
   /** Saves the image on the map, from Scenes or Visualization. Null if there isn't one. */
   download: (() => void) | null;
   /** Panels stay mounted while hidden, so results such as the integrity check are kept. */
@@ -53,6 +55,9 @@ export default function AoiDetail({ id, tools, tool, onTool, compare, download, 
             </DropdownMenuContent>
           </DropdownMenu>
         )}
+        <IconButton side="left" label="Run analysis" aria-haspopup="dialog" className={MAP_BUTTON} onClick={(e) => onAnalyse(e.currentTarget)}>
+          <ScanSearch aria-hidden />
+        </IconButton>
       </div>
 
       <section id={`aoi-panel-${id}`} className="aoi-panel" hidden={!tool} aria-label={tool ? TOOLS[tool] : undefined} data-tool={tool}>
