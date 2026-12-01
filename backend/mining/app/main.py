@@ -162,6 +162,13 @@ def get_job(job_id: uuid.UUID) -> JobStatus:
     return _job_response(_job_or_404(job_id))
 
 
+@app.get("/api/jobs/{job_id}/same-area")
+def jobs_with_same_area(job_id: uuid.UUID) -> list[dict]:
+    """Every job with this job's outline, including itself, newest first."""
+    _job_or_404(job_id)
+    return db.jobs_like(job_id)
+
+
 @app.get("/api/jobs/{job_id}/artifacts/{name}")
 def get_artifact(job_id: uuid.UUID, name: str, download: bool = False):
     job = _job_or_404(job_id)

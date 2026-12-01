@@ -98,6 +98,29 @@ test("the page still loads without errors long after it was built, with today's 
   await expect(combobox(page, "Crop")).toBeVisible();
 });
 
+test("a calendar's list stays open when the page updates", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/agri/jobs?limit=25", async (route) => {
+    await held;
+    await route.fulfill({ json: [] });
+  });
+  await page.goto("/agri");
+  await dateButton(page, "Baseline date").click();
+  const open = calendar(page, "baseline date");
+  await open.locator('[data-slot="calendar"]').evaluate((el) => { el.dataset.original = "yes"; });
+  await open.getByRole("combobox", { name: "Choose the Year" }).click();
+  await expect(page.getByRole("option", { name: "2023" })).toBeFocused();
+  const reply = page.waitForResponse("**/api/agri/jobs?limit=25");
+  release();
+  await reply;
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(page.locator('[data-original="yes"]')).toHaveCount(1); // the calendar wasn't replaced
+  await page.getByRole("option", { name: "2020" }).click();
+  await expect(open.getByRole("combobox", { name: "Choose the Year" })).toHaveText("2020");
+});
+
 test("choosing the same date again keeps it", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-15T12:00:00Z"));
   await openRun(page);

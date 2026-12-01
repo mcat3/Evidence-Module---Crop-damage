@@ -1,8 +1,16 @@
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
-/** Fails a test if the page throws an uncaught error. */
-export const test = base.extend<{ pageErrors: void }>({
+/**
+ * Fails a test if the page throws an uncaught error. Open AOIs have no other analyses unless a test adds some, so results
+ * don't depend on what's saved.
+ */
+export const test = base.extend<{ pageErrors: void; noOtherAnalyses: void }>({
+  noOtherAnalyses: [async ({ page }, use) => {
+    await page.route("**/api/mining/explore/areas/*/analyses", (route) => route.fulfill({ json: [] }));
+    await page.route("**/api/mining/jobs/*/same-area", (route) => route.fulfill({ json: [] }));
+    await use();
+  }, { auto: true }],
   pageErrors: [async ({ page }, use) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

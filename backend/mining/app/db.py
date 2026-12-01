@@ -58,6 +58,19 @@ JOB_COLUMNS = """
     ST_AsGeoJSON(a.geom)::json AS aoi_geojson, ST_Area(a.geom::geography) / 10000 AS aoi_area_ha
 """
 
+# Shown in lists of jobs. The target image's details are null until a job has finished.
+JOB_SUMMARY = """
+    j.id, j.status, j.stage, j.is_demo, j.target_date, j.baseline_date, j.evidence_sha256, j.created_at, j.updated_at,
+    a.name AS site_name, j.result->'scenes'->'target'->>'scene_id' AS target_scene_id,
+    j.result->'scenes'->'target'->'aoi_cloud_pct' AS target_cloud_pct
+"""
+
+# The same outline, wherever it starts and whichever way round it goes. JOB_COLUMNS rounds outlines to 9 decimals (under a
+# millimetre), so running an analysis again can store a rounded copy. Areas that only overlap never match.
+OUTLINE = "ST_Normalize(ST_GeomFromGeoJSON(ST_AsGeoJSON({}, 9)))"
+SAME_OUTLINE = (f"a.geom && ST_Expand(t.geom, 0.000001) "
+                f"AND ST_OrderingEquals({OUTLINE.format('a.geom')}, {OUTLINE.format('t.geom')})")
+
 
 @contextmanager
 def connect():
@@ -116,13 +129,25 @@ def get_job(job_id) -> dict | None:
 def list_jobs(limit: int = 50) -> list[dict]:
     with connect() as conn:
         return conn.execute(
-            "SELECT j.id, j.status, j.stage, j.is_demo, j.target_date, j.baseline_date, j.evidence_sha256, "
-            "j.created_at, j.updated_at, a.name AS site_name, "
-            # Shown in the job list; null until a job has finished.
-            "j.result->'scenes'->'target'->>'scene_id' AS target_scene_id, "
-            "j.result->'scenes'->'target'->'aoi_cloud_pct' AS target_cloud_pct "
-            "FROM analysis_jobs j JOIN aois a ON a.id = j.aoi_id "
+            f"SELECT {JOB_SUMMARY} FROM analysis_jobs j JOIN aois a ON a.id = j.aoi_id "
             "ORDER BY j.created_at DESC LIMIT %s", (limit,)).fetchall()
+
+
+def _jobs_on(outline_sql: str, row_id: uuid.UUID) -> list[dict]:
+    with connect() as conn:
+        return conn.execute(
+            f"SELECT {JOB_SUMMARY} FROM analysis_jobs j JOIN aois a ON a.id = j.aoi_id "
+            f"JOIN ({outline_sql}) t ON {SAME_OUTLINE} ORDER BY j.created_at DESC", (row_id,)).fetchall()
+
+
+def jobs_on_area(area_id: uuid.UUID) -> list[dict]:
+    """Every job with the same outline as a saved AOI, newest first."""
+    return _jobs_on("SELECT geom FROM explore_areas WHERE id = %s", area_id)
+
+
+def jobs_like(job_id: uuid.UUID) -> list[dict]:
+    """Every job with the same outline as this one, including itself, newest first."""
+    return _jobs_on("SELECT o.geom FROM aois o JOIN analysis_jobs k ON k.aoi_id = o.id WHERE k.id = %s", job_id)
 
 
 def delete_job(job_id) -> None:

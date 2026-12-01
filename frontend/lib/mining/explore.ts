@@ -1,6 +1,6 @@
 import type { Geometry, Point, Polygon, Position } from "geojson";
 
-import { request } from "./api";
+import { request, type JobSummary } from "./api";
 import { isoDate, km2, polygonAreaKm2, shiftYears } from "./format";
 
 /** An area of interest in Explore. Circles are turned into polygons. */
@@ -114,6 +114,8 @@ export const exploreApi = {
     throw new Error(typeof problem?.detail === "string" ? problem.detail : "The image couldn't be cropped. Try again in a moment.");
   },
   areas: () => request<SavedArea[]>("/explore/areas"),
+  /** Every analysis with the same outline as this saved AOI, newest first. */
+  analyses: (id: string) => request<JobSummary[]>(`/explore/areas/${id}/analyses`),
   saveArea: (id: string | null, area: AreaRequest) => post<SavedArea>(id ? `/areas/${id}` : "/areas", area),
 };
 

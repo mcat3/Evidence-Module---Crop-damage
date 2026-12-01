@@ -691,7 +691,7 @@ test("a newly saved AOI can be opened straight away, then analysed", async ({ pa
   await openExplore(page);
   const saved: Record<string, unknown>[] = [];
   const started: Record<string, unknown>[] = [];
-  await page.route(/\/api\/mining\/explore\/areas(\/.*)?$/, (route) => {
+  await page.route(/\/api\/mining\/explore\/areas(\/[^/]+)?$/, (route) => {
     if (route.request().method() !== "POST") return route.fulfill({ json: saved });
     saved.push({ ...route.request().postDataJSON(), id: "area-1", updated_at: "2026-11-30T00:00:00Z" });
     return route.fulfill({ status: 201, json: saved[0] });
@@ -729,7 +729,7 @@ test("an AOI is saved, then updated", async ({ page }) => {
   await openExplore(page);
   const sent: { url: string; body: Record<string, unknown> }[] = [];
   let fail = true;
-  await page.route(/\/api\/mining\/explore\/areas(\/.*)?$/, (route) => {
+  await page.route(/\/api\/mining\/explore\/areas(\/[^/]+)?$/, (route) => {
     if (route.request().method() !== "POST") return route.fulfill({ json: [] });
     if (fail) return route.fulfill({ status: 503, json: { detail: "stand-in save error" } });
     const body = route.request().postDataJSON();

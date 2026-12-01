@@ -164,6 +164,8 @@ export const api = {
   demo: () => request<Job>("/demo"),
   jobs: () => request<JobSummary[]>("/jobs"),
   job: (id: string) => request<Job>(`/jobs/${id}`),
+  /** Every analysis with the same outline as this one, including itself, newest first. */
+  sameArea: (id: string) => request<JobSummary[]>(`/jobs/${id}/same-area`),
   verify: (id: string) => request<VerifyReport>(`/jobs/${id}/verify`),
   createJob: (payload: { aoi_geojson: Polygon; target_date: string; baseline_date: string | null; site_name: string }) =>
     request<Job>("/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),

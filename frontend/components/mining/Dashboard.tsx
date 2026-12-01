@@ -27,6 +27,7 @@ import Analysis from "./aois/Analysis";
 import AnalysisDialog, { type AnalysisStart } from "./aois/AnalysisDialog";
 import AoiDetail from "./aois/AoiDetail";
 import AoiMenu, { type AoiActions } from "./aois/AoiMenu";
+import AoiResultsPanel from "./aois/AoiResultsPanel";
 import AoiTable from "./aois/AoiTable";
 import AoiToolbar from "./aois/AoiToolbar";
 import IndexLegend from "./aois/IndexLegend";
@@ -34,6 +35,7 @@ import Overview from "./aois/Overview";
 import SceneDialog from "./aois/SceneDialog";
 import Scenes from "./aois/Scenes";
 import Timeline from "./aois/Timeline";
+import { useRuns } from "./aois/useAoiResults";
 import { useImageStatus, useIndices } from "./aois/useIndices";
 import Visualization from "./aois/Visualization";
 import ExploreDialogs from "./explore/ExploreDialogs";
@@ -90,6 +92,8 @@ const MIN_WIDTH_BESIDE_PANEL = 1100;
 /** Space the timeline takes up at the bottom of the map. On phones, it's below the map instead. */
 const TIMELINE_HEIGHT = 215;
 const PHONE_WIDTH = 860;
+/** An open AOI's results start hidden on screens narrower than this, where they'd leave little room for the map. Phones show them below it. */
+const RESULTS_WIDTH = 1240;
 
 const ignore = () => {};
 
@@ -148,13 +152,18 @@ export default function Dashboard() {
   const listing = section === "aois" && !opened;
   const showing = section === "aois" ? opened : null;
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  /** The sidebar of an open AOI. Null until it's shown or hidden, so it depends on the screen at first. */
+  const [resultsChoice, setResultsChoice] = useState<boolean | null>(null);
+  const resultsOpen = !!showing && (resultsChoice ?? (window.innerWidth >= RESULTS_WIDTH || window.innerWidth <= PHONE_WIDTH));
   const exploring = section === "explore";
+  const sidebarShown = exploring ? sidebarOpen : resultsOpen;
   const explore = useExplore(exploring, listing);
   const { setFocus } = explore;
   /** Null until changed: open at first, except on phones, where it would cover the map. */
   const [imageFilters, setImageFilters] = useState<boolean | null>(null);
   const imageFiltersOpen = exploring && (imageFilters ?? !window.matchMedia("(max-width: 860px)").matches);
   const sidebarBody = useRef<HTMLDivElement>(null);
+  const mapArea = useRef<HTMLDivElement>(null);
 
   const [drawTool, setDrawTool] = useState<DrawTool>("off");
   const fileInput = useRef<HTMLInputElement>(null);
@@ -318,7 +327,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     sidebarBody.current?.scrollTo({ top: 0 });
-  }, [section]);
+  }, [section, opened, job?.id, openArea?.area.id]);
 
   const toggleVector = (v: VectorLayer) =>
     setVectors((cur) => {
@@ -380,6 +389,7 @@ export default function Dashboard() {
   };
 
   const toggleSidebar = () => {
+    if (showing) return setResultsChoice(!resultsOpen);
     setDrawTool("off");
     setSidebarOpen(!sidebarOpen);
   };
@@ -456,6 +466,10 @@ export default function Dashboard() {
     if (next === mode) return; // the menu also reports choosing the current mode again
     setFrameShown(null);
     setMode(next);
+    if (next === "swipe" && mapArea.current) { // starts in the middle of what can be seen
+      const width = mapArea.current.clientWidth;
+      setRatio((width - covered) / 2 / width);
+    }
     if (next === "timeline" && raster === "none" && !index) setRaster("rgb");
     if (next === "timeline" && showing === "saved" && !datedImages.includes(areaImage!)) setAreaImage(datedImages.at(-1)!);
   };
@@ -593,6 +607,11 @@ export default function Dashboard() {
 
   const title = showing === "analysis" ? job?.site_name : showing === "saved" ? openArea?.area.name : null;
   const openId = showing === "saved" ? openArea?.area.id : job?.id;
+  const runs = useRuns(showing, openId, `${run?.id} ${run?.status}`);
+  const openReport = (id: string) => {
+    if (showing === "analysis" && id === job?.id) chooseTool("report");
+    else void openAoi("analysis", id, { tool: "report" });
+  };
   const saveIndex = async () => {
     const reply = await fetch(indexShown[0]);
     if (!reply.ok) throw new Error("The image couldn't be downloaded. Try again in a moment.");
@@ -612,14 +631,14 @@ export default function Dashboard() {
         area: openArea.area.geometry, image: areaImage && drawn(areaImage), onArea: ignore, onView: ignore, onShown: setFrameShown,
         nearby: timeline ? datedImages.slice(Math.max(0, frameIndex - 1), frameIndex + 2).map(drawn) : null,
       } : null;
-  const covered = showing && tool && window.innerWidth >= MIN_WIDTH_BESIDE_PANEL ? PANEL_WIDTH : 0;
+  const covered = showing && tool && window.innerWidth >= (resultsOpen ? RESULTS_WIDTH : MIN_WIDTH_BESIDE_PANEL) ? PANEL_WIDTH : 0;
   const coveredBelow = timeline && window.innerWidth > PHONE_WIDTH ? TIMELINE_HEIGHT : 0;
 
   return (
-    <main className="mining-app" data-sidebar={exploring && sidebarOpen ? "open" : "closed"}
+    <main className="mining-app" data-sidebar={sidebarShown ? "open" : "closed"}
       data-view={listing ? "aois" : showing ? "aoi" : section}>
-      <Rail section={section} open={sidebarOpen} onSelect={goTo}
-        onToggle={exploring ? toggleSidebar : null} />
+      <Rail section={section} open={sidebarShown} onSelect={goTo}
+        onToggle={exploring || showing ? toggleSidebar : null} />
       <TopBar title={title ?? SECTIONS.find((s) => s.id === section)!.label}
         list={listing ? { search, onSearch: setSearch, onDraw: drawAoi, onUpload: uploadAoi } : null}
         onBack={showing ? () => goTo("aois") : null}
@@ -631,7 +650,7 @@ export default function Dashboard() {
           if (file) void upload(file);
         }} />
 
-      <div id="mining-sidebar" className="sidebar" hidden={!exploring || !sidebarOpen}>
+      <div id="mining-sidebar" className="sidebar" hidden={!sidebarShown}>
         {exploring && (
           <div className="sidebar-head">
             {explore.area && <ImageTabs explore={explore} />}
@@ -652,10 +671,17 @@ export default function Dashboard() {
             <ExplorePanel explore={explore} tool={drawTool} onTool={setDrawTool} onUpload={chooseFile}
               onOpenAoi={(id) => void openSaved(id)} />
           </div>
+          {showing && title && (
+            <section aria-label="Analysis results">
+              <AoiResultsPanel key={openId} name={title} job={showing === "analysis" ? job : null} list={runs}
+                size={showing === "analysis" ? jobSize : openArea!.area.geometry.type === "Point" ? "Point" : areaSize(openArea!.area.geometry)}
+                onOpen={(id) => void openAoi("analysis", id)} onReport={openReport} onAnalyse={() => chooseTool("analysis")} />
+            </section>
+          )}
         </div>
       </div>
 
-      <div className="map-area">
+      <div className="map-area" ref={mapArea}>
         {/* The map stays loaded behind the AOIs page, but can't be used. */}
         <div className="map-stage" inert={listing}>
           <MapView job={mapJob} basemap={basemap} onBasemap={setBasemap} raster={raster} indexImages={jobIndex} vectors={vectors} opacity={opacity}

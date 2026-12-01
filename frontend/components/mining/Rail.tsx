@@ -49,7 +49,7 @@ export default function Rail({ section, open, onSelect, onToggle }: {
         {SECTIONS.map(({ id, label, Icon }, i) => (
           <Tip key={id} label={label}>
             <button ref={(el) => { tabs.current[i] = el; }} type="button" role="tab" id={`tab-${id}`} className="rail-item"
-              aria-label={label} aria-controls={`section-${id}`} aria-selected={section === id && (open || !onToggle)}
+              aria-label={label} aria-controls={`section-${id}`} aria-selected={section === id && (open || id !== "explore")}
               tabIndex={section === id ? 0 : -1} onClick={() => onSelect(id)} onKeyDown={(e) => onKeyDown(e, i)}>
               <Icon aria-hidden />
             </button>

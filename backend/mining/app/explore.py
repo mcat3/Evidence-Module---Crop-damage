@@ -485,6 +485,14 @@ def create_area(req: AreaRequest) -> dict:
     return db.save_area(None, req.model_dump(mode="json"))
 
 
+@router.get("/areas/{area_id}/analyses")
+def area_analyses(area_id: uuid.UUID) -> list[dict]:
+    """Every analysis with this saved AOI's outline, newest first. This only reads them: Explore never starts one."""
+    if db.get_area(area_id) is None:
+        raise HTTPException(404, "saved area not found")
+    return db.jobs_on_area(area_id)
+
+
 @router.post("/areas/{area_id}")
 def update_area(area_id: uuid.UUID, req: AreaRequest) -> dict:
     ensure_crops(req)

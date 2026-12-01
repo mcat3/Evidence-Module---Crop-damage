@@ -2,7 +2,7 @@
 
 import { cn } from "cn";
 import type { ChangeEvent, ComponentProps } from "react";
-import type { DropdownProps } from "react-day-picker";
+import type { DropdownProps, RootProps } from "react-day-picker";
 
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -28,8 +28,16 @@ function Dropdown({ options = [], value, disabled, onChange, "aria-label": label
   );
 }
 
+/**
+ * The same as the one in shadcn's calendar. But that one is made again on every update, such as when a reply arrives, so
+ * React replaces the whole calendar, which closes its lists.
+ */
+function Root({ rootRef, ...rest }: RootProps) {
+  return <div data-slot="calendar" ref={rootRef} {...rest} />;
+}
+
 // Outside the component, so the lists aren't replaced, and don't lose focus, each time the calendar changes.
-const COMPONENTS = { Dropdown };
+const COMPONENTS = { Dropdown, Root };
 
 /** The calendar used by every date picker. */
 export default function DateCalendar({ className, ...rest }: ComponentProps<typeof Calendar>) {
