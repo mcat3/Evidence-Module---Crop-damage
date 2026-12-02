@@ -1,5 +1,6 @@
 "use client";
 
+import { GripVertical } from "lucide-react";
 import { useRef } from "react";
 
 interface Props {
@@ -50,9 +51,7 @@ export default function SwipeHandle({ ratio, onChange, leftLabel, rightLabel }: 
         }}
       >
         <div className="swipe-grip">
-          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
-            <path d="M7 4 2 9l5 5M11 4l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <GripVertical aria-hidden />
         </div>
       </div>
     </div>

@@ -164,7 +164,10 @@ test("swipe and layers change the map", async ({ page }) => {
   await page.waitForTimeout(1200); // let the fly-to animation finish
   const before = await clip();
   const bar = (await page.locator(".swipe-bar").boundingBox())!;
-  await page.mouse.move(bar.x + bar.width / 2, bar.y + 120);
+  expect(bar.width).toBe(1);
+  expect((await page.locator(".swipe-grip").boundingBox())!.width).toBe(32);
+  await expect(page.locator(".swipe-grip svg.lucide-grip-vertical")).toBeVisible();
+  await page.mouse.move(bar.x - 12, bar.y + 120); // the line is thin, but beside it can be dragged too
   await page.mouse.down();
   await page.mouse.move(bar.x - 200, bar.y + 120, { steps: 8 });
   await page.mouse.up();
