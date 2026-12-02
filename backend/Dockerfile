@@ -1,4 +1,4 @@
-# AgriProof API + Celery worker image (Python 3.12; includes the ML/geospatial pipeline deps
+# Agriculture Reports API + Celery worker image (Python 3.12; includes the ML/geospatial pipeline deps
 # because the worker executes core.models.agri.pipelines.assessment.assess in-process).
 FROM python:3.12-slim
 

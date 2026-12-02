@@ -1,4 +1,4 @@
-# AgriProof API + worker (backend/Dockerfile, Python 3.12). Pipeline deps: requirements-pipeline.txt
+# Agriculture Reports API + worker (backend/Dockerfile, Python 3.12). Pipeline deps: requirements-pipeline.txt
 fastapi>=0.115
 uvicorn[standard]>=0.30
 pydantic>=2.8

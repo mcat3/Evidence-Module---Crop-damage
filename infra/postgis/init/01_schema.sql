@@ -1,4 +1,4 @@
--- AgriProof initial schema. Runs once, on first boot of an empty PostGIS volume.
+-- Agriculture Reports initial schema. Runs once, on first boot of an empty PostGIS volume.
 CREATE EXTENSION IF NOT EXISTS postgis;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 

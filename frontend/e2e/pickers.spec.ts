@@ -19,7 +19,7 @@ async function openRun(page: Page) {
   await expect(dateButton(page, "Target date")).toBeVisible();
 }
 
-/** Opens Agri's Run assessment form for the Beed demo parcel. `jobs` can replace the parcels list. */
+/** Opens Agriculture's Run assessment form for the Beed demo parcel. `jobs` can replace the parcels list. */
 async function openAgriForm(page: Page) {
   const jobs: { job_id: string; case_id?: string }[] = await (await page.request.get("/api/agri/jobs?limit=500")).json();
   const beed = jobs.find((j) => j.case_id === "beed_soybean_2023")!;

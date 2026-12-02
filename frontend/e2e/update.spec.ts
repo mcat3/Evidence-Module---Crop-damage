@@ -198,7 +198,7 @@ test("refreshing says what it would clear, and can still go ahead", async ({ pag
   await expect.poll(() => isMarked(page).catch(() => true)).toBe(false);
 });
 
-test("in Agri, a drawn area is unsaved work but a finished assessment isn't", async ({ page }) => {
+test("in Agriculture, a drawn area is unsaved work but a finished assessment isn't", async ({ page }) => {
   const version = await standInVersion(page);
   await page.goto("/agri?demo=beed");
   await expect(page.getByTestId("evidence")).toBeVisible();
@@ -208,7 +208,7 @@ test("in Agri, a drawn area is unsaved work but a finished assessment isn't", as
   await drawRectangle(page, page.locator(".agri-map"), [0.3, 0.3], [0.5, 0.5]);
   await expect(page.getByTestId("aoi-hint")).toContainText("Parcel ready");
   await button(page, "Refresh").click();
-  await expect(notice(page)).toContainText("Refreshing will clear your area in Agri.");
+  await expect(notice(page)).toContainText("Refreshing will clear your area in Agriculture.");
 });
 
 test("on a phone, the message fits", async ({ page }) => {

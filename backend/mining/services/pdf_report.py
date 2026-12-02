@@ -90,7 +90,7 @@ def _footer(site: str, package_hash: str):
         canvas.line(MARGIN, PAGE_H - 11 * mm, PAGE_W - MARGIN, PAGE_H - 11 * mm)
         canvas.setFont("Helvetica-Bold", 7.5)
         canvas.setFillColor(INK)
-        canvas.drawString(MARGIN, PAGE_H - 9.5 * mm, "TerraProof  |  Mining Activity Evidence Dossier")
+        canvas.drawString(MARGIN, PAGE_H - 9.5 * mm, "Mining Reports  |  Mining Activity Evidence Dossier")
         canvas.setFont("Helvetica", 7.5)
         canvas.setFillColor(MUTED)
         canvas.drawRightString(PAGE_W - MARGIN, PAGE_H - 9.5 * mm, site)
@@ -299,9 +299,9 @@ def build_pdf_report(pkg: dict, artifact_dir: str | Path, out_path: str | Path) 
     ]))
 
     doc = SimpleDocTemplate(str(out_path), pagesize=A4, leftMargin=MARGIN, rightMargin=MARGIN,
-                            topMargin=16 * mm, bottomMargin=20 * mm, title=f"TerraProof Evidence Dossier - {pkg['site_name']}",
-                            author="TerraProof", subject=f"SHA-256 {integrity['package_sha256']}",
-                            creator="TerraProof evidence builder")
+                            topMargin=16 * mm, bottomMargin=20 * mm, title=f"Mining Reports Evidence Dossier - {pkg['site_name']}",
+                            author="Mining Reports", subject=f"SHA-256 {integrity['package_sha256']}",
+                            creator="Mining Reports evidence builder")
     footer = _footer(pkg["site_name"], integrity["package_sha256"])
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     return str(out_path)

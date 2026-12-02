@@ -6,7 +6,7 @@ SCL band is read over the AOI and the closest-in-time scene with >= `min_clear_f
 AOI pixels wins. If none qualifies the observation is NOT_MEASURED / CLOUD_OCCLUDED, with the
 best clear fraction found recorded in the detail.
 
-The +1000 offset that ESA adds from processing version 04.00 must be removed exactly once. Agri uses Mining's rule
+The +1000 offset that ESA adds from processing version 04.00 must be removed exactly once. Agriculture uses Mining's rule
 (`core/models/mining/radiometry.py`), so both apps decide it the same way: Earth Search's label is trusted only when it
 says the offset was removed; otherwise the file's darkest blue values decide, and if they can't, the image is skipped,
 never guessed. Images whose visible bands are impossibly at or below zero are skipped too. How it was decided is

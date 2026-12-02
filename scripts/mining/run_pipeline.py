@@ -1,4 +1,4 @@
-"""CLI: run the TerraProof ML pipeline. Defaults to Gevra Open-Cast Coal Mine, 2021 vs 2024."""
+"""CLI: run the Mining Reports ML pipeline. Defaults to Gevra Open-Cast Coal Mine, 2021 vs 2024."""
 import argparse
 import json
 import logging

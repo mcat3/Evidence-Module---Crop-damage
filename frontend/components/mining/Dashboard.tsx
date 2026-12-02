@@ -716,7 +716,7 @@ export default function Dashboard() {
       data-view={listing ? "aois" : showing ? "aoi" : section}>
       <Rail section={section} open={sidebarShown} onSelect={goTo}
         onToggle={exploring || showing ? toggleSidebar : null} />
-      <h1 className="sr-only">TerraProof</h1>
+      <h1 className="sr-only">Mining Reports</h1>
       <input ref={fileInput} type="file" accept=".geojson,.json,application/geo+json,application/json" hidden
         data-testid="aoi-file" onChange={(e) => {
           const file = e.target.files?.[0];

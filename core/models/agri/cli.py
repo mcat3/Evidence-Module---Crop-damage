@@ -1,4 +1,4 @@
-"""AgriProof pipeline CLI.
+"""Agriculture Reports pipeline CLI.
 
     python -m core.models.agri.cli features --demo beed
     python -m core.models.agri.cli build-calibration

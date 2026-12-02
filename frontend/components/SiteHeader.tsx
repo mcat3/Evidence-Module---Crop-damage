@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const APPS = [
-  { href: "/agri", label: "Agri" },
+  { href: "/agri", label: "Agriculture" },
   { href: "/mining", label: "Mining" },
 ];
 

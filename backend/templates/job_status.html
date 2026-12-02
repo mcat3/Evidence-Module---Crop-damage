@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>AgriProof job {{ job.job_id }} — {{ job.status }}</title>
+<html lang="en"><head><meta charset="utf-8"><title>Agriculture Reports job {{ job.job_id }} — {{ job.status }}</title>
 <style>body{font:14px/1.5 system-ui,sans-serif;max-width:640px;margin:48px auto;padding:0 20px;color:#0b0b0b;background:#fcfcfb}
 code{font-family:ui-monospace,Consolas,monospace}.s{display:inline-block;padding:2px 10px;border-radius:999px;background:#fab219;font-weight:700;font-size:12px}</style>
 {% if job.status in ('PENDING', 'RUNNING') %}<meta http-equiv="refresh" content="5">{% endif %}

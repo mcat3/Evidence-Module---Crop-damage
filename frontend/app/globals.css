@@ -122,7 +122,7 @@
   .material { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-  /* ---------- site header (home and agri; mining has its own icon strip) ---------- */
+  /* ---------- site header (home and agriculture; mining has its own icon strip) ---------- */
   .site-header {
     position: sticky; top: 0; z-index: 40;
     display: flex; align-items: center; gap: 20px;

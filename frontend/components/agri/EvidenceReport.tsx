@@ -215,7 +215,7 @@ function VerifyResult({ result: { status, body } }: { result: ApiResult<VerifyBo
 function download(envelope: Envelope) {
   const { job_id } = envelope.package.job;
   const href = URL.createObjectURL(new Blob([JSON.stringify(envelope, null, 2)], { type: "application/json" }));
-  const link = Object.assign(document.createElement("a"), { href, download: `agriproof-evidence-${job_id}.json` });
+  const link = Object.assign(document.createElement("a"), { href, download: `agriculture-reports-evidence-${job_id}.json` });
   document.body.append(link);
   link.click();
   link.remove();
@@ -263,7 +263,7 @@ function Integrity({ envelope }: { envelope: Envelope }) {
         </button>
         <button type="button" className="download" onClick={() => download(envelope)}>
           <FileCode aria-hidden />
-          <span className="dl-text"><strong>Download JSON</strong><small>agriproof-evidence-{job_id.slice(0, 8)}….json</small></span>
+          <span className="dl-text"><strong>Download JSON</strong><small>agriculture-reports-evidence-{job_id.slice(0, 8)}….json</small></span>
           <DownloadSimple aria-hidden />
         </button>
       </div>

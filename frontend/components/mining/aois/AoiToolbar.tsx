@@ -75,7 +75,7 @@ export default function AoiToolbar({ filters, onFilters, search, onSearch, onDra
           <PopoverContent align="end" className="grid w-80 gap-2 p-4 text-xs" aria-label="How it works">
             <strong className="font-medium">Mining activity, measured and sealed.</strong>
             <p className="text-muted-foreground">
-              TerraProof compares two Sentinel-2 acquisitions of a mine, classifies every 10 m pixel with a Random Forest,
+              Mining Reports compares two Sentinel-2 acquisitions of a mine, classifies every 10 m pixel with a Random Forest,
               tags stockpile mineralogy with a spectral angle mapper, and seals the result in a SHA-256 evidence package.
             </p>
             <ol className="grid list-decimal gap-1 pl-4 text-muted-foreground">

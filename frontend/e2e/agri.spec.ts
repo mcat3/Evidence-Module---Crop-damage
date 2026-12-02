@@ -63,7 +63,7 @@ test("the Beed demo shows all the evidence and its warnings", async ({ page }) =
   await expect(page.locator(`[data-run="${job}"]`)).toHaveAttribute("aria-pressed", "true");
   // The site header is gone: the icon strip has the app links, like Mining's.
   await expect(page.locator(".site-header")).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Agri" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Agriculture" })).toHaveAttribute("aria-current", "page");
 });
 
 test("the results have the dossier's detail: land cover, images, audit and weather", async ({ page }) => {
@@ -195,7 +195,7 @@ test("integrity, JSON and download work", async ({ page }) => {
   await expect(json).toBeHidden();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: /^Download JSON/ }).click();
-  expect((await download).suggestedFilename()).toBe(`agriproof-evidence-${job}.json`);
+  expect((await download).suggestedFilename()).toBe(`agriculture-reports-evidence-${job}.json`);
   await expect(page.getByRole("link", { name: /HTML Evidence Dossier/ })).toHaveAttribute("href", `/api/agri/evidence/${job}/html`);
 });
 

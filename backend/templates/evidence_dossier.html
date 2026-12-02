@@ -1,4 +1,4 @@
-{#- AgriProof HTML Evidence Dossier. Standalone (no external assets), printable. -#}
+{#- Agriculture Reports HTML Evidence Dossier. Standalone (no external assets), printable. -#}
 {% macro nm_badge(v) -%}
 <span class="badge nm" title="{{ v.get('detail') or v.reason }}"><span aria-hidden="true">⚠</span> NOT MEASURED</span>
 <code class="reason">{{ v.reason }}</code>
@@ -14,7 +14,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AgriProof Evidence Dossier — {{ job.job_id }}</title>
+<title>Agriculture Reports Evidence Dossier — {{ job.job_id }}</title>
 <style>
   :root {
     color-scheme: light;
@@ -96,7 +96,7 @@
 <main>
 
 <header>
-  <p class="sub mono">AgriProof · Crop-Loss Evidence Dossier · {{ pkg.package_type }}</p>
+  <p class="sub mono">Agriculture Reports · Crop-Loss Evidence Dossier · {{ pkg.package_type }}</p>
   <h1>{{ ev.get('case', {}).get('title') or 'Crop-loss assessment' }}</h1>
   <p class="sub">
     Job <code>{{ job.job_id }}</code> · crop <strong>{{ job.crop_type }}</strong> (declared) ·

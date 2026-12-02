@@ -1,4 +1,4 @@
-/* Agri's own rules. The workspace it shares with Mining (icon strip, sidebars, table, report, Export A4) is in
+/* Agriculture's own rules. The workspace it shares with Mining (icon strip, sidebars, table, report, Export A4) is in
    ../workspace.css. Everything is nested under .agri-app so it cannot affect other pages. */
 @layer components {
 .agri-app {

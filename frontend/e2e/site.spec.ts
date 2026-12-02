@@ -4,12 +4,12 @@ test("home shows both apps online and the menu switches between them", async ({ 
   await page.goto("/");
   await expect(page.locator(".home-card").getByText("Online", { exact: true })).toHaveCount(2);
   const menu = page.getByRole("navigation", { name: "Apps" });
-  await menu.getByRole("link", { name: "Agri" }).click();
+  await menu.getByRole("link", { name: "Agriculture" }).click();
   await expect(page).toHaveURL(/\/agri$/);
-  await expect(page.getByRole("heading", { level: 1, name: "AgriProof" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Agriculture Reports" })).toBeVisible();
   await menu.getByRole("link", { name: "Mining" }).click();
   await expect(page).toHaveURL(/\/mining$/);
-  await expect(page.getByRole("heading", { level: 1, name: "TerraProof" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Mining Reports" })).toBeVisible();
   await expect(menu.getByRole("link", { name: "Mining" })).toHaveAttribute("aria-current", "page");
 });
 
@@ -26,7 +26,7 @@ test("moving between apps does not change their styles", async ({ page }) => {
   await expect(page.locator(".mining-app")).toBeVisible();
   // Both apps share the workspace's styles, so Mining's toolbar and icon strip look the same.
   expect([await look(".mining-app .aoi-toolbar"), await look(".mining-app .rail")]).toEqual(before);
-  await menu.getByRole("link", { name: "Agri" }).click();
+  await menu.getByRole("link", { name: "Agriculture" }).click();
   await expect(page.locator(".agri-app .aoi-toolbar")).toBeVisible();
   expect([await look(".agri-app .aoi-toolbar"), await look(".agri-app .rail")]).toEqual(before);
 });

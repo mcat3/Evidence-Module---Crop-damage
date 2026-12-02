@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[3]  # repo root
 
 
 def _load_dotenv() -> None:
-    # Not ROOT/.env: that is AgriProof's, and it uses the same variable names.
+    # Not ROOT/.env: that is Agriculture Reports', and it uses the same variable names.
     env_file = ROOT / ".env.mining"
     if not env_file.exists():
         return

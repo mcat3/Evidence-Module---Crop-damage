@@ -1,4 +1,4 @@
-"""AgriProof FastAPI application entrypoint.
+"""Agriculture Reports FastAPI application entrypoint.
 
 Run (container): uvicorn backend.main:app --host 0.0.0.0 --port 8000   (published on host :8001)
 """
@@ -33,7 +33,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AgriProof — Satellite & Weather Crop-Loss Evidence Service",
+    title="Agriculture Reports — Satellite & Weather Crop-Loss Evidence Service",
     version="0.3.0",
     lifespan=lifespan,
 )

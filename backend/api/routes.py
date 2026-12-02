@@ -1,4 +1,4 @@
-"""AgriProof v1 API.
+"""Agriculture Reports v1 API.
 
 POST /api/v1/assess                     dedup check first; 200 OVERLAP_HIT (cached) or 202 new job
 GET  /api/v1/jobs/{job_id}              job status

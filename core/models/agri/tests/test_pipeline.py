@@ -78,7 +78,7 @@ def test_cloudy_baseline_yields_not_measured_deltas_not_zero():
 
 
 # ------------------------------------------------------------------ Sentinel-2 offset (docs/agri/TASKS.md)
-# From processing version 04.00, ESA adds 1000 to file values; it must be removed exactly once. Agri uses Mining's rule.
+# From processing version 04.00, ESA adds 1000 to file values; it must be removed exactly once. Agriculture uses Mining's rule.
 class _Scene:
     """A stand-in STAC item. `dn` is the file value of every visible pixel; `dark` is the darkest 1% of its whole blue band."""
 

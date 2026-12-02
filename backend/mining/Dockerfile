@@ -1,4 +1,4 @@
-# TerraProof mining API + worker. Build from the repo root:
+# Mining Reports API + worker. Build from the repo root:
 #   docker compose --profile mining build mining-api
 FROM python:3.12-slim
 
@@ -15,7 +15,7 @@ WORKDIR /app
 COPY docs/mining/requirements-pipeline.txt docs/mining/requirements-backend.txt ./
 RUN pip install -r requirements-pipeline.txt -r requirements-backend.txt
 
-# Mining code only: the AgriProof backend, model and demos are not needed here.
+# Mining code only: the Agriculture Reports backend, model and demos are not needed here.
 COPY core/__init__.py core/
 COPY core/models/__init__.py core/models/
 COPY core/models/mining core/models/mining

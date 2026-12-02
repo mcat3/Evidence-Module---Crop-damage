@@ -1,4 +1,4 @@
-# Applies to images built from the repo root (agri app, agri pipeline, mining backend).
+# Applies to images built from the repo root (agriculture app, agriculture pipeline, mining backend).
 # The dashboards build from their own folders, so this file does not affect them.
 
 # Secrets and git data must never reach an image

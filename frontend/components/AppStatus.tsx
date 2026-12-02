@@ -25,7 +25,7 @@ async function check(app: "agri" | "mining"): Promise<ServiceStatus> {
     const res = await fetch(`/api/${app}/health`, { cache: "no-store" });
     const body = await res.json();
     if (body.offline) return { state: "offline", detail: String(body.detail) };
-    // Agri answers { status: "UP", dependencies: { name: { status } } }; mining { status: "ok", services: { name: text } }.
+    // Agriculture answers { status: "UP", dependencies: { name: { status } } }; mining { status: "ok", services: { name: text } }.
     const parts: [string, string][] = body.dependencies
       ? Object.entries(body.dependencies as Record<string, { status: string }>).map(([k, v]) => [k, v.status])
       : Object.entries((body.services ?? {}) as Record<string, string>);

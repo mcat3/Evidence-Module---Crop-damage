@@ -64,7 +64,7 @@ function addressOf(view: View, parcel: Parcel | null, jobId: string | null): str
 }
 
 /**
- * AgriProof, laid out like Mining (the user's request, 2026-12-02): an icon strip, a table of parcels, and an open
+ * Agriculture Reports, laid out like Mining (the user's request, 2026-12-02): an icon strip, a table of parcels, and an open
  * parcel with its assessments in one sidebar and the chosen one's evidence in a second, over a full-size map.
  */
 export default function Dashboard() {
@@ -90,7 +90,7 @@ export default function Dashboard() {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
 
-  useUnsavedWork("your area in Agri", view === "draw" && !!draft);
+  useUnsavedWork("your area in Agriculture", view === "draw" && !!draft);
 
   // Each visit takes a new number; replies to an older one are ignored, so a slow reply can't take the user back.
   const visit = useRef(0);
@@ -371,7 +371,7 @@ export default function Dashboard() {
     <>
       {service.state === "offline" && (
         <Note tone="warning" role="status">
-          <strong>The agri app is offline.</strong>
+          <strong>The agriculture app is offline.</strong>
           <p>Start it from the project folder, then wait a moment:</p>
           <p><code>docker compose up -d agri-api agri-worker</code></p>
         </Note>
@@ -388,9 +388,9 @@ export default function Dashboard() {
   return (
     <main className="agri-app" data-sidebar={sidebarShown ? "open" : "closed"} data-results={resultsShown ? "open" : "closed"}
       data-layers={layersShown ? "open" : undefined} data-view={listing ? "aois" : "aoi"} data-mode={view}>
-      <Rail app="agri" label="Agri tools" sections={SECTIONS} current="parcels" selected="parcels" open={sidebarShown}
+      <Rail app="agri" label="Agriculture tools" sections={SECTIONS} current="parcels" selected="parcels" open={sidebarShown}
         sidebarId="agri-sidebar" onSelect={() => goTable()} onToggle={listing ? null : () => setSidebarOpen(!sidebarOpen)} />
-      <h1 className="sr-only">AgriProof</h1>
+      <h1 className="sr-only">Agriculture Reports</h1>
 
       <div id="agri-sidebar" className="sidebar" hidden={!sidebarShown}>
         <div className="sidebar-body">

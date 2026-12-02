@@ -1,13 +1,13 @@
-# TerraProof
+# Mining Reports
 
-TerraProof monitors mining activity from open Sentinel-2 imagery and packages the results as tamper-evident evidence. It compares a baseline and a target acquisition of an AOI. It then:
+Mining Reports monitors mining activity from open Sentinel-2 imagery and packages the results as tamper-evident evidence. It compares a baseline and a target acquisition of an AOI. It then:
 
 - classifies every 10 m pixel with a Random Forest
 - quantifies hectare change and risk patterns
 - tags stockpile mineralogy with a spectral angle mapper
 - seals the outputs in a SHA-256 evidence package, with a PDF audit dossier
 
-TerraProof shares this repository with AgriProof but runs as a separate app, with its own PostGIS, Redis and MinIO. Run every command below from the repository root.
+Mining Reports shares this repository with Agriculture Reports but runs as a separate app, with its own PostGIS, Redis and MinIO. Run every command below from the repository root.
 
 ## Where things are
 
@@ -15,7 +15,7 @@ TerraProof shares this repository with AgriProof but runs as a separate app, wit
 |------|----------|
 | `backend/mining/` | FastAPI app, Celery worker, evidence packaging, PDF report |
 | `core/models/mining/` | ML pipeline |
-| `frontend/` | Solaris site, shared with AgriProof. Mining is in `app/mining/`, `components/mining/` and `lib/mining/` |
+| `frontend/` | Solaris site, shared with Agriculture Reports. Mining is in `app/mining/`, `components/mining/` and `lib/mining/` |
 | `demo/mining/` | Pre-computed Gevra case and its seed script |
 | `scripts/mining/` | Command-line tools |
 | `docs/mining/` | This guide and the Python requirements files |
@@ -26,7 +26,7 @@ TerraProof shares this repository with AgriProof but runs as a separate app, wit
 docker compose --profile mining up -d --build --wait frontend mining-api mining-worker
 ```
 
-Keep the service names in that command. Without them, Compose also starts AgriProof.
+Keep the service names in that command. Without them, Compose also starts Agriculture Reports.
 
 | Service   | URL                          | Notes                                                   |
 |-----------|------------------------------|---------------------------------------------------------|
@@ -34,7 +34,7 @@ Keep the service names in that command. Without them, Compose also starts AgriPr
 | API       | http://localhost:8000/docs   | FastAPI (OpenAPI UI)                                    |
 | MinIO     | http://localhost:9001        | Object storage console (`MINING_MINIO_ROOT_*` in `.env`) |
 | PostGIS   | localhost:5433               | Port 5433 avoids clashing with a local PostgreSQL       |
-| Redis     | localhost:6379               | Celery broker; do not share it with AgriProof           |
+| Redis     | localhost:6379               | Celery broker; do not share it with Agriculture Reports           |
 
 The API loads the pre-computed Gevra demo case (`demo/mining/gevra_2021_2024`) into PostGIS and MinIO when it starts.
 
@@ -42,7 +42,7 @@ Change ports and credentials with the `MINING_*` values in `.env` (see `.env.exa
 
 ## Dashboard
 
-The icon strip switches between two sections and links to the home page and AgriProof. Job progress, errors and the offline message show in every section.
+The icon strip switches between two sections and links to the home page and Agriculture Reports. Job progress, errors and the offline message show in every section.
 
 | Section | Contents |
 |---------|----------|
@@ -79,7 +79,7 @@ The sidebars start hidden at 861–1239px.
 
 **Timeline** has one bar per image, oldest first. The bars are all the same width, and the line below them gives the real number of days since the first image. Hover to preview a date. To choose an image, click, drag, use the arrow keys or press **Play**. The heading always describes the image on the map: it doesn't change until the next image has loaded, and Play waits for it. Shapes found on an analysis's target date, such as new stockpiles, are hidden on the baseline image. An analysis only has its two dates, while an AOI saved in Explore has every image saved with it.
 
-If the site is updated while a tab is open, the tab shows **A new version of Solaris is available** within about a minute, or when you return to it. It never refreshes by itself. If refreshing would clear an unsaved AOI in Explore, or an area in Agri, it says so and asks first. **Later** hides the message for 15 minutes.
+If the site is updated while a tab is open, the tab shows **A new version of Solaris is available** within about a minute, or when you return to it. It never refreshes by itself. If refreshing would clear an unsaved AOI in Explore, or an area in Agriculture, it says so and asks first. **Later** hides the message for 15 minutes.
 
 Use **AOIs** at the top, or the browser's Back button, to return to the table. The **⋯** menu copies a link to the AOI. For an AOI saved in Explore, it can also open it there for editing. Opening one of these sends its image IDs to Microsoft's Planetary Computer to get their details. Its cropped images come from our own storage, but a point's images come from Microsoft.
 
@@ -155,7 +155,7 @@ celery -A backend.mining.app.celery_app worker --pool=solo --loglevel=INFO     #
 cd frontend && npm ci && npm run dev                                           # http://localhost:3000/mining
 ```
 
-Outside Docker, the backend reads `.env.mining` (copy `.env.mining.example`), not `.env`, which belongs to AgriProof. If you change the `MINING_*` values in `.env`, change `.env.mining` to match.
+Outside Docker, the backend reads `.env.mining` (copy `.env.mining.example`), not `.env`, which belongs to Agriculture Reports. If you change the `MINING_*` values in `.env`, change `.env.mining` to match.
 
 The site reads the mining API's address from `MINING_API_URL` at runtime. It defaults to `http://localhost:8000` in local development and `http://mining-api:8000` in Docker.
 

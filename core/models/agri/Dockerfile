@@ -1,4 +1,4 @@
-# AgriProof ML/geospatial pipeline image — Python 3.12 so rasterio/GDAL wheels install cleanly.
+# Agriculture Reports ML/geospatial pipeline image — Python 3.12 so rasterio/GDAL wheels install cleanly.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

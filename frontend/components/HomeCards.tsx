@@ -22,11 +22,11 @@ function AppCard({ app, title, product, children }: {
 export default function HomeCards() {
   return (
     <div className="home-cards">
-      <AppCard app="agri" title="Crop loss" product="AgriProof">
+      <AppCard app="agri" title="Crop loss" product="Agriculture Reports">
         Estimate crop damage for a field from satellite, radar and weather data. The model is trained on simulated
         crop losses, so its scores do not show accuracy in real fields.
       </AppCard>
-      <AppCard app="mining" title="Mining activity" product="TerraProof">
+      <AppCard app="mining" title="Mining activity" product="Mining Reports">
         Compare two satellite dates to map pits, stockpiles and vegetation loss. Mineral tags use simulated
         hyperspectral data.
       </AppCard>

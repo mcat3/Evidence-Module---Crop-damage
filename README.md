@@ -1,6 +1,6 @@
-# AgriProof — Satellite & Weather Crop-Loss Evidence Service
+# Agriculture Reports — Satellite & Weather Crop-Loss Evidence Service
 
-AgriProof turns free satellite imagery and weather reanalysis into **auditable crop-loss evidence** for a farm parcel: a signed JSON evidence package and a printable HTML dossier. You can draw a parcel, or pick a pre-loaded case. AgriProof then:
+Agriculture Reports turns free satellite imagery and weather reanalysis into **auditable crop-loss evidence** for a farm parcel: a signed JSON evidence package and a printable HTML dossier. You can draw a parcel, or pick a pre-loaded case. Agriculture Reports then:
 
 - fuses **Sentinel-2 optical**, **Sentinel-1 C-band SAR** and **Open-Meteo weather/soil** data into a fixed **17-feature vector**
 - estimates **% crop damage** and **yield loss (t/ha)** with a Random Forest, and reports its **held-out MAE / RMSE / NRMSE / R² / MBE**
@@ -15,11 +15,11 @@ Everything runs locally on free data sources. **No paid API keys are needed.**
 
 **Duplicate AOI detection.** The Beed demo parcel was re-submitted 15 m east (cyan dashed outline). The API answers `200 OVERLAP_HIT` with `SPATIOTEMPORAL_OVERLAP` at 92.5 % and returns the signed, verified evidence, so no satellite or weather data is fetched again.
 
-![AgriProof dashboard: duplicate AOI detection returning 200 OVERLAP_HIT at 92.5 % overlap](docs/agri/screenshots/ui_duplicate_detection.png)
+![Agriculture Reports dashboard: duplicate AOI detection returning 200 OVERLAP_HIT at 92.5 % overlap](docs/agri/screenshots/ui_duplicate_detection.png)
 
 **Urban negative control.** The original brief's coordinate is Beed town centre (99.75 % built-up in ESA WorldCover). The platform withholds every damage estimate with `AOI_NOT_CROPLAND` instead of scoring rooftops.
 
-![AgriProof dashboard: urban negative control withholding the estimate with AOI_NOT_CROPLAND](docs/agri/screenshots/ui_negative_control.png)
+![Agriculture Reports dashboard: urban negative control withholding the estimate with AOI_NOT_CROPLAND](docs/agri/screenshots/ui_negative_control.png)
 
 **HTML Evidence Dossier.** This is the standalone, printable report served at `GET /api/v1/evidence/{job_id}/html`. It contains:
 - headline cards and the pixel-level damage map
@@ -29,7 +29,7 @@ Everything runs locally on free data sources. **No paid API keys are needed.**
 - the SHA-256 / HMAC footer
 
 <p align="center">
-  <img src="docs/agri/screenshots/dossier_beed.png" alt="AgriProof HTML Evidence Dossier for the Beed soybean parcel" width="720">
+  <img src="docs/agri/screenshots/dossier_beed.png" alt="Agriculture Reports HTML Evidence Dossier for the Beed soybean parcel" width="720">
 </p>
 
 <sub>Basemap imagery in the dashboard screenshots: Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community.</sub>
@@ -78,7 +78,7 @@ On start-up the API applies the database migrations and **seeds the two pre-comp
 | Service | Host port | Notes |
 |---|---|---|
 | Solaris site (Next.js) | **3000** | `/agri` and `/mining`; proxies `/api/agri/*` and `/api/mining/*` to each app's API |
-| Previous agri dashboard (nginx + static SPA) | **3001** | kept until the new one is approved |
+| Previous agriculture dashboard (nginx + static SPA) | **3001** | kept until the new one is approved |
 | FastAPI | **8001** | Swagger UI at http://localhost:8001/docs |
 | PostGIS 16 / 3.4 | **5434** | avoids a local Postgres on 5432 and other stacks on 5433 |
 | Redis 7 (Celery broker) | **6380** | |
@@ -88,7 +88,7 @@ All host ports can be overridden in `.env`. To check the stack from the host: `p
 
 ### Mining stack (optional)
 
-The TerraProof mining app runs separately, with its own PostGIS, Redis and MinIO. It does not need the AgriProof services or model. Full guide: [docs/mining/README.md](docs/mining/README.md).
+The Mining Reports app runs separately, with its own PostGIS, Redis and MinIO. It does not need the Agriculture Reports services or model. Full guide: [docs/mining/README.md](docs/mining/README.md).
 
 ```bash
 # Start only mining
@@ -101,7 +101,7 @@ On start-up the API creates its tables and buckets and loads the Gevra demo. Ope
 
 | Service | Host port |
 |---|---|
-| Solaris site (shared with AgriProof) | **3000** |
+| Solaris site (shared with Agriculture Reports) | **3000** |
 | API | **8000** |
 | PostGIS | **5433** |
 | Redis | **6379** |
@@ -405,10 +405,10 @@ cd frontend && npm ci && npx playwright install chromium && npm run test:e2e
 ```
 backend/            FastAPI app, Celery worker, dedup/fingerprint/packaging/render services,
                     Jinja2 templates, SQL migrations, tests
-backend/mining/     TerraProof mining backend (from solaris-mining): its own FastAPI app, Celery worker,
-                    evidence packaging, PDF report and Dockerfile. Separate from the AgriProof app;
+backend/mining/     Mining Reports backend (from solaris-mining): its own FastAPI app, Celery worker,
+                    evidence packaging, PDF report and Dockerfile. Separate from the Agriculture Reports app;
                     runs with the `mining` profile (see Quick start)
-core/models/agri/   AgriProof ML package: CLI, Dockerfile and tests, plus:
+core/models/agri/   Agriculture Reports ML package: CLI, Dockerfile and tests, plus:
   common/           shared by every stage: AOI/grid, NOT_MEASURED types, demo cases
   pipelines/        one folder per stage, in run order:
     ingestion/           S2, S1, WorldCover and Open-Meteo adapters
@@ -417,22 +417,22 @@ core/models/agri/   AgriProof ML package: CLI, Dockerfile and tests, plus:
     assessment/          assessment orchestrator (`run_assessment`)
   data/             committed: cached district weather, calibration_dataset.csv, model_card.json
   artifacts/        git-ignored: agriproof_rf.joblib (run `train`)
-core/models/mining/ TerraProof mining pipeline (from solaris-mining): ingestion, spectral indices,
+core/models/mining/ Mining Reports pipeline (from solaris-mining): ingestion, spectral indices,
                     land-cover model, mineral tagging, validation; used by backend/mining
 frontend/           Solaris site for both apps (Next.js, TypeScript):
   app/              pages (/, /agri, /mining), API proxies, styles
   components/       ui/ (shadcn/ui), common.tsx (shared by both apps), agri/, mining/
   lib/              API clients, formatting, proxy
   e2e/              browser tests (Playwright)
-  legacy-agri/      previous agri dashboard (static SPA + nginx), kept until the new one is approved
+  legacy-agri/      previous agriculture dashboard (static SPA + nginx), kept until the new one is approved
 demo/agri/          pre-computed assessment payloads for `beed` and `beed_town`
 demo/mining/        pre-computed Gevra coal mine case and its seed script; loaded by backend/mining
-docs/agri/          AgriProof requirements-backend.txt (API + worker), requirements-pipeline.txt, screenshots
-docs/mining/        TerraProof guide, requirements-backend.txt (API + worker), requirements-pipeline.txt
+docs/agri/          Agriculture Reports requirements-backend.txt (API + worker), requirements-pipeline.txt, screenshots
+docs/mining/        Mining Reports guide, requirements-backend.txt (API + worker), requirements-pipeline.txt
                     (its project spec is backend/mining/CLAUDE.md)
 infra/postgis/      base schema (initdb)
 scripts/            host-side stack verification
-scripts/mining/     TerraProof CLI tools: run the pipeline, score it against ground truth
+scripts/mining/     Mining Reports CLI tools: run the pipeline, score it against ground truth
 docker-compose.yml  project `solaris`: the shared `frontend`, agri-* services (+ `pipeline` profile) and mining-* services (`mining` profile)
 ```
 

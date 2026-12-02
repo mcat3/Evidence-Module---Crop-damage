@@ -1,6 +1,6 @@
-# Solaris local infrastructure (zero-cost stack): AgriProof (agri-*) and TerraProof mining (mining-*).
+# Solaris local infrastructure (zero-cost stack): Agriculture Reports (agri-*) and Mining Reports (mining-*).
 # Host ports are overridable via .env. Defaults avoid other local stacks:
-# agri uses PostGIS 5434 (not 5432/5433), Redis 6380, MinIO 9010/9011, API 8001.
+# Agriculture uses PostGIS 5434 (not 5432/5433), Redis 6380, MinIO 9010/9011, API 8001.
 # The optional `mining` profile uses 5433, 6379, 9000/9001 and 8000. The shared site uses 3000.
 name: solaris
 
@@ -119,7 +119,7 @@ services:
     depends_on:
       agri-api: { condition: service_started }
 
-  # Previous agri dashboard (host :3001). Kept until the new one at /agri is approved.
+  # Previous agriculture dashboard (host :3001). Kept until the new one at /agri is approved.
   agri-frontend:
     build:
       context: ./frontend/legacy-agri
@@ -143,10 +143,10 @@ services:
       - ./core:/app/core
       - ./demo:/app/demo
 
-  # ---------------------------------------------------------------- mining (TerraProof)
+  # ---------------------------------------------------------------- Mining Reports
   # Separate app with its own PostGIS, Redis and MinIO. Off by default; start only mining with:
   #   docker compose --profile mining up -d --build --wait frontend mining-api mining-worker
-  # Settings use a MINING_ prefix so AgriProof's values in .env are never picked up. Do not share
+  # Settings use a MINING_ prefix so Agriculture Reports' values in .env are never picked up. Do not share
   # Redis between the apps: both use Celery's default queue and would take each other's jobs.
   mining-postgis:
     image: postgis/postgis:16-3.4

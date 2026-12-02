@@ -57,7 +57,7 @@ FEATURE_UNITS: Final = {
     "heat_stress_days": "days", "vpd_mean_kpa": "kPa", "soil_moisture_root_m3": "m³/m³",
 }
 
-assert len(FEATURE_NAMES) == 17, "AgriProof feature vector must have exactly 17 features"
+assert len(FEATURE_NAMES) == 17, "Agriculture Reports feature vector must have exactly 17 features"
 
 
 # ---------------------------------------------------------------------------- spectral indices

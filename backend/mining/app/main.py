@@ -1,4 +1,4 @@
-"""TerraProof API: AOI analysis jobs, evidence artifacts, integrity verification and Interview Demo Mode."""
+"""Mining Reports API: AOI analysis jobs, evidence artifacts, integrity verification and Interview Demo Mode."""
 from __future__ import annotations
 
 import hashlib
@@ -54,7 +54,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="TerraProof API", version="1.0.0", lifespan=lifespan,
+app = FastAPI(title="Mining Reports API", version="1.0.0", lifespan=lifespan,
               description="Geospatial mining intelligence and auditable evidence generation.")
 app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["*"], allow_headers=["*"],
                    expose_headers=["Content-Disposition", "X-Artifact-SHA256"])
@@ -222,7 +222,7 @@ def get_artifact(job_id: uuid.UUID, name: str, download: bool = False):
             obj.release_conn()
 
     disposition = "attachment" if download else "inline"
-    filename = f"terraproof_{str(job_id)[:8]}_{name}"
+    filename = f"mining_reports_{str(job_id)[:8]}_{name}"
     return StreamingResponse(stream(), media_type=storage.content_type(name), headers={
         "Content-Disposition": f'{disposition}; filename="{filename}"',
         "Content-Length": str(artifacts[name]["bytes"]),
@@ -279,7 +279,7 @@ def verify_job(job_id: uuid.UUID, artifacts: bool = True) -> dict:
 def verify_uploaded_package(package: dict[str, Any]) -> dict:
     """Verify an evidence_package.json supplied by an auditor (hashes only; no artifact files)."""
     if "integrity" not in package:
-        raise HTTPException(422, "not a TerraProof evidence package (no 'integrity' block)")
+        raise HTTPException(422, "not a Mining Reports evidence package (no 'integrity' block)")
     return verify_package(package)
 
 

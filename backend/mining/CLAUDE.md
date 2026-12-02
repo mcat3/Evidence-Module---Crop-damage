@@ -1,4 +1,4 @@
-<!-- Mining (TerraProof) only. AgriProof has its own spec in the root CLAUDE.md. Setup and commands: docs/mining/README.md -->
+<!-- Mining Reports only. Agriculture Reports has its own spec in the root CLAUDE.md. Setup and commands: docs/mining/README.md -->
 # SYSTEM ROLE & OBJECTIVE
 You are a Lead Geospatial Software Architect and Machine Learning Engineer. Your goal is to design, architect, and build an end-to-end automated geospatial intelligence platform for **Mining Activity Monitoring & Auditable Evidence Generation**. 
 
@@ -21,7 +21,7 @@ Build the system using modular, production-ready components:
 Execute the project in the following sequential stages. Do not move to the next stage until the current stage's outputs are verified.
 
 
-# PROJECT: TerraProof — Geospatial Mining Intelligence & Auditable Evidence Platform
+# PROJECT: Mining Reports — Geospatial Mining Intelligence & Auditable Evidence Platform
 
 ## 1. ENVIRONMENT & ZERO-COST INFRASTRUCTURE CONSTRAINTS
 - **IDE & Workflow:** Built via Claude Code in VS Code. Keep all services runnable locally via a single `docker-compose.yml` with zero paid cloud dependencies.

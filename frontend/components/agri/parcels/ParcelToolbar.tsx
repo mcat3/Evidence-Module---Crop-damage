@@ -27,7 +27,7 @@ export default function ParcelToolbar({ search, onSearch, onDraw }: {
           <PopoverContent align="end" className="grid w-80 gap-2 p-4 text-xs" aria-label="How it works">
             <strong className="font-medium">Crop-loss evidence, measured and sealed.</strong>
             <p className="text-muted-foreground">
-              AgriProof builds a 17-feature vector from Sentinel-2, Sentinel-1 and Open-Meteo for a parcel, predicts crop
+              Agriculture Reports builds a 17-feature vector from Sentinel-2, Sentinel-1 and Open-Meteo for a parcel, predicts crop
               damage with a Random Forest, and seals the result in a signed SHA-256 evidence package. Anything it
               couldn&apos;t measure says NOT MEASURED, with a reason.
             </p>

@@ -21,7 +21,7 @@ def _default_runner(job: dict[str, Any]) -> dict[str, Any]:
 
     aoi = AOI.from_geojson(as_feature(job["canonical_geojson"], f"job {job['job_id']}"))
     return run_assessment(aoi, job["baseline_date"], job["target_date"], job["crop_type"],
-                          case_meta={"case_id": f"job_{job['job_id']}", "title": "AgriProof assessment"},
+                          case_meta={"case_id": f"job_{job['job_id']}", "title": "Agriculture Reports assessment"},
                           ground_truth_loss_pct=job["ground_truth_loss_pct"],
                           reference_yield_t_ha=job["reference_yield_t_ha"])
 
