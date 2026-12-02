@@ -1574,7 +1574,7 @@ test("a saved AOI uses its cropped images on the map, in Scenes, on the timeline
   await expect(scenes).toHaveCount(2);
   expect(asked[0].geometry).toEqual(AREA);
   await expect(scenes.nth(0).locator("img")).toHaveAttribute("src", `/api/mining/explore/crops/${newest}`);
-  await expect(scenes.nth(0).locator("img")).toHaveCSS("object-fit", "contain"); // all of it can be seen
+  await expect(scenes.nth(0).locator("img")).toHaveCSS("object-fit", "cover"); // it fills its box, like every other picture (the user's choice)
   await expect.poll(async () => (await imagesOn(map(page))).join()).toContain(newest);
   await expect(map(page).getByText("Stand-in credit")).toBeVisible();
   expect(await layersOn(map(page))).not.toContain("explore-footprint-0");

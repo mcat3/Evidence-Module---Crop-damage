@@ -184,10 +184,9 @@
   .timeline-foot [role="status"] { display: flex; align-items: center; gap: 6px; }
   @media (prefers-reduced-motion: no-preference) { .timeline-title { animation: timeline-in 0.2s ease-out; } }
 
-  /* Scenes use Visualization's cards (.index-row), with the picture cropped to fill it, never stretched. */
+  /* Scenes use Visualization's cards (.index-row), with the picture cropped to fill it, never stretched, even for an AOI's own crops (the user's choice, 2026-12-02). */
   .scene-thumb { display: block; width: 80px; height: 100px; overflow: hidden; border-radius: 4px; background: var(--accent); }
   .scene-thumb img { width: 100%; height: 100%; object-fit: cover; }
-  .scene-thumb img[data-cropped="true"] { object-fit: contain; }
   .scene-open:focus-visible { outline-offset: -2px; }
 
   /* ---------- explore ---------- */

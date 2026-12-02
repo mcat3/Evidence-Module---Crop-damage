@@ -640,7 +640,7 @@ export default function Dashboard() {
           <Note tone="warning">No longer in the catalogue: {openArea.missing.join(", ")}.</Note>
         )}
         <Scenes shownKey={imageShown && imageKey(imageShown)} scenes={openArea.images.map((image) => ({
-          key: imageKey(image), thumbnail: image.cropUrl ?? image.thumbnail, cropped: !!image.cropUrl, date: image.date, satellite: image.platform,
+          key: imageKey(image), thumbnail: image.cropUrl ?? image.thumbnail, date: image.date, satellite: image.platform,
           size: areaSize(openArea.area.geometry), cloud: image.cloud,
           onShow: () => setAreaImage(image), onInfo: () => explore.setDialog({ kind: "image", image }),
         }))} />
