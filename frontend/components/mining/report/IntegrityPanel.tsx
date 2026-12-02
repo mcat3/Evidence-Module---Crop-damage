@@ -1,11 +1,12 @@
 "use client";
 
-import { DownloadSimple, FileCode, FileText, ShieldCheck } from "@phosphor-icons/react";
+import { DownloadSimple, FileCode, FileText, Fingerprint } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { Button } from "@/components/common";
 import { api, artifactUrl, type Job, type VerifyReport } from "@/lib/mining/api";
 import { bytes, shortHash } from "@/lib/mining/format";
+import Tag from "./Tag";
 
 const CHECK_LABELS: Record<string, string> = {
   input_metadata_sha256: "Input satellite metadata",
@@ -66,48 +67,47 @@ export default function IntegrityPanel({ job }: { job: Job }) {
       </div>
 
       <Button block variant="outline" onClick={verify} loading={state.kind === "running"}
-        icon={<ShieldCheck aria-hidden />}>
+        icon={<Fingerprint aria-hidden />}>
         {state.kind === "running" ? "Re-hashing files from object storage…" : "Verify Cryptographic Integrity"}
       </Button>
 
-      <div aria-live="polite">
-        {report && report.valid && (
-          <div className="verify-badge ok">
-            <span className="status-icon good" aria-hidden>✓</span>
+      {/* Words in badges, never ticks or crosses (the user's choice, 2026-12-02). */}
+      <div aria-live="polite" className="verify-result">
+        {report && (
+          <div className="verify-line" data-ok={report.valid}>
+            <Tag tone={report.valid ? "good" : "bad"}>{report.valid ? "Verified" : "Failed"}</Tag>
             <div>
-              <strong>SHA-256 Verified ({checked - failed}/{checked} Files Intact)</strong>
-              <span>Package hash matches the job record · checked {state.kind === "done" && state.at.toLocaleTimeString()}</span>
-            </div>
-          </div>
-        )}
-        {report && !report.valid && (
-          <div className="verify-badge bad">
-            <span className="status-icon critical" aria-hidden>✕</span>
-            <div>
-              <strong>Integrity check FAILED ({checked - failed}/{checked} files intact)</strong>
+              <strong>
+                {report.valid ? `SHA-256 Verified (${checked - failed}/${checked} Files Intact)`
+                  : `Integrity check FAILED (${checked - failed}/${checked} files intact)`}
+              </strong>
               <span>
-                {failed ? `Altered: ${report.artifacts_failed!.join(", ")}. ` : ""}
-                {Object.entries(report.checks).filter(([, ok]) => !ok).map(([k]) => CHECK_LABELS[k] ?? k).join(", ")}
-                {!report.matches_job_record && " · package hash differs from the job record"}
+                {report.valid ? <>Package hash matches the job record · checked {state.kind === "done" && state.at.toLocaleTimeString()}</> : <>
+                  {failed ? `Altered: ${report.artifacts_failed!.join(", ")}. ` : ""}
+                  {Object.entries(report.checks).filter(([, ok]) => !ok).map(([k]) => CHECK_LABELS[k] ?? k).join(", ")}
+                  {!report.matches_job_record && " · package hash differs from the job record"}
+                </>}
               </span>
             </div>
           </div>
         )}
         {state.kind === "error" && (
-          <div className="verify-badge bad">
-            <span className="status-icon critical" aria-hidden>✕</span>
+          <div className="verify-line" data-ok="false">
+            <Tag tone="bad">Error</Tag>
             <div><strong>Verification could not run</strong><span>{state.message}</span></div>
           </div>
         )}
         {report && (
           <ul className="check-list">
             {Object.entries(CHECK_LABELS).map(([key, label]) => (
-              <li key={key} className={report.checks[key] ? "ok" : "bad"}>
-                <span aria-hidden>{report.checks[key] ? "✓" : "✕"}</span> {label}
+              <li key={key}>
+                <span>{label}</span>
+                <Tag tone={report.checks[key] ? "good" : "bad"}>{report.checks[key] ? "Match" : "Mismatch"}</Tag>
               </li>
             ))}
-            <li className={failed ? "bad" : "ok"}>
-              <span aria-hidden>{failed ? "✕" : "✓"}</span> {checked} artifact files re-hashed from MinIO
+            <li>
+              <span>{checked} artifact files re-hashed from MinIO</span>
+              <Tag tone={failed ? "bad" : "good"}>{failed ? `${failed} altered` : "Intact"}</Tag>
             </li>
           </ul>
         )}

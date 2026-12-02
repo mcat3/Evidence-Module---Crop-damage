@@ -1,7 +1,8 @@
 "use client";
 
-import { Stack, X } from "@phosphor-icons/react";
-import { useEffect, useRef } from "react";
+import { FilePdf, Stack, X } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { Button, Note, Spinner } from "@/components/common";
 import type { Job, JobState } from "@/lib/mining/api";
@@ -12,13 +13,38 @@ import ModelResults from "../report/ModelResults";
 import { runDates } from "./RunCard";
 import { useRun } from "./useAoiResults";
 
+/**
+ * Prints only the results, on A4 pages, so the browser's "Save as PDF" makes an A4 file (the user's request,
+ * 2026-12-02). The print styles are in mining.css under `html[data-print="results"]`. The page's title names the file.
+ */
+function exportA4(run: Job, stamp: (at: Date) => void) {
+  const root = document.documentElement;
+  const title = document.title;
+  const done = () => {
+    delete root.dataset.print;
+    document.title = title;
+    window.removeEventListener("afterprint", done);
+  };
+  flushSync(() => stamp(new Date()));
+  root.dataset.print = "results";
+  document.title = `${run.site_name} results, ${runDates(run)}`;
+  window.addEventListener("afterprint", done);
+  window.print();
+}
+
 /** One run's name, dates and full report. */
-function Results({ run, onMap, onOpen }: { run: Job; onMap: boolean; onOpen: () => void }) {
+function Results({ run, onMap, onOpen, exportedAt }: { run: Job; onMap: boolean; onOpen: () => void; exportedAt: Date | null }) {
   const result = run.status === "SUCCESS" ? run.result : null;
   const model = modelOf(run);
   const { models } = useModels();
   return (
     <>
+      {exportedAt && (
+        <p className="print-only print-stamp">
+          <span>Solaris · Mining results</span>
+          <span>Exported {exportedAt.toISOString().slice(0, 16).replace("T", " ")} UTC · Analysis {run.id}</span>
+        </p>
+      )}
       <div className="results-head">
         <div>
           <h3>{run.site_name}</h3>
@@ -56,6 +82,9 @@ export default function ResultsSidebar({ id, status, job, takeFocus, layers, onO
   const onMap = job?.id === id;
   const found = useRun(onMap ? null : id, status ?? "");
   const run = onMap ? job : found.run;
+  // Set when the user exports, because pages are built ahead of time and mustn't show today's date before a click.
+  const [exportedAt, setExportedAt] = useState<Date | null>(null);
+  const finished = run?.status === "SUCCESS" && !!run.result;
   // Not the close button, because focusing that would show its tooltip.
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -67,6 +96,11 @@ export default function ResultsSidebar({ id, status, job, takeFocus, layers, onO
       <header className="sidebar-head">
         <h3 ref={heading} tabIndex={-1} className="outline-none">Results</h3>
         <div className="sidebar-tools">
+          {finished && (
+            <IconButton className="tool-button" label="Export A4 (PDF)" onClick={() => exportA4(run, setExportedAt)}>
+              <FilePdf className="size-(--icon-lg)" aria-hidden />
+            </IconButton>
+          )}
           {layers && (
             <IconButton className="tool-button" label="Layers" aria-expanded={layers.open} aria-controls="layer-settings" onClick={layers.onToggle}>
               <Stack className="size-(--icon-lg)" aria-hidden />
@@ -76,7 +110,7 @@ export default function ResultsSidebar({ id, status, job, takeFocus, layers, onO
         </div>
       </header>
       <div className="sidebar-body">
-        {run ? <Results run={run} onMap={onMap} onOpen={onOpen} />
+        {run ? <Results run={run} onMap={onMap} onOpen={onOpen} exportedAt={exportedAt} />
           : found.error ? (
             <Note tone="danger" role="alert" action={<Button variant="outline" size="sm" onClick={found.retry}>Try again</Button>}>
               These results couldn&apos;t be loaded. {found.error}

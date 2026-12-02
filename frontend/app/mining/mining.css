@@ -1,8 +1,11 @@
 /* Mining dashboard. Everything is nested under .mining-app so it cannot affect other pages. */
 @layer components {
 .mining-app {
-  --div-pos: #3987e5;
-  --div-neg: #e66767;
+  /* Gains and losses in the land-cover change: greys, so they never look like a class's colour (the user's choice, 2026-12-02). */
+  --div-pos: oklch(0.36 0 0);
+  --div-neg: oklch(0.68 0 0);
+  /* The results are black and white; red is the only colour, for what is bad. */
+  --tone-bad: var(--destructive-ink);
   --rail-w: 56px;
   --topbar-h: 49px;
   --sidebar-w: 303px;
@@ -194,17 +197,11 @@
   .timeline-foot [role="status"] { display: flex; align-items: center; gap: 6px; }
   @media (prefers-reduced-motion: no-preference) { .timeline-title { animation: timeline-in 0.2s ease-out; } }
 
-  .scene-list { display: grid; gap: 8px; }
-  .scene-row { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 12px; border: 1px solid transparent; border-radius: 4px; overflow: hidden; }
-  .scene-row[data-shown="true"] { border-color: var(--primary); }
-  .scene-open { height: 176px; }
-  .scene-open:focus-visible { outline-offset: -2px; }
-  .scene-thumb { display: block; width: 100%; height: 100%; background: var(--accent); }
+  /* Scenes use Visualization's cards (.index-row), with the picture cropped to fill it, never stretched. */
+  .scene-thumb { display: block; width: 80px; height: 100px; overflow: hidden; border-radius: 4px; background: var(--accent); }
   .scene-thumb img { width: 100%; height: 100%; object-fit: cover; }
   .scene-thumb img[data-cropped="true"] { object-fit: contain; }
-  .scene-facts { display: flex; flex-direction: column; justify-content: space-evenly; align-items: flex-start; min-width: 0; padding-right: 8px; }
-  .scene-facts .job-fact svg { width: var(--icon); height: var(--icon); }
-  .scene-info:hover { text-decoration: underline; }
+  .scene-open:focus-visible { outline-offset: -2px; }
 
   /* ---------- explore ---------- */
   .explore-area { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; font-size: 12px; }
@@ -327,7 +324,16 @@
   .legend-row { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); }
   /* A colour beside its name. Used by legends and the land-cover change. */
   .swatch { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 2px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15) inset; }
-  .ndvi-ramp { height: 10px; border-radius: 3px; background: linear-gradient(90deg, #a50026, #f46d43, #fee08b, #d9ef8b, #66bd63, #006837); }
+  /* Matplotlib's RdYlGn, all 11 stops, as the pipeline draws it (save_index_png in core/models/mining/spectral.py). */
+  .ndvi-ramp { height: 10px; border-radius: 3px; background: linear-gradient(90deg, #a50026, #d73027, #f46d43, #fdae61, #fee08b, #ffffbf, #d9ef8b, #a6d96a, #66bd63, #1a9850, #006837); }
+  /* Outline keys: a line drawn like the map's (MapView.tsx), on a chip as dark as imagery. */
+  .line-key { flex: none; position: relative; width: 22px; height: 12px; border-radius: 2px; background: oklch(0.38 0.02 150); }
+  .line-key::after { content: ""; position: absolute; left: 3px; right: 3px; top: 50%; transform: translateY(-50%); }
+  .line-key[data-line="stockpiles"]::after { border-top: 2px dashed #fff; }
+  .line-key[data-line="low-confidence"] { background-image: linear-gradient(rgb(240 239 236 / 0.16), rgb(240 239 236 / 0.16)); }
+  .line-key[data-line="low-confidence"]::after { border-top: 1px dashed #f0efec; }
+  .line-key[data-line="aoi"] { background: none; box-shadow: 0 0 0 1px var(--border) inset; }
+  .line-key[data-line="aoi"]::after { border-top: 3px solid var(--line-color); }
   .ramp-labels { display: flex; justify-content: space-between; color: var(--muted-foreground); font-size: 11px; }
 
   /* ---------- sidebar content ---------- */
@@ -336,80 +342,98 @@
   .panel-head h3, .panel-head h4 { font-size: 12px; font-weight: 650; letter-spacing: 0.01em; }
   .panel-aside { font-size: 11px; color: var(--muted-foreground); white-space: nowrap; }
 
-  /* ---------- results: flat sections with thin lines between them, like the other panels ---------- */
+  /* ---------- results: flat sections with thin lines between them ----------
+     Few boxes (the user's request, 2026-12-02): the summary, the key metrics, the risks and the downloads are one box each,
+     with thin lines inside. Badges are shadcn's (report/Tag.tsx), and nothing uses ticks or crosses.
+     A plain black-and-white sheet (the user's choice, 2026-12-02): only data and what is bad have colour. */
   .report { display: grid; }
   .report-tags { display: flex; gap: 6px; flex-wrap: wrap; padding-bottom: 16px; }
   .report-section { display: grid; gap: 12px; margin: 0 -16px; padding: 16px; border-top: var(--hairline) solid var(--border); }
-  .report-section > header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-  .report-section h4 { font-weight: 500; }
-  .report-section > header span { color: var(--muted-foreground); font-size: 11px; line-height: 14px; text-align: right; }
-  .report-images { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .report-image { display: grid; gap: 2px; min-width: 0; padding: 8px 10px; border: var(--hairline) solid var(--border); border-radius: 4px; }
-  .report-image strong { font-weight: 500; }
+  .report-section > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 20px; }
+  .report-section h4 { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+  .report-icon { flex: none; display: grid; place-items: center; color: var(--icon-foreground); }
+  .report-icon svg { width: var(--icon); height: var(--icon); }
+  .report-aside { color: var(--muted-foreground); font-size: 11px; line-height: 14px; text-align: right; }
+
+  .report-summary { display: grid; gap: 10px; padding: 12px; border: var(--hairline) solid var(--border); border-radius: 8px; }
+  /* The facts below share the images' columns, so they line up. */
+  .report-images, .report-facts { display: grid; grid-template-columns: minmax(0, 1fr) var(--icon) minmax(0, 1fr); column-gap: 10px; align-items: start; }
+  .report-facts > div:last-child { grid-column: 3; }
+  .report-arrow { width: var(--icon); height: var(--icon); margin-top: 18px; color: var(--icon-foreground); }
+  .report-image { display: grid; gap: 2px; min-width: 0; }
+  .report-image strong { font-size: 13px; font-weight: 500; }
   .report-image span, .report-image code { color: var(--muted-foreground); font-size: 11px; line-height: 14px; }
-  .report-image code { margin-top: 2px; font-size: 10px; overflow-wrap: anywhere; }
-  .report-rows { display: grid; gap: 8px; }
-  .report-rows > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; }
+  .report-image .report-role { font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; font-size: 10px; }
+  .report-image code { margin-top: 4px; font-size: 10px; overflow-wrap: anywhere; }
+  .report-no-image { align-self: center; }
+  .report-facts { padding-top: 10px; border-top: var(--hairline) solid var(--border); }
+  .report-facts dt { color: var(--muted-foreground); font-size: 11px; line-height: 14px; }
+  .report-facts dd { font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  .report-rows { display: grid; }
+  .report-rows > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 7px 0; border-top: var(--hairline) solid var(--border); }
+  .report-rows > div:first-child { border-top: 0; padding-top: 0; }
   .report-rows dt { color: var(--muted-foreground); }
-  .report-rows dd { display: flex; gap: 4px; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-  .report-rows dd[data-check="pass"] { color: var(--success-ink); }
-  .report-rows dd[data-check="fail"] { color: var(--destructive-ink); }
+  .report-rows dd { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .report-rows dd > span { min-width: 0; }
   .fineprint { color: var(--muted-foreground); font-size: 11px; line-height: 14px; overflow-wrap: anywhere; }
   .fineprint strong { color: var(--foreground); font-weight: 500; }
 
-  .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .kpi { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 8px 10px; border: var(--hairline) solid var(--border); border-radius: 4px; }
+  /* One box, with lines between its numbers. */
+  .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; overflow: hidden; border: var(--hairline) solid var(--border); border-radius: 8px; background: var(--border); }
+  .kpi { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 10px 12px; background: var(--background); }
   .kpi-label { color: var(--muted-foreground); }
   .kpi-value { display: flex; align-items: baseline; gap: 4px; font-size: 18px; line-height: 24px; font-weight: 500; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
   .kpi-unit { color: var(--muted-foreground); font-size: 12px; line-height: 16px; font-weight: 400; }
   .kpi-note { color: var(--muted-foreground); font-size: 11px; line-height: 14px; }
-  .kpi-grade .kpi-value { align-items: center; gap: 6px; }
-  .status-icon { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; line-height: 1; font-weight: 800; color: #0e1013; }
-  .status-icon.good { background: var(--success); color: #fff; }
-  .status-icon.warning { background: var(--warning); }
-  .status-icon.critical { background: var(--destructive); color: #fff; }
+  .kpi[data-tone="bad"] .kpi-value { color: var(--tone-bad); }
 
-  .risk-list { display: grid; gap: 8px; }
-  .risk { display: grid; gap: 4px; padding: 8px 10px; border: var(--hairline) solid var(--border); border-radius: 4px; }
+  /* One box, with a line between alerts. */
+  .risk-list { display: grid; overflow: hidden; border: var(--hairline) solid var(--border); border-radius: 8px; }
+  .risk { display: grid; gap: 4px; padding: 10px 12px; }
+  .risk + .risk { border-top: var(--hairline) solid var(--border); }
   .risk-head { display: flex; align-items: center; gap: 8px; }
   .risk-title { font-weight: 500; }
   .risk-value { margin-left: auto; color: var(--muted-foreground); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .risk p { color: var(--muted-foreground); }
-  .risk-empty { display: flex; gap: 8px; align-items: center; color: var(--muted-foreground); }
+  .risk-empty { color: var(--muted-foreground); }
 
   .cover-list { display: grid; gap: 10px; }
   .cover-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
   .cover-value { color: var(--muted-foreground); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .cover-bar { grid-column: 1 / -1; height: 4px; overflow: hidden; border-radius: 2px; background: var(--accent); }
-  .cover-bar > span { display: block; height: 100%; }
+  .cover-bar { grid-column: 1 / -1; height: 6px; overflow: hidden; border-radius: 3px; background: var(--muted); }
+  /* A faint edge, so pale colours such as kaolinite's white still show on the track. */
+  .cover-bar > span { display: block; height: 100%; border-radius: 3px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
   .change-list .swatch { width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; }
-  .change-value { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .change-value { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .change-list li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .change-list .cover-value { font-size: 11px; line-height: 14px; }
-  .div-bar { position: relative; width: 120px; height: 4px; border-radius: 2px; background: var(--accent); }
+  .div-bar { position: relative; width: 120px; height: 6px; border-radius: 3px; background: var(--muted); }
   .div-zero { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted-foreground); }
   .div-fill { position: absolute; top: 0; bottom: 0; }
-  .div-fill.pos { background: var(--div-pos); border-radius: 0 2px 2px 0; }
-  .div-fill.neg { background: var(--div-neg); border-radius: 2px 0 0 2px; }
+  .div-fill.pos { background: var(--div-pos); border-radius: 0 3px 3px 0; }
+  .div-fill.neg { background: var(--div-neg); border-radius: 3px 0 0 3px; }
 
-  .integrity { display: grid; gap: 8px; }
+  .integrity { display: grid; gap: 10px; }
   .integrity > [aria-live]:empty { display: none; }
   .hash-row { display: grid; gap: 4px; }
   .hash-label, .hash-copy { color: var(--muted-foreground); font-size: 11px; line-height: 14px; }
-  .hash { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 32px; padding: 6px 10px; border: var(--hairline) solid var(--input); border-radius: 4px; font-size: 11px; text-align: left; cursor: copy; }
+  .hash { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 32px; padding: 6px 10px; border: var(--hairline) solid var(--input); border-radius: 6px; font-size: 11px; text-align: left; cursor: copy; }
   .hash .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .hash:hover, .download:hover { background: var(--secondary); }
-  .verify-badge { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: var(--hairline) solid; border-radius: 4px; }
-  .verify-badge > div { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-  .verify-badge strong { font-weight: 500; }
-  .verify-badge div span { color: var(--muted-foreground); font-size: 11px; line-height: 14px; }
-  .verify-badge.ok { border-color: var(--success); background: var(--success-soft); }
-  .verify-badge.ok strong, .check-list li.ok span { color: var(--success-ink); }
-  .verify-badge.bad { border-color: var(--destructive); background: var(--destructive-soft); }
-  .verify-badge.bad strong, .check-list li.bad span { color: var(--destructive-ink); }
-  .check-list { display: grid; gap: 4px; margin-top: 8px; color: var(--muted-foreground); }
-  .downloads { display: grid; gap: 8px; }
-  .download { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: var(--hairline) solid var(--input); border-radius: 4px; }
+  .verify-result { display: grid; gap: 8px; }
+  .verify-line { display: flex; gap: 8px; align-items: flex-start; }
+  .verify-line > div { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+  .verify-line strong { font-weight: 500; }
+  .verify-line[data-ok="false"] strong { color: var(--tone-bad); }
+  .verify-line div span { color: var(--muted-foreground); font-size: 11px; line-height: 14px; }
+  .check-list { display: grid; color: var(--muted-foreground); }
+  .check-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-top: var(--hairline) solid var(--border); }
+  /* One box, with a line between files. */
+  .downloads { display: grid; overflow: hidden; border: var(--hairline) solid var(--input); border-radius: 8px; }
+  .downloads:empty { display: none; }
+  .download { display: flex; align-items: center; gap: 10px; padding: 9px 12px; }
+  .download + .download { border-top: var(--hairline) solid var(--input); }
   .download svg { flex: none; width: var(--icon); height: var(--icon); color: var(--icon-foreground); }
   .dl-text { display: grid; flex: 1; min-width: 0; }
   .dl-text strong { font-weight: 500; overflow-wrap: anywhere; }

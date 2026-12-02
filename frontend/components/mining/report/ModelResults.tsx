@@ -1,10 +1,10 @@
 import { DownloadSimple, File } from "@phosphor-icons/react";
 
-import { Badge } from "@/components/common";
 import { artifactUrl, type Artifact, type Job } from "@/lib/mining/api";
 import { bytes, fixed, shortHash } from "@/lib/mining/format";
 import type { Model } from "@/lib/mining/models";
 import { Rows, Section } from "./JobReport";
+import Tag from "./Tag";
 
 /** What every model's result has (`build_result` in core/plugins/contract.py). */
 interface ModelResult {
@@ -37,7 +37,7 @@ export default function ModelResults({ job, model }: { job: Job; model: Model | 
   return (
     <div className="report">
       <div className="report-tags">
-        <Badge>{model ? `${model.name} ${model.version}` : `${job.model_id ?? "Unknown model"} · not installed`}</Badge>
+        <Tag>{model ? `${model.name} ${model.version}` : `${job.model_id ?? "Unknown model"} · not installed`}</Tag>
       </div>
 
       <Section title="Key metrics">

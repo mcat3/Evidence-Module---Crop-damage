@@ -1,17 +1,12 @@
 import type { JobResult } from "@/lib/mining/api";
 import { fixed, signed } from "@/lib/mining/format";
+import { GRADE_TONE } from "./Tag";
 
-const GRADE_STATUS: Record<string, { cls: string; icon: string }> = {
-  HIGH: { cls: "good", icon: "✓" },
-  MEDIUM: { cls: "warning", icon: "!" },
-  LOW: { cls: "critical", icon: "✕" },
-};
-
-function Tile({ label, value, unit, note, className = "" }: {
-  label: string; value: React.ReactNode; unit?: string; note: React.ReactNode; className?: string;
+function Tile({ label, value, unit, note, tone }: {
+  label: string; value: React.ReactNode; unit?: string; note: React.ReactNode; tone?: string;
 }) {
   return (
-    <div className={`kpi ${className}`}>
+    <div className="kpi" data-tone={tone}>
       <div className="kpi-label">{label}</div>
       <div className="kpi-value">
         {value}
@@ -24,7 +19,6 @@ function Tile({ label, value, unit, note, className = "" }: {
 
 export default function KpiGrid({ result }: { result: JobResult }) {
   const k = result.kpis;
-  const grade = GRADE_STATUS[k.evidence_reliability_grade] ?? GRADE_STATUS.LOW;
   const stockpileHa = result.risk_metrics?.new_stockpile_ha;
   const pitPct = k.pit_expansion_pct;
   /** Values that compare two dates are never shown as 0 when there's nothing to compare. */
@@ -39,10 +33,11 @@ export default function KpiGrid({ result }: { result: JobResult }) {
         `Net vegetation ${signed(k.vegetation_change_ha ?? 0)} ha`)} />
       <Tile label="New stockpiles" value={k.new_stockpiles_detected ?? "—"}
         note={k.new_stockpiles_detected === undefined ? "Needs a baseline date" : stockpileHa != null ? `≥ 1 ha each · ${fixed(stockpileHa)} ha total` : "≥ 1 ha each"} />
-      <Tile label="Model confidence" value={fixed(k.mean_confidence_pct)} unit="%"
+      <Tile label="Model confidence" value={fixed(k.mean_confidence_pct)} unit="%" tone="info"
         note={`Mean pixel certainty · ${fixed(result.validation.per_date.target?.low_confidence_pct ?? 0)}% of pixels below 70%`} />
-      <Tile label="Evidence reliability" className="kpi-grade"
-        value={<><span className={`status-icon ${grade.cls}`} aria-hidden>{grade.icon}</span>{k.evidence_reliability_grade}</>}
+      {/* The grade's colour comes with its word, never a tick. */}
+      <Tile label="Evidence reliability" tone={GRADE_TONE[k.evidence_reliability_grade] ?? "bad"}
+        value={k.evidence_reliability_grade}
         note={result.validation.reasons.join("; ")} />
     </div>
   );

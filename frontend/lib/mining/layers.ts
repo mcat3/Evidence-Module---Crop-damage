@@ -17,14 +17,21 @@ export const VECTOR_LAYERS: { id: VectorLayer; label: string; hint: string }[] =
   { id: "aoi", label: "AOI boundary", hint: "" },
 ];
 
-/** Categorical slots 1-4 (dark-surface steps), assigned to minerals in a fixed order; validated for CVD separation. */
+/**
+ * Each mineral is drawn in the colour of the real ore (the user's request, 2026-12-02): anthracite grey, rust
+ * red-brown hematite, white kaolin clay and buff sandstone. They're drawn over the land classes, so their shades were
+ * picked to stay apart from those too: the closest pair (Sandstone and Overburden) is ΔE 18.7 for normal vision and
+ * ≥ 15.8 for each colour-blindness type. Check again before changing one; ΔE under 10 is hard to tell apart.
+ */
 export const MINERAL_COLORS: Record<string, string> = {
-  Coal: "#3987e5",
-  "Hematite / Iron Ore": "#d95926",
-  "Kaolinite / Clay Tailings": "#199e70",
-  "Sandstone / Shale Overburden": "#c98500",
+  Coal: "#474b54",
+  "Hematite / Iron Ore": "#7a2a12",
+  "Kaolinite / Clay Tailings": "#f4efe2",
+  "Sandstone / Shale Overburden": "#d8c08a",
 };
 export const mineralColor = (name: string) => MINERAL_COLORS[name] ?? "#8a8a85";
+/** Coal's grey would vanish on dark imagery, so its outline on the map is lighter. Other minerals use their own colour. */
+export const mineralOutline = (name: string) => (name === "Coal" ? "#a9aeb8" : mineralColor(name));
 
 export const AREA_COLOR = "#3b5bdb";
 

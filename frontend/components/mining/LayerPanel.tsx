@@ -6,7 +6,7 @@ import { Button, Checkbox, Select, Slider } from "@/components/common";
 import type { CompareMode } from "@/lib/mining/aois";
 import type { JobResult } from "@/lib/mining/api";
 import type { Basemap } from "@/lib/map/basemaps";
-import { MINERAL_COLORS, RASTER_LAYERS, VECTOR_LAYERS, type RasterLayer, type Role, type VectorLayer } from "@/lib/mining/layers";
+import { AREA_COLOR, MINERAL_COLORS, RASTER_LAYERS, VECTOR_LAYERS, type RasterLayer, type Role, type VectorLayer } from "@/lib/mining/layers";
 import IconButton from "./IconButton";
 
 export const DEFAULT_VECTORS: VectorLayer[] = ["aoi", "new_stockpiles"];
@@ -60,6 +60,15 @@ function Legends({ result, raster, vectors }: { result: JobResult; raster: Raste
         {Object.entries(MINERAL_COLORS).map(([name, color]) => (
           <span key={name} className="legend-row"><span className="swatch" style={{ background: color }} />{name}</span>
         ))}
+      </div>
+    ),
+    (vectors.has("new_stockpiles") || vectors.has("low_confidence") || vectors.has("aoi")) && (
+      <div key="lines" className="layer-legend">
+        <span className="text-xs font-medium">Outlines</span>
+        {/* Drawn as they are on the map, on a dark chip, because two of them are white. */}
+        {vectors.has("new_stockpiles") && <span className="legend-row"><span className="line-key" data-line="stockpiles" />New stockpiles</span>}
+        {vectors.has("low_confidence") && <span className="legend-row"><span className="line-key" data-line="low-confidence" />Low-confidence zones</span>}
+        {vectors.has("aoi") && <span className="legend-row"><span className="line-key" data-line="aoi" style={{ "--line-color": AREA_COLOR } as CSSProperties} />AOI boundary</span>}
       </div>
     ),
   ].filter(Boolean);

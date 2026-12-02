@@ -14,7 +14,7 @@ import { geometryBounds, isRemoved, SLOTS } from "@/lib/map/map";
 import { artifactUrl, fetchGeoJSON, type Job } from "@/lib/mining/api";
 import type { Area } from "@/lib/mining/explore";
 import { fixed, polygonAreaKm2 } from "@/lib/mining/format";
-import { AREA_COLOR, mineralColor, type RasterLayer, type Role, type VectorLayer } from "@/lib/mining/layers";
+import { AREA_COLOR, mineralColor, mineralOutline, type RasterLayer, type Role, type VectorLayer } from "@/lib/mining/layers";
 import AreaLabel from "./AreaLabel";
 import ExploreLayers, { type ExploreMap } from "./ExploreLayers";
 import MapControls from "./MapControls";
@@ -152,7 +152,7 @@ const LOW_CONFIDENCE: ShapeStyle[] = [
 ];
 const MINERALS: ShapeStyle[] = [
   { type: "fill", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.5 } },
-  { type: "line", paint: { "line-color": ["get", "color"], "line-width": 1.5 } },
+  { type: "line", paint: { "line-color": ["get", "outline"], "line-width": 1.5 } },
 ];
 const STOCKPILES: ShapeStyle[] = [
   { type: "fill", paint: { "fill-color": "#ffffff", "fill-opacity": 0.08 } },
@@ -180,7 +180,10 @@ function TargetShapes({ map, job, vectors }: { map: MapLibreMap; job: Job; vecto
   const rawMinerals = useGeoJSON(job.id, layers.mineral_tags, vectors.has("mineral_tags"));
   const stockpiles = useGeoJSON(job.id, layers.new_stockpiles, vectors.has("new_stockpiles"));
   const lowConfidence = useGeoJSON(job.id, layers.low_confidence, vectors.has("low_confidence"));
-  const minerals = useMemo(() => colored(rawMinerals, (f) => ({ color: mineralColor(String(f.properties?.dominant_mineral)) })), [rawMinerals]);
+  const minerals = useMemo(() => colored(rawMinerals, (f) => {
+    const name = String(f.properties?.dominant_mineral);
+    return { color: mineralColor(name), outline: mineralOutline(name) };
+  }), [rawMinerals]);
   return (
     <>
       {lowConfidence && <GeoLayer map={map} id="low-confidence" data={lowConfidence} styles={LOW_CONFIDENCE} slot="shapes" />}

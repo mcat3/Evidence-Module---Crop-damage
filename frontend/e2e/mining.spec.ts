@@ -85,11 +85,16 @@ test("the Gevra demo opens on its scenes, and shows its report and map images", 
   await expect(page.getByText("not accuracy against ground truth")).toBeVisible();
 });
 
-test("the report's large numbers don't touch their labels, and their icon keeps its own line height", async ({ page }) => {
+test("the report's large numbers don't touch their labels, and the results use words in shadcn badges, never ticks", async ({ page }) => {
   await loadReport(page);
   const lines = await page.locator(".kpi-value").evaluateAll((all) => all.map((el) => getComputedStyle(el).lineHeight));
   expect(new Set(lines)).toEqual(new Set(["24px"])); // taller than the 18px numbers
-  await expect(resultsPanel(page).locator(".kpi-value .status-icon")).toHaveCSS("line-height", "10px"); // or its tick drops out of the circle
+  await expect(resultsPanel(page).locator(".kpi", { hasText: "Evidence reliability" }).locator(".kpi-value")).toHaveText("HIGH");
+  await expect(resultsPanel(page).locator(".report")).not.toContainText(/[✓✕▲]/);
+  await expect(resultsPanel(page).locator(".status-icon")).toHaveCount(0);
+  const badges = resultsPanel(page).locator(".report [data-slot='badge']");
+  expect(await badges.count()).toBeGreaterThan(4);
+  await expect(resultsPanel(page).locator(".report .risk [data-slot='badge']").first()).toHaveText("HIGH");
 });
 
 test("the home button is white, black on hover, and the same size as the other icon strip buttons", async ({ page }) => {
@@ -195,6 +200,12 @@ test("swipe and layers change the map", async ({ page }) => {
   await expect(layersCard(page).getByText("0.8 dense veg.")).toBeVisible();
   await overlay(page, "Hyperspectral mineral tags");
   await expect(layersCard(page).getByText("Dominant mineral (SAM)")).toBeVisible();
+  // Every overlay that's on has a key: the default ones (new stockpiles and the AOI) are outlines.
+  const outlines = layersCard(page).locator(".layer-legend", { hasText: "Outlines" });
+  await expect(outlines.locator(".legend-row")).toHaveText(["New stockpiles", "AOI boundary"]);
+  await overlay(page, "Low-confidence zones");
+  await expect(outlines.locator(".legend-row")).toHaveText(["New stockpiles", "Low-confidence zones", "AOI boundary"]);
+  await overlay(page, "Low-confidence zones");
   await choose(page, layersCard(page).getByRole("combobox", { name: "Comparison" }), "Single date");
   await expect(page.locator(".swipe-bar")).toHaveCount(0);
   await expect(baseline(page)).toHaveCount(0);
@@ -882,7 +893,7 @@ test("the results have every detail, and none of it is cut off", async ({ page }
   await expect(section("Mineral breakdown")).toContainText("The hyperspectral data is simulated");
   const { per_date: dates, qa_checks: checks } = result.validation;
   for (const text of [
-    ...result.validation.reasons, `✓${checks.coregistration.shift_px.toFixed(3)} px`, "Not checked by this older analysis",
+    ...result.validation.reasons, `${checks.coregistration.shift_px.toFixed(3)} px (${checks.coregistration.shift_m.toFixed(2)} m)Pass`, "Not checked by this older analysis",
     `Area compared${checks.comparable_area_pct.toFixed(1)}%`, `Mean confidenceBaseline ${(dates.baseline.mean_confidence * 100).toFixed(1)}%`,
     `Target ${(dates.target.median_confidence * 100).toFixed(1)}%`, `Target ${dates.target.low_confidence_pct.toFixed(1)}%`,
     result.model.model, result.model.training_strategy, "not accuracy against ground truth",
@@ -901,9 +912,9 @@ test("the results have every detail, and none of it is cut off", async ({ page }
 test("impossible values pass, fail or say that they weren't measured", async ({ page }) => {
   const demo = await (await page.request.get("/api/mining/demo")).json();
   for (const [values, pass, text] of [
-    [{ baseline: 1.5, target: 0 }, true, "✓Baseline 1.50%Target 0.00%"],
-    [{ baseline: 96.94, target: 0 }, false, "✕Baseline 96.94%Target 0.00%"],
-    [{ baseline: null, target: 0 }, null, "(limit 20%)Baseline not measuredTarget 0.00%"], // no tick
+    [{ baseline: 1.5, target: 0 }, true, "Baseline 1.50%Target 0.00%Pass"],
+    [{ baseline: 96.94, target: 0 }, false, "Baseline 96.94%Target 0.00%Fail"],
+    [{ baseline: null, target: 0 }, null, /\(limit 20%\)Baseline not measuredTarget 0\.00%$/], // no badge
   ] as const) {
     const { validation } = demo.result;
     await page.unroute("**/api/mining/demo");

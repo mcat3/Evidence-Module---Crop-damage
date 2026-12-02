@@ -1,6 +1,7 @@
+import type { Icon } from "@phosphor-icons/react";
+import { ArrowRight, ChartBar, ClipboardText, Diamond, Fingerprint, ImagesSquare, MapTrifold, Swap, WarningDiamond } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
-import { Badge } from "@/components/common";
 import { satelliteName, showDay } from "@/lib/mining/aois";
 import type { Job, JobResult, Scene } from "@/lib/mining/api";
 import { fixed } from "@/lib/mining/format";
@@ -10,13 +11,18 @@ import KpiGrid from "./KpiGrid";
 import LandCoverChange from "./LandCoverChange";
 import RiskAlerts from "./RiskAlerts";
 import ShareBars from "./ShareBars";
+import Tag, { GRADE_TONE, type TagTone } from "./Tag";
 
-export function Section({ title, aside, children }: { title: string; aside?: string; children: ReactNode }) {
+/** A flat section with a thin line above it. `aside` is a note or a badge on the right of its title. */
+export function Section({ title, icon: SectionIcon, aside, children }: { title: string; icon?: Icon; aside?: ReactNode; children: ReactNode }) {
   return (
     <section className="report-section" aria-label={title}>
       <header>
-        <h4>{title}</h4>
-        {aside && <span>{aside}</span>}
+        <h4>
+          {SectionIcon && <span className="report-icon" aria-hidden><SectionIcon weight="regular" /></span>}
+          {title}
+        </h4>
+        {aside && <span className="report-aside">{aside}</span>}
       </header>
       {children}
     </section>
@@ -25,16 +31,16 @@ export function Section({ title, aside, children }: { title: string; aside?: str
 
 type Check = "pass" | "fail" | null;
 
-/** Names and values. Checks also have a tick or cross, so colour isn't the only signal. */
+/** Names and values. Checks also say Pass or Fail in a badge, so colour isn't the only signal. */
 export function Rows({ rows }: { rows: [name: string, value: ReactNode, check?: Check][] }) {
   return (
     <dl className="report-rows">
       {rows.map(([name, value, check]) => (
         <div key={name}>
           <dt>{name}</dt>
-          <dd data-check={check ?? undefined}>
-            {check && <span>{check === "pass" ? "✓" : "✕"}</span>}
+          <dd>
             <span>{value}</span>
+            {check && <Tag tone={check === "pass" ? "good" : "bad"}>{check === "pass" ? "Pass" : "Fail"}</Tag>}
           </dd>
         </div>
       ))}
@@ -45,7 +51,7 @@ export function Rows({ rows }: { rows: [name: string, value: ReactNode, check?: 
 function Image({ role, scene }: { role: string; scene: Scene }) {
   return (
     <div className="report-image">
-      <span>{role}</span>
+      <span className="report-role">{role}</span>
       <strong>{showDay(scene.acquired)}</strong>
       <span>{satelliteName(scene.scene_id) ?? scene.platform}</span>
       <span>{fixed(scene.aoi_cloud_pct)}% cloud</span>
@@ -78,6 +84,12 @@ function reflectanceRow({ reflectance }: JobResult["validation"]["qa_checks"]): 
   return [name, <Dates key="dates" baseline={value(baseline)} target={value(target)} />, reflectance.pass === null ? null : reflectance.pass ? "pass" : "fail"];
 }
 
+/** The worst severity decides the colour of the count. */
+function flagTone(flags: JobResult["risk_flags"]): TagTone {
+  if (flags.some(({ severity }) => severity === "HIGH")) return "bad";
+  return flags.length ? "warn" : "good";
+}
+
 /** Everything about a finished analysis. Anything that wasn't checked or measured says so, and is never shown as 0 or safe. */
 export default function JobReport({ job, result }: { job: Job; result: JobResult }) {
   const { baseline, target } = result.scenes;
@@ -88,46 +100,51 @@ export default function JobReport({ job, result }: { job: Job; result: JobResult
   return (
     <div className="report">
       <div className="report-tags">
-        <Badge tone={job.is_demo ? "primary" : "success"}>{job.is_demo ? "Pre-computed demo" : "Live analysis"}</Badge>
-        <Badge>Sentinel-2 L2A · 10 m</Badge>
+        <Tag tone={job.is_demo ? "info" : "good"}>{job.is_demo ? "Pre-computed demo" : "Live analysis"}</Tag>
+        <Tag>Sentinel-2 L2A · 10 m</Tag>
       </div>
 
-      <Section title="Images">
-        <div className="report-images">
-          {baseline ? <Image role="Baseline" scene={baseline} /> : <p className="muted">No baseline</p>}
-          <Image role="Target" scene={target} />
+      <Section title="Images" icon={ImagesSquare}>
+        <div className="report-summary">
+          <div className="report-images">
+            {baseline ? <Image role="Baseline" scene={baseline} /> : <p className="muted report-no-image">No baseline</p>}
+            <ArrowRight className="report-arrow" aria-hidden />
+            <Image role="Target" scene={target} />
+          </div>
+          <dl className="report-facts">
+            <div><dt>Area</dt><dd>{job.aoi_area_ha === null ? "—" : `${fixed(job.aoi_area_ha / 100, 2)} km²`}</dd></div>
+            <div><dt>Run time</dt><dd>{`${fixed(result.pipeline_runtime_s, 0)} s`}</dd></div>
+          </dl>
         </div>
-        <Rows rows={[
-          ["Area", job.aoi_area_ha === null ? "—" : `${fixed(job.aoi_area_ha / 100, 2)} km²`],
-          ["Run time", `${fixed(result.pipeline_runtime_s, 0)} s`],
-        ]} />
       </Section>
 
-      <Section title="Key metrics" aside={`${kpis.evidence_reliability_grade} reliability`}>
+      <Section title="Key metrics" icon={ChartBar}
+        aside={<Tag tone={GRADE_TONE[kpis.evidence_reliability_grade] ?? "bad"}>{kpis.evidence_reliability_grade} reliability</Tag>}>
         <KpiGrid result={result} />
       </Section>
 
-      <Section title="Risk alerts" aside={change ? `${result.risk_flags.length} flagged` : "Not checked"}>
+      <Section title="Risk alerts" icon={WarningDiamond}
+        aside={change ? <Tag tone={flagTone(result.risk_flags)}>{result.risk_flags.length} flagged</Tag> : "Not checked"}>
         {change ? <RiskAlerts flags={result.risk_flags} />
           : <p className="muted">Risks weren&apos;t checked, because this analysis has no baseline date.</p>}
       </Section>
 
-      <Section title="Evidence & integrity" aside="SHA-256">
+      <Section title="Evidence & integrity" icon={Fingerprint} aside="SHA-256">
         <IntegrityPanel key={job.id} job={job} />
       </Section>
 
-      <Section title="Land cover" aside={showDay(target.acquired)}>
+      <Section title="Land cover" icon={MapTrifold} aside={showDay(target.acquired)}>
         <ShareBars rows={Object.values(result.class_legend).map(({ name, rgb }) => ({
           name, area: cover[name] ?? 0, share: total ? ((cover[name] ?? 0) / total) * 100 : 0, color: `rgb(${rgb.join(",")})`,
         }))} />
       </Section>
 
-      <Section title="Land-cover change" aside={change ? `${fixed(change.comparable_area_ha, 0)} ha compared` : "Not measured"}>
+      <Section title="Land-cover change" icon={Swap} aside={change ? `${fixed(change.comparable_area_ha, 0)} ha compared` : "Not measured"}>
         {change ? <LandCoverChange change={change} legend={result.class_legend} />
           : <p className="muted">Change wasn&apos;t measured, because this analysis has no baseline date.</p>}
       </Section>
 
-      <Section title="Mineral breakdown" aside="SAM · 4 references">
+      <Section title="Mineral breakdown" icon={Diamond} aside="SAM · 4 references">
         <ShareBars rows={Object.entries(minerals.composition).sort((a, b) => b[1].pct_of_tagged - a[1].pct_of_tagged)
           .map(([name, { area_ha, pct_of_tagged }]) => ({ name, area: area_ha, share: pct_of_tagged, color: mineralColor(name) }))} />
         <p className="fineprint">
@@ -137,7 +154,8 @@ export default function JobReport({ job, result }: { job: Job; result: JobResult
         </p>
       </Section>
 
-      <Section title="Validation audit" aside={`${validation.grade} reliability`}>
+      <Section title="Validation audit" icon={ClipboardText}
+        aside={<Tag tone={GRADE_TONE[validation.grade] ?? "bad"}>{validation.grade} reliability</Tag>}>
         <Rows rows={[
           ["Grade reasons", validation.reasons.join("; ")],
           ["Co-registration (FFT phase correlation)", ...(coregistration
