@@ -277,6 +277,20 @@ test("the satellite list shows details of the chosen satellite", async ({ page }
   }
 });
 
+test("the tick and remove badges are circles", async ({ page }) => {
+  await openExplore(page);
+  await drawArea(page);
+  await rows(page).first().click();
+  await switcher(page, /^Selected \(1\)$/).click();
+  for (const badge of [".image-tick", ".image-remove"]) {
+    const found = sidebar(page).locator(badge);
+    await expect(found).toBeVisible();
+    await expect(found).toHaveCSS("border-radius", "50%");
+    const { width, height } = (await found.boundingBox())!;
+    expect(width).toBe(height);
+  }
+});
+
 test("images are selected, switched between All and Selected, and removed", async ({ page }) => {
   await openExplore(page);
   await drawArea(page);

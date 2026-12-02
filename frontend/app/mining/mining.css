@@ -228,7 +228,7 @@
   .run-status[data-status="failed"] { color: var(--destructive-ink); }
   .run-status .job-fact svg { color: inherit; }
   .image-failed { display: grid; place-items: center; height: 100%; font-size: 11px; color: var(--muted-foreground); }
-  .image-tick, .image-remove { position: absolute; top: 6px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: #fff; }
+  .image-tick, .image-remove { position: absolute; top: 6px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: #fff; }
   .image-tick { left: 6px; background: var(--primary); }
   .image-remove { left: 92px; background: var(--destructive); }
   .image-tick svg, .image-remove svg { width: 10px; height: 10px; stroke-width: 3; }
