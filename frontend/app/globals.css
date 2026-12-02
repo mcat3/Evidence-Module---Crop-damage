@@ -25,6 +25,8 @@
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.965 0 0);
   --muted-foreground: oklch(0.47 0 0);
+  /* Icons: darker than --muted-foreground, because Phosphor's Light weight is thin (the user found grey icons too light, 2026-12-02). */
+  --icon-foreground: oklch(0.36 0 0);
   --accent: oklch(0.935 0 0);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.52 0.19 27);
@@ -69,6 +71,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-icon: var(--icon-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);

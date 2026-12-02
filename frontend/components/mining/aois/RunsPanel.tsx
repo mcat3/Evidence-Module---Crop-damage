@@ -1,6 +1,6 @@
 
 
-import { Brain, MagnifyingGlassPlus } from "@phosphor-icons/react";
+import { MagnifyingGlassPlus } from "@phosphor-icons/react";
 import { Button, Note, Spinner } from "@/components/common";
 import RunCard from "./RunCard";
 import type { Model } from "@/lib/mining/models";
@@ -28,6 +28,8 @@ export default function RunsPanel({ name, size, model, modelName, list, onMap, c
   const { runs, error, retry } = list;
   return (
     <section className="section" aria-label="Analyses">
+      {/* Above the area's name, with no icon (the user's choice, 2026-12-02). */}
+      <p className="runs-model"><span className="sr-only">Model: </span>{modelName}</p>
       <div className="explore-area runs-head">
         <span>
           <strong>{name}</strong>
@@ -40,7 +42,6 @@ export default function RunsPanel({ name, size, model, modelName, list, onMap, c
           </Button>
         )}
       </div>
-      <p className="runs-model"><Brain aria-hidden /> <span className="sr-only">Model: </span>{modelName}</p>
       {unavailable && <p className="muted">{unavailable}</p>}
       {error ? (
         <Note tone="danger" role="alert" action={<Button variant="outline" size="sm" onClick={retry}>Try again</Button>}>

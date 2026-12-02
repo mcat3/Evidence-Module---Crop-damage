@@ -48,7 +48,7 @@ export default function DatePicker({ label, value, min = "2000-01-01", max, disa
         <PopoverTrigger asChild>
           <Button id={id} variant="outline" disabled={disabled} aria-label={`${label}: ${text}`} data-empty={!value}
             className="w-full min-w-0 justify-between gap-1 px-2 text-xs font-normal tracking-normal tabular-nums data-[empty=true]:text-muted-foreground has-[>svg]:px-2">
-            <span className="truncate">{text}</span> <CalendarBlank className="text-muted-foreground" aria-hidden />
+            <span className="truncate">{text}</span> <CalendarBlank className="text-icon" aria-hidden />
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto p-0" onOpenAutoFocus={focusDay} aria-label={`Choose ${label.toLowerCase()}`}>

@@ -7,16 +7,18 @@ import { Button, Note, Spinner } from "@/components/common";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { indexUrl, searchIndices, type IndexList, type IndexSource, type SpectralIndex } from "@/lib/mining/visualize";
 
-/** Every index's preview is in one image, so this shows its part of it. */
+/** Every index's preview is in one image, so this shows its part of it, as a square cropped to fit its frame. */
 function Preview({ url, number, list }: { url: string; number: number; list: IndexList }) {
   const columns = list.preview_columns;
   const rows = Math.ceil(list.indices.length / columns);
   const place = (at: number, count: number) => `${count > 1 ? (at / (count - 1)) * 100 : 0}%`;
   return (
-    <span className="index-preview" style={{
-      backgroundImage: `url("${url}")`, backgroundSize: `${columns * 100}% ${rows * 100}%`,
-      backgroundPosition: `${place(number % columns, columns)} ${place(Math.floor(number / columns), rows)}`,
-    }} />
+    <span className="index-frame">
+      <span className="index-preview" style={{
+        backgroundImage: `url("${url}")`, backgroundSize: `${columns * 100}% ${rows * 100}%`,
+        backgroundPosition: `${place(number % columns, columns)} ${place(Math.floor(number / columns), rows)}`,
+      }} />
+    </span>
   );
 }
 
