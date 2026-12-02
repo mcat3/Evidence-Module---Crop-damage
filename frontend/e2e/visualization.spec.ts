@@ -140,7 +140,7 @@ test("choosing an index again removes it, and so does opening another AOI", asyn
   await openSaved(page);
   await choose(page, "NDVI");
   await expect(legend(page)).toBeVisible();
-  await expect(rows(page).nth(1).locator(".index-open")).toHaveAttribute("aria-pressed", "true");
+  await expect(rows(page).nth(1).locator(".image-item")).toHaveAttribute("aria-pressed", "true");
   await choose(page, "NDVI");
   await expect(legend(page)).toHaveCount(0);
 

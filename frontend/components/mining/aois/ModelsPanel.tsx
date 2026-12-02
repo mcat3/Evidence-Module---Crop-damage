@@ -1,11 +1,13 @@
 "use client";
 
-import { Brain, Info, MagnifyingGlass } from "@phosphor-icons/react";
+import { Brain, Info, MagnifyingGlass, Planet, Tag, TextAa } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button, Note, Spinner } from "@/components/common";
 import { MAX_KM2 } from "@/lib/mining/analysis";
+import Fact from "@/components/workspace/Fact";
+import ImageCard from "@/components/workspace/ImageCard";
 import { hasFullView, modelInputs, searchModels, type Model } from "@/lib/mining/models";
 
 /** What a model does, step by step. Also used in the Run analysis form. */
@@ -21,21 +23,19 @@ export function ModelSteps({ model }: { model: Model }) {
   );
 }
 
+/** On the same card as Explore's images, like Visualization and Scenes (the user's request, 2026-12-03). */
 function ModelRow({ model, picture, chosen, onChoose }: { model: Model; picture: string | null; chosen: boolean; onChoose: () => void }) {
   return (
-    <li className="index-row" data-shown={chosen}>
-      <button type="button" className="index-open" aria-pressed={chosen} onClick={onChoose} aria-label={`${model.name}, ${model.title}`}>
-        <span className="index-preview model-preview" style={picture ? { backgroundImage: `url("${picture}")` } : undefined}>
-          {!picture && <Brain aria-hidden />}
-        </span>
-        <span className="index-text">
-          <strong>{model.name}</strong>
-          <span>{model.title}</span>
-          <small>{model.about}</small>
-        </span>
-      </button>
+    <li className="image-row index-row" data-shown={chosen}>
+      <ImageCard picture={picture} placeholder={<Brain aria-hidden />} aria-pressed={chosen} onClick={onChoose}
+        aria-label={`${model.name}, ${model.title}`} title={model.about}>
+        <Fact Icon={Brain} label="Model">{model.name}</Fact>
+        <Fact Icon={TextAa} label="Name">{model.title}</Fact>
+        {model.satellite && <Fact Icon={Planet} label="Satellite">{model.satellite}</Fact>}
+        <Fact Icon={Tag} label="Version">v{model.version}</Fact>
+      </ImageCard>
       <Popover>
-        <PopoverTrigger className="index-info tool-button" aria-label={`About ${model.name}`} title={`About ${model.name}`}>
+        <PopoverTrigger className="image-menu" aria-label={`About ${model.name}`} title={`About ${model.name}`}>
           <Info aria-hidden />
         </PopoverTrigger>
         <PopoverContent align="end" className="grid w-80 gap-2 p-4 text-xs" aria-label={`About ${model.name}`}>
@@ -75,7 +75,7 @@ export default function ModelsPanel({ models, error, onRetry, picture, chosen, o
         {search.trim() ? `${found.length} of ${models.length}` : models.length} {models.length === 1 ? "model" : "models"} that can run on
         this AOI. Choose one to see its runs in the sidebar, and to run it.
       </p>
-      <ul className="index-list" aria-label="Models">
+      <ul className="image-list" aria-label="Models">
         {found.map((model) => (
           <ModelRow key={model.id} model={model} picture={hasFullView(model.id) ? picture : null} chosen={model.id === chosen} onChoose={() => onChoose(model)} />
         ))}

@@ -126,22 +126,8 @@
   .index-search:focus-within { border-color: var(--ring); box-shadow: 0 0 0 1px var(--ring); }
   .index-search svg { flex: none; width: var(--icon); height: var(--icon); color: var(--icon-foreground); }
   .index-search input { flex: 1; min-width: 0; background: none; color: var(--foreground); outline: none; }
-  .index-list { display: grid; gap: 4px; margin: 0 -8px; }
-  .index-row { position: relative; border: 1px solid transparent; border-radius: 4px; }
-  .index-row:hover { background: var(--accent); }
-  .index-row[data-shown="true"] { border-color: var(--primary); background: var(--primary-soft); }
-  .index-open { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 16px; width: 100%; padding: 7px; text-align: left; }
-  .index-preview { height: 100px; border-radius: 4px; background-color: var(--accent); background-repeat: no-repeat; }
-  /* Taller than it is wide, so a square index preview is centred in it and its sides are cropped, never stretched. */
-  .index-frame { display: grid; grid-template-columns: 100px; justify-content: center; height: 100px; overflow: hidden; border-radius: 4px; }
-  .index-frame .index-preview { border-radius: 0; }
-  .index-text { display: grid; gap: 4px; padding-right: 28px; }
-  .index-text strong { font-size: 14px; line-height: 20px; font-weight: 500; }
-  .index-text small { display: -webkit-box; overflow: hidden; color: var(--muted-foreground); font-size: 12px; line-height: 16px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  .model-preview { display: grid; place-items: center; background-position: center; background-size: cover; color: var(--primary); }
-  .model-preview svg { width: 24px; height: 24px; }
+  .index-preview { background-color: var(--accent); background-repeat: no-repeat; }
   .runs-model { color: var(--muted-foreground); } /* Like the area's size under its name: no background (the user's choice, 2026-12-02). */
-  .index-row .index-info { position: absolute; top: 6px; right: 6px; }
   .index-legend { display: grid; gap: 6px; padding: 8px 12px 12px; border-radius: 4px; }
   .index-legend header { display: flex; align-items: center; justify-content: space-between; margin-right: -4px; }
   .index-legend h3 { font-size: 14px; line-height: 20px; font-weight: 500; }
@@ -189,10 +175,8 @@
   .timeline-foot [role="status"] { display: flex; align-items: center; gap: 6px; }
   @media (prefers-reduced-motion: no-preference) { .timeline-title { animation: timeline-in 0.2s ease-out; } }
 
-  /* Scenes use Visualization's cards (.index-row), with the picture cropped to fill it, never stretched, even for an AOI's own crops (the user's choice, 2026-12-02). */
-  .scene-thumb { display: block; width: 80px; height: 100px; overflow: hidden; border-radius: 4px; background: var(--accent); }
-  .scene-thumb img { width: 100%; height: 100%; object-fit: cover; }
-  .scene-open:focus-visible { outline-offset: -2px; }
+  /* Visualization's previews are squares, so on Explore's cards they're centred and cropped top and bottom, never stretched. */
+  .job-thumb .index-crop { position: absolute; top: 50%; left: 0; width: 100%; height: auto; aspect-ratio: 1; transform: translateY(-50%); border-radius: 0; }
 
   /* ---------- explore ---------- */
   .explore-area { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; font-size: 12px; }
@@ -230,7 +214,7 @@
   }
   .run-badge svg { width: 12px; height: 12px; }
   .run-row .job-text { padding-right: 0; } /* there's no menu */
-  .run-row .image-failed svg { width: 20px; height: 20px; }
+  .image-failed svg { width: 20px; height: 20px; }
   .run-status { color: var(--primary-ink); }
   .run-status[data-status="failed"] { color: var(--destructive-ink); }
   .run-status .job-fact svg { color: inherit; }

@@ -1,9 +1,10 @@
 "use client";
 
-import { Info } from "@phosphor-icons/react";
-import { useState } from "react";
+import { BoundingBox, CalendarBlank, Cloud, Info, Planet } from "@phosphor-icons/react";
 
 import { showDay } from "@/lib/mining/aois";
+import Fact from "@/components/workspace/Fact";
+import ImageCard from "@/components/workspace/ImageCard";
 
 export interface SceneItem {
   key: string;
@@ -18,39 +19,29 @@ export interface SceneItem {
   onInfo: () => void;
 }
 
-/** Laid out like Visualization's cards (the user's request, 2026-12-02): picture, date, satellite, then size and cloud. */
+/** On the same card as Explore's images (the user's request, 2026-12-03): picture, then date, satellite, cloud and size. */
 function Scene({ scene, shown }: { scene: SceneItem; shown: boolean }) {
-  const [failed, setFailed] = useState(false);
   const date = scene.date ? showDay(scene.date) : "—";
-  const details = [scene.size, scene.cloud !== null && `${scene.cloud.toFixed(2)}% cloud cover`].filter(Boolean).join(" · ");
   return (
-    <li className="scene-row index-row" data-shown={shown}>
-      <button type="button" className="scene-open index-open" aria-pressed={shown} onClick={scene.onShow}
+    <li className="image-row scene-row" data-shown={shown}>
+      <ImageCard picture={scene.thumbnail} aria-pressed={shown} onClick={scene.onShow}
         aria-label={`Show ${scene.role ? `${scene.role.toLowerCase()} image, ` : ""}${date}`}>
-        <span className="scene-thumb">
-          {scene.thumbnail && !failed ? (
-            // eslint-disable-next-line @next/next/no-img-element -- from the API or the image service
-            <img src={scene.thumbnail} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
-          ) : <span className="image-failed">No preview</span>}
-        </span>
-        <span className="index-text">
-          <strong>{date}{scene.role && ` · ${scene.role}`}</strong>
-          <span>{scene.satellite}</span>
-          <small>{details}</small>
-        </span>
-      </button>
-      <button type="button" className="index-info tool-button" onClick={scene.onInfo} aria-label={`View more info, ${date}`}
-        title="View more info">
+        <Fact Icon={CalendarBlank} label="Date">{date}{scene.role && ` · ${scene.role}`}</Fact>
+        <Fact Icon={Planet} label="Satellite">{scene.satellite}</Fact>
+        {scene.cloud !== null && <Fact Icon={Cloud} label="Cloud cover">{scene.cloud.toFixed(2)}%</Fact>}
+        <Fact Icon={BoundingBox} label="Area">{scene.size}</Fact>
+      </ImageCard>
+      <button type="button" className="image-menu" onClick={scene.onInfo} aria-label={`View more info, ${date}`} title="View more info">
         <Info aria-hidden />
       </button>
     </li>
   );
 }
 
-/** An AOI's images. The outlined one is on the map. */
+/** An AOI's images. The grey one is on the map. */
 export default function Scenes({ scenes, shownKey }: { scenes: SceneItem[]; shownKey: string | null }) {
   return (
-    <ul className="scene-list index-list" aria-label="Images">
+    <ul className="image-list" aria-label="Images">
       {scenes.map((scene) => <Scene key={scene.key} scene={scene} shown={scene.key === shownKey} />)}
     </ul>
   );

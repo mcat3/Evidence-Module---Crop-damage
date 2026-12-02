@@ -772,7 +772,7 @@ test("the ML models window lists what can run, like Visualization, and its runs 
   await expect(modelCard).toContainText("Land cover, change and minerals");
   await expect(modelCard).toHaveAttribute("aria-pressed", "true"); // the one the sidebar shows
   // The same layout as Visualization's cards.
-  for (const part of [".index-open", ".index-preview", ".index-text"]) await expect(models.locator(part)).toHaveCount(1);
+  for (const part of [".image-item", ".job-thumb", ".job-text"]) await expect(models.locator(part)).toHaveCount(1);
   await panel(page).getByRole("searchbox", { name: "Search models" }).fill("nothing");
   await expect(panel(page)).toContainText("No models match your search.");
   await panel(page).getByRole("searchbox", { name: "Search models" }).fill("change");
@@ -819,7 +819,7 @@ test("an installed model has its own card, runs, rules and results", async ({ pa
 
   await openTool(page, "ML models");
   const models = panel(page).getByRole("list", { name: "Models" });
-  await expect(models.locator(".index-open")).toHaveCount(2);
+  await expect(models.locator(".image-item")).toHaveCount(2);
   await models.getByRole("button", { name: /^Echo, / }).click();
   await expect(runsPanel(page).locator(".runs-model")).toHaveText("Model: Echo");
   await expect(runsPanel(page)).toContainText("1 Echo analysis of this area.");
