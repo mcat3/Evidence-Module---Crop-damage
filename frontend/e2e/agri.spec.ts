@@ -66,6 +66,31 @@ test("the Beed demo shows all the evidence and its warnings", async ({ page }) =
   await expect(page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Agri" })).toHaveAttribute("aria-current", "page");
 });
 
+test("the results have the dossier's detail: land cover, images, audit and weather", async ({ page }) => {
+  await loadBeed(page);
+  const section = (name: string) => evidence(page).getByRole("region", { name });
+  await expect(section("Parcel & land cover")).toContainText("Cropland 100%");
+  await expect(section("Parcel & land cover")).toContainText("ESA WorldCover");
+  await expect(section("Pixel-level damage")).toContainText("Pixels predicted");
+  await expect(section("NOT MEASURED audit").locator(".audit-list li")).toHaveCount(2);
+  await expect(section("NOT MEASURED audit")).toContainText("ndvi_delta");
+  const sentinel1 = section("Sensor acquisitions").getByRole("group", { name: /Sentinel-1/ });
+  await expect(sentinel1).toContainText("S1A_IW_GRDH");
+  await expect(section("Sensor acquisitions").getByRole("group", { name: /Sentinel-2/ })).toContainText("NOT MEASURED");
+  const weather = section("Weather & soil timeline");
+  await expect(weather.locator(".weather-chart")).toHaveCount(4);
+  await expect(weather.locator(".weather-chart").nth(1)).toContainText("35 °C heat-stress threshold");
+  const rain = weather.locator(".weather-chart").first();
+  await rain.locator("svg").scrollIntoViewIfNeeded();
+  const box = (await rain.locator("svg").boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await expect(rain.locator("figcaption")).toContainText(/\d{4}: [\d.]+ mm/);
+  await weather.getByText(/^Daily values/).click();
+  await expect(weather.getByRole("table", { name: "Daily weather and soil values" }).locator("tbody tr")).toHaveCount(63);
+  await page.goto("/agri?demo=town");
+  await expect(evidence(page).getByRole("region", { name: "Parcel & land cover" })).toContainText("Not cropland");
+});
+
 test("the town demo withholds the damage estimate", async ({ page }) => {
   await page.goto("/agri?demo=town");
   await expect(evidence(page).locator(".kpi").first()).toContainText("AOI_NOT_CROPLAND");

@@ -38,6 +38,14 @@ export type Metrics = Partial<Record<MetricKey, number>>;
 
 export interface PixelDamage {
   status: "MEASURED";
+  pixels_in_aoi?: number;
+  pixels_predicted?: number;
+  damage_pct_mean?: number;
+  damage_pct_median?: number;
+  damage_pct_p10?: number;
+  damage_pct_p90?: number;
+  share_pixels_ge_33pct?: number;
+  not_measured_pixel_groups?: ({ group: string; pixels: number; status: "NONE" } | (NotMeasured & { group: string; pixels: number }))[];
   grid: {
     crs: string;
     transform: [number, number, number, number, number, number];
@@ -54,16 +62,71 @@ export interface GroundTruth {
   rmse_r2_nrmse: NotMeasured;
 }
 
-export interface Evidence {
+/** A day of weather. Any value can be missing, and then says so. */
+export interface WeatherDay {
+  date: string;
+  precip_mm: number | NotMeasured;
+  tmax_c: number | NotMeasured;
+  tmin_c: number | NotMeasured;
+  vpd_kpa: number | NotMeasured;
+  sm_7_28_m3: number | NotMeasured;
+}
+
+/** One satellite image used for one date, or why there wasn't one. */
+export type Acquisition = ({
+  status: "MEASURED";
+  scene_id: string;
+  acquired: string;
+  offset_days: number;
+  clear_fraction: number;
+  source_api: string;
+  relative_orbit?: number;
+  orbit_state?: string;
+  platform?: string;
+  processing_baseline?: string;
+  tile_cloud_cover_pct?: number;
+} | (NotMeasured & { best_clear_fraction?: number | null; candidates_evaluated?: unknown[] })) & { requested_date?: string };
+
+/** What the evidence says about the parcel, its images and its weather. Every part is optional, so older packages open. */
+export interface EvidenceDetails {
+  request?: { aoi_area_ha?: number; aoi_centroid?: { lat: number; lon: number } };
+  landcover_check?: NotMeasured | {
+    status: "MEASURED";
+    cropland_fraction: number;
+    min_cropland_fraction_required: number;
+    is_cropland_aoi: boolean;
+    class_pixel_counts: Record<string, number>;
+    source: string;
+    crop_type_verification?: string;
+  };
+  not_measured_audit?: { feature: string; group: string; reason: string; detail?: string }[];
+  out_of_calibration_range?: { feature: string; value: number; calibration_p01: number; calibration_p99: number }[];
+  provenance?: {
+    pixel_groups?: { aoi_pixels?: number; pixel_size_m?: number; analysis_crs?: string };
+    sentinel2?: { baseline?: Acquisition; target?: Acquisition };
+    sentinel1?: { baseline?: Acquisition; target?: Acquisition };
+    weather?: NotMeasured | {
+      status: "MEASURED"; source_api: string; grid_lat: number; grid_lon: number; elevation_m?: number; daily_timeline: WeatherDay[];
+    };
+  };
+}
+
+export interface Evidence extends EvidenceDetails {
   case?: { case_id?: string; title?: string };
   features: FeatureRow[];
-  missingness: { measured: number; not_measured: number; features_total: number };
+  missingness: {
+    measured: number; not_measured: number; features_total: number;
+    by_group?: Record<string, { features: number; not_measured: number }>;
+  };
   parcel_prediction: {
     damage_pct: Value;
     estimated_yield_loss_t_ha: Value;
     meets_33pct_loss_threshold: boolean | NotMeasured;
     reference_yield_t_ha: number;
-    tree_ensemble_spread_pct?: { p10: number; p90: number };
+    reference_yield_source?: string;
+    imputation_method?: string;
+    imputed_features?: string[];
+    tree_ensemble_spread_pct?: { p10: number; p90: number; note?: string };
   };
   calibration_holdout_metrics: {
     label_provenance: string;

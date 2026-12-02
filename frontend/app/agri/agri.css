@@ -49,6 +49,29 @@
   .metric-table thead th { border-top: 0; color: var(--muted-foreground); }
   .metric-table th:first-child { text-align: left; color: var(--muted-foreground); }
   .disclosures { display: grid; gap: 4px; padding-left: 16px; list-style: disc; }
+  .audit-list { display: grid; }
+  .audit-list li { display: grid; gap: 4px; padding: 8px 0; border-top: var(--hairline) solid var(--border); overflow-wrap: anywhere; }
+  .audit-list li:first-child { border-top: 0; padding-top: 0; }
+  .report-image code, .report-image span { overflow-wrap: anywhere; }
+
+  /* Weather: one measure per chart, one axis each. Thin marks, recessive grid, text in text colours. */
+  .weather-chart { display: grid; gap: 4px; margin: 0; }
+  .weather-chart figcaption { display: flex; justify-content: space-between; gap: 8px; }
+  .weather-chart figcaption strong { font-weight: 500; }
+  .weather-chart figcaption .muted { text-align: right; font-variant-numeric: tabular-nums; }
+  .weather-chart svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+  .weather-axis line { stroke: var(--border); stroke-width: 1; }
+  .weather-axis text, .weather-ref text { fill: var(--muted-foreground); font-size: 9px; font-variant-numeric: tabular-nums; }
+  .weather-mark { fill: var(--primary); }
+  .weather-line { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .weather-ref line { stroke: var(--muted-foreground); stroke-width: 1; }
+  .weather-gap { stroke: var(--warning); stroke-width: 1.5; stroke-dasharray: 2 2; }
+  .weather-hover line { stroke: var(--foreground); stroke-width: 1; }
+  .weather-hover circle { fill: var(--primary); stroke: var(--background); stroke-width: 2; }
+  .weather-hit { fill: transparent; }
+  .weather-table summary { width: fit-content; border-radius: 4px; font-weight: 500; cursor: pointer; }
+  .weather-table table { margin-top: 8px; }
+  .weather-table td, .weather-table th { font-size: 11px; }
   .integrity .hash { cursor: text; }
   .integrity .hash .mono { white-space: nowrap; }
   .download { width: 100%; text-align: left; }

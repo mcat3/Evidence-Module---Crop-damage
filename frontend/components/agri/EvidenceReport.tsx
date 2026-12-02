@@ -1,7 +1,8 @@
 "use client";
 
 import {
-  ArrowSquareOut, ChartBar, ClipboardText, DownloadSimple, FileCode, Fingerprint, Info, Plant, Scales, Stack,
+  ArrowSquareOut, ChartBar, ClipboardText, CloudRain, DownloadSimple, FileCode, Fingerprint, GridFour, Info, MapTrifold, Planet,
+  Plant, Scales, Stack, WarningDiamond,
 } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
 
@@ -13,6 +14,7 @@ import {
   type VerifyBody,
 } from "@/lib/agri/api";
 import { FEATURE_GROUPS, METRICS, fmt, signed } from "@/lib/agri/format";
+import { Acquisitions, Audit, DamageStats, ParcelDetails, PredictionNotes, Weather } from "./EvidenceDetails";
 import { MeasuredValue, NotMeasuredBadge, Unit } from "./NotMeasured";
 
 function Tile({ label, note, children }: { label: string; note: ReactNode; children: ReactNode }) {
@@ -259,6 +261,13 @@ export default function EvidenceReport({ envelope, printed }: { envelope: Envelo
       </div>
       <Section title="Key metrics" icon={ChartBar}>
         <Summary evidence={evidence} />
+        <PredictionNotes evidence={evidence} />
+      </Section>
+      <Section title="Parcel & land cover" icon={MapTrifold}>
+        <ParcelDetails evidence={evidence} crop={job.crop_type} />
+      </Section>
+      <Section title="Pixel-level damage" icon={GridFour}>
+        <DamageStats damage={evidence.pixel_level_damage} />
       </Section>
       <Section title="17-feature evidence vector" icon={Stack}
         aside={missing ? <Tag tone="missing">{missing} NOT MEASURED</Tag> : "All measured"}>
@@ -267,6 +276,15 @@ export default function EvidenceReport({ envelope, printed }: { envelope: Envelo
           NOT MEASURED features are imputed with per-crop calibration medians <em>for inference only</em> and are never
           reported as values.
         </p>
+      </Section>
+      <Section title="NOT MEASURED audit" icon={WarningDiamond}>
+        <Audit evidence={evidence} />
+      </Section>
+      <Section title="Sensor acquisitions" icon={Planet}>
+        <Acquisitions evidence={evidence} />
+      </Section>
+      <Section title="Weather & soil timeline" icon={CloudRain}>
+        <Weather evidence={evidence} />
       </Section>
       <Section title="Model validation" icon={Scales}>
         <Validation evidence={evidence} />
