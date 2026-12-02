@@ -22,7 +22,8 @@ from core.models.agri.pipelines.training.regressor import DamageModel
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = "agriproof.evidence.v1"
+# Was "agriproof.evidence.v1" before 2026-12-03 (still in the demos and older jobs). Nothing checks this label.
+SCHEMA_VERSION = "agriculture.evidence.v1"
 LOSS_THRESHOLD_PCT = 33.0  # SDRF/NDRF input-subsidy eligibility threshold (crop loss >= 33%)
 
 

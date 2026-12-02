@@ -95,7 +95,7 @@ test("the results have the dossier's detail: land cover, images, audit and weath
   expect(await crop.locator("svg [clip-path]").count()).toBe(1);
   await expect(page.locator("#agri-sidebar .run-row svg.basemap-crop").first()).toBeVisible();
   // The dossier's header, damage map, validation detail and package seal.
-  await expect(evidence(page).locator(".dossier-head")).toContainText("agriproof.evidence_package.v1");
+  await expect(evidence(page).locator(".dossier-head")).toContainText(/(agriproof|agriculture)\.evidence_package\.v1/); // the demo was signed before the rename
   await expect(evidence(page).locator(".dossier-head")).toContainText("VERIFIED");
   await expect(section("Pixel-level damage").locator(".damage-map svg > rect")).toHaveCount(400);
   await expect(section("Parcel & land cover").getByRole("link", { name: /OpenStreetMap/ })).toHaveAttribute("href", /openstreetmap\.org/);

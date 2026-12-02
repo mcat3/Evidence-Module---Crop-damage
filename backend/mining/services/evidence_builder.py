@@ -8,7 +8,8 @@ import math
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = "terraproof.evidence/1.0"
+# Was "terraproof.evidence/1.0" before 2026-12-03 (still in the Gevra demo and older jobs). Nothing checks this label.
+SCHEMA_VERSION = "mining.evidence/1.0"
 CANONICALIZATION = "JSON, UTF-8, keys sorted, separators (',', ':'), NaN/Inf -> null"
 
 PUBLISHED_ARTIFACTS = (

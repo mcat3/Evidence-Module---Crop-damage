@@ -272,7 +272,7 @@ Ranking: exact match first, then COMPLETED jobs, then highest overlap, then smal
 
 ```json
 {
-  "package":   { "package_type": "agriproof.evidence_package.v1", "job": {...}, "canonical_aoi": {...},
+  "package":   { "package_type": "agriculture.evidence_package.v1", "job": {...}, "canonical_aoi": {...},
                  "summary": {...}, "evidence": { "features": [...17...], "not_measured_audit": [...],
                  "calibration_holdout_metrics": {...}, "parcel_ground_truth_metrics": {...}, ... } },
   "integrity": { "package_sha256": "<SHA-256 of canonical JSON of package>",

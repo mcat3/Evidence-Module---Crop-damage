@@ -22,7 +22,7 @@ from typing import Literal, Protocol, runtime_checkable
 CONTRACT_VERSION = 1
 ENTRY_POINT_GROUP = "solaris.models"
 # Every model must write this file and publish it, or its run fails. The integrity check (/api/jobs/{id}/verify) reads
-# it, and only passes packages in the terraproof.evidence format (backend/mining/services/evidence_builder.py).
+# it, and only passes packages in the mining.evidence format (backend/mining/services/evidence_builder.py).
 EVIDENCE_PACKAGE = "evidence_package.json"
 
 

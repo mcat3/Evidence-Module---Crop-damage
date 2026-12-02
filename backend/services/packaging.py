@@ -19,7 +19,8 @@ from typing import Any
 from backend.config import get_settings
 from backend.services.fingerprint import canonical_json
 
-PACKAGE_TYPE = "agriproof.evidence_package.v1"
+# Was "agriproof.evidence_package.v1" before 2026-12-03. Older packages keep it; nothing checks this label.
+PACKAGE_TYPE = "agriculture.evidence_package.v1"
 CANONICALIZATION = "JSON with sorted keys, separators (',', ':'), UTF-8, no ASCII escaping"
 
 
