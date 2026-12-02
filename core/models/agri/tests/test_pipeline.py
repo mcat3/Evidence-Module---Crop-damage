@@ -77,13 +77,125 @@ def test_cloudy_baseline_yields_not_measured_deltas_not_zero():
         assert feats[n].reason == ReasonCode.BASELINE_NOT_MEASURED
 
 
-def test_earth_search_boa_offset_not_applied_twice():
-    asset = SimpleNamespace(extra_fields={"raster:bands": [{"scale": 0.0001, "offset": -0.1}]})
-    item = SimpleNamespace(assets={"red": asset},
-                           properties={"earthsearch:boa_offset_applied": True, "s2:processing_baseline": "05.09"})
-    assert EarthSearchS2Ingestor()._scale_offset(item, "red") == (1e-4, 0.0)
-    item.properties["earthsearch:boa_offset_applied"] = False
-    assert EarthSearchS2Ingestor()._scale_offset(item, "red") == (1e-4, -0.1)
+# ------------------------------------------------------------------ Sentinel-2 offset (docs/agri/TASKS.md)
+# From processing version 04.00, ESA adds 1000 to file values; it must be removed exactly once. Agri uses Mining's rule.
+class _Scene:
+    """A stand-in STAC item. `dn` is the file value of every visible pixel; `dark` is the darkest 1% of its whole blue band."""
+
+    def __init__(self, sid, day, properties, dn=500.0, dark=300.0):
+        self.id, self.properties, self.dn, self.dark = sid, properties, dn, dark
+        self.datetime = datetime(2023, 9, day)
+        keys = ("blue", "green", "red", "rededge1", "nir", "swir16", "scl", "B02", "B03", "B04", "B05", "B08", "B11", "SCL")
+        self.assets = {k: SimpleNamespace(href=f"{sid}/{k}", extra_fields={"raster:bands": [{"scale": 1e-4, "offset": -0.1}]})
+                       for k in keys}
+
+
+@pytest.fixture
+def stand_in_files(monkeypatch):
+    """Reads come from the stand-in scenes, never the network. Every pixel is clear vegetation."""
+    from core.models.agri.pipelines.ingestion import sentinel2
+    from core.models.mining import radiometry
+    scenes: dict[str, _Scene] = {}
+
+    def read(href, grid, resampling=None, scale=1.0, offset=0.0):
+        sid, key = href.split("/")
+        if key in ("scl", "SCL"):
+            return np.full((grid.height, grid.width), 4.0, dtype="float32")
+        value = scenes[sid].dn * (3 if key in ("nir", "B08") else 1)
+        return np.full((grid.height, grid.width), value, dtype="float32") * scale + offset
+
+    def find(properties, catalog, link):
+        return radiometry.find_radiometry(properties, catalog, link,
+                                          read=lambda _: np.full((50, 50), scenes[link.split("/")[0]].dark))
+
+    monkeypatch.setattr(sentinel2, "read_to_grid", read)
+    monkeypatch.setattr(sentinel2, "find_radiometry", find)
+    return scenes
+
+
+def _grid():
+    from affine import Affine
+    from rasterio.crs import CRS
+    from core.models.agri.common.aoi import AnalysisGrid
+    return AnalysisGrid(CRS.from_epsg(32643), Affine.identity(), 20, 20, np.ones((20, 20), dtype=bool))
+
+
+def _observe(ingestor, scenes, *items):
+    for item in items:
+        scenes[item.id] = item
+    return ingestor.select_scene(list(items), None, _grid(), date(2023, 9, 15))
+
+
+def test_offset_label_true_is_trusted(stand_in_files):
+    scene = _Scene("A", 15, {"earthsearch:boa_offset_applied": True, "s2:processing_baseline": "05.09"}, dn=500)
+    obs = _observe(EarthSearchS2Ingestor(), stand_in_files, scene)
+    assert obs.ok and float(obs.bands["B04"][0, 0]) == pytest.approx(0.05)  # not -0.05: removed once, not twice
+    assert obs.meta["radiometry"]["decided_by"] == "catalogue label" and obs.meta["radiometry"]["offset"] == 0.0
+    assert obs.meta["radiometry"]["impossible_reflectance_pct"] == 0.0
+
+
+@pytest.mark.parametrize("label", [False, None])
+def test_wrong_or_missing_label_is_decided_by_the_file(stand_in_files, label):
+    props = {"s2:processing_baseline": "05.09"}
+    if label is not None:
+        props["earthsearch:boa_offset_applied"] = label
+    # Removed already (darkest blue 300 < 800), although the label doesn't say so: the old rule subtracted it again.
+    obs = _observe(EarthSearchS2Ingestor(), stand_in_files, _Scene("B", 15, props, dn=500, dark=300))
+    assert obs.ok and float(obs.bands["B04"][0, 0]) == pytest.approx(0.05)
+    rad = obs.meta["radiometry"]
+    assert rad["decided_by"] == "image file" and rad["darkest_blue_p1"] == 300
+    assert rad["catalogue_label"] == ("missing" if label is None else False)
+    assert_no_silent_nulls(rad)
+
+
+def test_unclear_offset_skips_the_scene_and_never_guesses(stand_in_files):
+    scene = _Scene("C", 15, {"earthsearch:boa_offset_applied": False, "s2:processing_baseline": "05.09"}, dn=1500, dark=1200)
+    obs = _observe(EarthSearchS2Ingestor(), stand_in_files, scene)
+    assert not obs.ok and obs.reason == ReasonCode.RADIOMETRY_UNVERIFIED
+    assert "isn't clear" in obs.detail and "skipped" in obs.meta["candidates_evaluated"][0]
+
+
+def test_the_next_clear_scene_is_used_when_one_is_skipped(stand_in_files):
+    unclear = _Scene("D", 15, {"s2:processing_baseline": "05.09"}, dn=1500, dark=1200)
+    labelled = _Scene("E", 18, {"earthsearch:boa_offset_applied": True, "s2:processing_baseline": "05.09"}, dn=500)
+    obs = _observe(EarthSearchS2Ingestor(), stand_in_files, unclear, labelled)
+    assert obs.ok and obs.scene_id == "E"
+
+
+def test_microsoft_files_keep_the_offset_and_older_versions_have_none(stand_in_files):
+    from core.models.agri.pipelines.ingestion.sentinel2 import PlanetaryComputerS2Ingestor
+    pc = PlanetaryComputerS2Ingestor()
+    pc._sign = lambda item: item
+    obs = _observe(pc, stand_in_files, _Scene("F", 15, {"s2:processing_baseline": "05.09"}, dn=1500, dark=1200))
+    assert obs.ok and float(obs.bands["B04"][0, 0]) == pytest.approx(0.05)
+    assert obs.meta["radiometry"]["decided_by"] == "processing version"
+    old = _observe(EarthSearchS2Ingestor(), stand_in_files, _Scene("G", 15, {"s2:processing_baseline": "03.01"}, dn=500))
+    assert old.ok and float(old.bands["B04"][0, 0]) == pytest.approx(0.05)
+    assert old.meta["radiometry"]["offset"] == 0.0
+
+
+def test_impossible_reflectance_skips_the_scene(stand_in_files):
+    from core.models.agri.pipelines.ingestion.sentinel2 import PlanetaryComputerS2Ingestor
+    pc = PlanetaryComputerS2Ingestor()
+    pc._sign = lambda item: item
+    # Labelled as keeping the offset, but the file had it removed: subtracting it makes every visible value negative.
+    obs = _observe(pc, stand_in_files, _Scene("H", 15, {"s2:processing_baseline": "05.09"}, dn=500))
+    assert obs.reason == ReasonCode.RADIOMETRY_UNVERIFIED and "at or below zero" in obs.detail
+
+
+def test_skipped_earth_search_scenes_fall_back_to_microsoft():
+    from core.models.agri.pipelines.ingestion.sentinel2 import FallbackS2Ingestor
+    ok = Observation("sentinel-2", date(2023, 9, 15), scene_id="MS", acquired=datetime(2023, 9, 11),
+                     bands={}, valid_mask=np.array([[True]]), clear_fraction=1.0)
+    fallback = FallbackS2Ingestor()
+    fallback.chain = [
+        SimpleNamespace(source_api="es", observe=lambda *_: Observation("sentinel-2", date(2023, 9, 15),
+                                                                       ReasonCode.RADIOMETRY_UNVERIFIED, "skipped")),
+        SimpleNamespace(source_api="ms", observe=lambda *_: ok),
+    ]
+    obs = fallback.observe(None, None, date(2023, 9, 15))
+    assert obs.scene_id == "MS"
+    assert [a["result"] for a in obs.meta["api_attempts"]] == ["RADIOMETRY_UNVERIFIED", "OK"]
 
 
 # ------------------------------------------------------------------ weather

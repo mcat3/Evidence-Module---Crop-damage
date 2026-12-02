@@ -5,6 +5,12 @@ Scene selection is AOI-aware: tile-level `eo:cloud_cover` is only a coarse pre-f
 SCL band is read over the AOI and the closest-in-time scene with >= `min_clear_fraction` clear
 AOI pixels wins. If none qualifies the observation is NOT_MEASURED / CLOUD_OCCLUDED, with the
 best clear fraction found recorded in the detail.
+
+The +1000 offset that ESA adds from processing version 04.00 must be removed exactly once. Agri uses Mining's rule
+(`core/models/mining/radiometry.py`), so both apps decide it the same way: Earth Search's label is trusted only when it
+says the offset was removed; otherwise the file's darkest blue values decide, and if they can't, the image is skipped,
+never guessed. Images whose visible bands are impossibly at or below zero are skipped too. How it was decided is
+recorded in the evidence (`radiometry`). See docs/agri/TASKS.md.
 """
 from __future__ import annotations
 
@@ -19,6 +25,8 @@ from rasterio.enums import Resampling
 from shapely.geometry import mapping
 
 from core.models.agri.common.aoi import AOI, AnalysisGrid
+from core.models.mining.radiometry import (MAX_IMPOSSIBLE_PCT, Radiometry, UnusableImage, find_radiometry,
+                                           impossible_pct)
 from core.models.agri.pipelines.ingestion.base import (GEECompatibleStacIngestor, Observation,
                                                        parse_dt, read_to_grid)
 from core.models.agri.common.missingness import ReasonCode
@@ -46,6 +54,7 @@ class _S2Base(GEECompatibleStacIngestor):
     stac_url: str
     collection = "sentinel-2-l2a"
     key_index: int  # 0 = Earth Search keys, 1 = Planetary Computer keys
+    catalog: str  # how radiometry.find_radiometry names the catalogue
 
     def __init__(self, window_days: int = 16, max_tile_cloud: float = 99.5,
                  min_clear_fraction: float = 0.6, max_candidates: int = 14) -> None:
@@ -70,20 +79,10 @@ class _S2Base(GEECompatibleStacIngestor):
         )
         return list(search.items())
 
-    def _scale_offset(self, item: Any, asset_key: str) -> tuple[float, float]:
-        """Reflectance = DN * scale + offset. Prefer STAC raster:bands metadata; otherwise apply
-        the ESA rule: processing baseline >= 04.00 adds a +1000 DN offset (BOA_ADD_OFFSET)."""
-        asset = item.assets[asset_key]
-        # Earth Search v1 items flagged `earthsearch:boa_offset_applied` already had the -1000 DN
-        # BOA offset removed from the pixels, yet their raster:bands still advertise offset -0.1.
-        # Applying it again drives dark bands (red ~0.04) negative and NDVI > 1, so trust the flag.
-        if item.properties.get("earthsearch:boa_offset_applied") is True:
-            return 1e-4, 0.0
-        rb = asset.extra_fields.get("raster:bands") or []
-        if rb and "scale" in rb[0]:
-            return float(rb[0]["scale"]), float(rb[0].get("offset", 0.0))
-        baseline = str(item.properties.get("s2:processing_baseline", "00.00"))
-        return (1e-4, -0.1) if baseline >= "04.00" else (1e-4, 0.0)
+    def _radiometry(self, item: Any) -> Radiometry:
+        """How to turn this image's file values into reflectance. Raises UnusableImage if that can't be known."""
+        blue = item.assets[S2_BANDS["B02"][self.key_index]].href
+        return find_radiometry(item.properties, self.catalog, blue)
 
     def select_scene(self, items: list[Any], aoi: AOI, grid: AnalysisGrid, when: date,
                      **_: Any) -> Observation:
@@ -100,6 +99,7 @@ class _S2Base(GEECompatibleStacIngestor):
         items = sorted(by_date.values(), key=lambda it: abs((parse_dt(it).date() - when).days))[: self.max_candidates]
         best: tuple[float, Any, np.ndarray] | None = None
         tried: list[dict[str, Any]] = []
+        skipped: list[str] = []  # clear enough, but their values couldn't be trusted
         for raw_item in items:
             item = self._sign(raw_item)
             try:
@@ -114,8 +114,19 @@ class _S2Base(GEECompatibleStacIngestor):
             if best is None or frac > best[0]:
                 best = (frac, item, clear)
             if frac >= self.min_clear_fraction:
-                return self._read_scene(item, grid, when, clear, frac, tried)
+                obs = self._read_scene(item, grid, when, clear, scl, tried)
+                if isinstance(obs, Observation):
+                    return obs
+                tried[-1]["skipped"] = obs
+                skipped.append(f"{item.id}: {obs}")
 
+        if skipped:
+            return Observation(
+                self.sensor, when, ReasonCode.RADIOMETRY_UNVERIFIED,
+                f"{len(skipped)} clear scene(s) skipped because their reflectance couldn't be trusted: "
+                + "; ".join(skipped),
+                meta={"candidates_evaluated": tried},
+            )
         if best is None:
             return Observation(self.sensor, when, ReasonCode.ASSET_READ_FAILED,
                                f"SCL unreadable for all {len(items)} candidates via {self.source_api}",
@@ -128,17 +139,30 @@ class _S2Base(GEECompatibleStacIngestor):
         )
 
     def _read_scene(self, item: Any, grid: AnalysisGrid, when: date, clear: np.ndarray,
-                    frac: float, tried: list[dict[str, Any]]) -> Observation:
+                    scl: np.ndarray, tried: list[dict[str, Any]]) -> Observation | str:
+        """The scene's bands as reflectance, or why its values can't be trusted (so another scene is tried)."""
         k = self.key_index
         bands: dict[str, np.ndarray] = {}
         try:
+            radiometry = self._radiometry(item)
+        except UnusableImage as exc:
+            return str(exc)
+        except Exception as exc:  # noqa: BLE001
+            return Observation(self.sensor, when, ReasonCode.ASSET_READ_FAILED,
+                               f"{item.id}: offset check failed: {type(exc).__name__}: {exc}")
+        try:
             for name, keys in S2_BANDS.items():
-                scale, offset = self._scale_offset(item, keys[k])
                 bands[name] = read_to_grid(item.assets[keys[k]].href, grid, Resampling.bilinear,
-                                           scale, offset)
+                                           radiometry.scale, radiometry.offset)
         except Exception as exc:  # noqa: BLE001
             return Observation(self.sensor, when, ReasonCode.ASSET_READ_FAILED,
                                f"{item.id}: {type(exc).__name__}: {exc}")
+        # Before anything limits reflectance to 0 and above, which would hide an offset removed twice.
+        impossible = impossible_pct({"blue": bands["B02"], "green": bands["B03"], "red": bands["B04"]},
+                                    np.nan_to_num(scl, nan=0).astype(int), grid.mask)
+        if impossible is not None and impossible > MAX_IMPOSSIBLE_PCT:
+            return (f"{impossible}% of its clear land pixels are at or below zero in a visible band "
+                    f"(limit {MAX_IMPOSSIBLE_PCT}%), so its offset was probably removed twice")
         valid = clear.copy()
         for arr in bands.values():
             valid &= np.isfinite(arr)
@@ -154,32 +178,53 @@ class _S2Base(GEECompatibleStacIngestor):
                 "valid_pixels": int(valid.sum()),
                 "cloud_or_invalid_pixels": int(grid.n_aoi_pixels - valid.sum()),
                 "candidates_evaluated": tried,
+                "radiometry": radiometry_evidence(radiometry, impossible),
             },
         )
+
+
+def radiometry_evidence(radiometry: Radiometry, impossible: float | None) -> dict[str, Any]:
+    """How the offset was decided, for the sealed evidence. No silent nulls: anything unknown says so."""
+    label = radiometry.label
+    out: dict[str, Any] = {
+        "scale": radiometry.scale,
+        "offset": radiometry.offset,
+        "decided_by": radiometry.decided_by,
+        "catalogue_label": "missing" if label is None else label,
+        "impossible_reflectance_pct": impossible if impossible is not None else "TOO_FEW_LAND_PIXELS_TO_CHECK",
+        "impossible_reflectance_limit_pct": MAX_IMPOSSIBLE_PCT,
+    }
+    if radiometry.dark_value is not None:
+        out["darkest_blue_p1"] = radiometry.dark_value
+    return out
 
 
 class EarthSearchS2Ingestor(_S2Base):
     stac_url = "https://earth-search.aws.element84.com/v1"
     source_api = "element84-earth-search-v1"
     key_index = 0
+    catalog = "earth-search"
 
 
 class PlanetaryComputerS2Ingestor(_S2Base):
     stac_url = "https://planetarycomputer.microsoft.com/api/stac/v1"
     source_api = "microsoft-planetary-computer"
     key_index = 1
+    catalog = "planetary-computer"
 
     def _sign(self, item: Any) -> Any:
         return planetary_computer.sign(item)
 
 
 class FallbackS2Ingestor:
-    """Try Earth Search; fall back to Planetary Computer only on API/read failures.
+    """Try Earth Search; fall back to Planetary Computer on API/read failures, or when Earth Search's
+    clear scenes were skipped because their offset couldn't be trusted (Microsoft's files always keep it,
+    so its processing version decides it).
 
     A genuine CLOUD_OCCLUDED or NO_SCENE result is final (the same ESA data sits behind both
     APIs, so retrying would only duplicate work)."""
 
-    RETRYABLE = {ReasonCode.STAC_API_UNAVAILABLE, ReasonCode.ASSET_READ_FAILED}
+    RETRYABLE = {ReasonCode.STAC_API_UNAVAILABLE, ReasonCode.ASSET_READ_FAILED, ReasonCode.RADIOMETRY_UNVERIFIED}
 
     def __init__(self, **kwargs: Any) -> None:
         self.chain = [EarthSearchS2Ingestor(**kwargs), PlanetaryComputerS2Ingestor(**kwargs)]

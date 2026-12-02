@@ -192,6 +192,12 @@ function Image({ role, image }: { role: string; image: Acquisition | undefined }
           <span>{image.offset_days > 0 ? "+" : ""}{image.offset_days} d · {pct(image.clear_fraction)} clear</span>
           {image.relative_orbit != null && <span>Orbit {image.relative_orbit} {image.orbit_state}</span>}
           {image.processing_baseline && <span>Processing {image.processing_baseline}</span>}
+          {image.radiometry && (
+            <span title={`Label: ${image.radiometry.catalogue_label}${image.radiometry.darkest_blue_p1 != null ? `; darkest blue ${image.radiometry.darkest_blue_p1}` : ""}`}>
+              Offset {image.radiometry.offset} ({image.radiometry.decided_by}) · impossible {typeof image.radiometry.impossible_reflectance_pct === "number"
+                ? `${image.radiometry.impossible_reflectance_pct}%` : "unchecked"} (limit {image.radiometry.impossible_reflectance_limit_pct}%)
+            </span>
+          )}
           <span>{image.source_api}</span>
           <code>{image.scene_id}</code>
         </>
@@ -219,7 +225,9 @@ export function Acquisitions({ evidence }: { evidence: Evidence }) {
       ))}
       <p className="fineprint">
         Optical images need at least 60% of the parcel&apos;s pixels clear (Sentinel-2 SCL classes 4, 5 and 6). Radar
-        isn&apos;t affected by cloud.
+        isn&apos;t affected by cloud. From processing version 04.00, ESA adds 1000 to every Sentinel-2 value, which must
+        be removed exactly once: an image is skipped if that can&apos;t be decided, or if over 20% of its clear land is
+        impossibly at or below zero. Assessments from before 3 Dec 2026 don&apos;t record how it was decided.
       </p>
     </>
   );

@@ -89,6 +89,15 @@ export type Acquisition = ({
   platform?: string;
   processing_baseline?: string;
   tile_cloud_cover_pct?: number;
+  /** How Sentinel-2's +1000 offset was decided. Only in assessments run after 2026-12-03. */
+  radiometry?: {
+    offset: number;
+    decided_by: string;
+    catalogue_label: boolean | "missing";
+    darkest_blue_p1?: number;
+    impossible_reflectance_pct: number | string;
+    impossible_reflectance_limit_pct: number;
+  };
 } | (NotMeasured & { best_clear_fraction?: number | null; candidates_evaluated?: unknown[] })) & { requested_date?: string };
 
 /** What the evidence says about the parcel, its images and its weather. Every part is optional, so older packages open. */

@@ -110,6 +110,21 @@ test("the results have the dossier's detail: land cover, images, audit and weath
   await expect(evidence(page).getByRole("region", { name: "Parcel & land cover" })).toContainText("Not cropland");
 });
 
+test("each Sentinel-2 image says how its offset was decided", async ({ page }) => {
+  await page.route("**/api/agri/evidence/*/json", async (route) => {
+    const body = await (await route.fetch()).json();
+    body.package.evidence.provenance.sentinel2.target.radiometry = {
+      scale: 0.0001, offset: 0, decided_by: "image file", catalogue_label: false, darkest_blue_p1: 312,
+      impossible_reflectance_pct: 0, impossible_reflectance_limit_pct: 20,
+    };
+    await route.fulfill({ json: body });
+  });
+  await loadBeed(page);
+  const sentinel2 = evidence(page).getByRole("region", { name: "Sensor acquisitions" }).getByRole("group", { name: /Sentinel-2/ });
+  await expect(sentinel2).toContainText("Offset 0 (image file) · impossible 0% (limit 20%)");
+  await expect(evidence(page).getByRole("region", { name: "Sensor acquisitions" })).toContainText("removed exactly once");
+});
+
 test("the town demo withholds the damage estimate", async ({ page }) => {
   await page.goto("/agri?demo=town");
   await expect(evidence(page).locator(".kpi").first()).toContainText("AOI_NOT_CROPLAND");

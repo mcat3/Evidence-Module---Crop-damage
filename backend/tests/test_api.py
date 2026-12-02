@@ -190,3 +190,18 @@ def test_job_list_groups_jobs_by_exact_outline_and_names_demo_parcels(client):
     assert {"beed_soybean_2023", "beed_town_negative_control"} <= demos.keys()
     assert all(d["case_title"] for d in demos.values())
     assert "request_fingerprint" not in jobs[a]
+
+
+def test_dossier_shows_how_the_sentinel2_offset_was_decided(client):
+    from backend.services.render import render_dossier
+
+    env = client.get(f"/api/v1/evidence/{post(client).json()['job_id']}/json").json()
+    target = env["package"]["evidence"]["provenance"]["sentinel2"]["target"]
+    assert target["status"] == "MEASURED"
+    target["radiometry"] = {"scale": 0.0001, "offset": 0.0, "decided_by": "image file", "catalogue_label": False,
+                            "darkest_blue_p1": 312.0, "impossible_reflectance_pct": 0.0,
+                            "impossible_reflectance_limit_pct": 20.0}
+    html = render_dossier(env, env["verification"])
+    for needle in ("offset 0.0 (decided by image file; label False; darkest blue 312.0)",
+                   "impossible reflectance 0.0 % (limit 20.0 %)"):
+        assert needle in html, needle

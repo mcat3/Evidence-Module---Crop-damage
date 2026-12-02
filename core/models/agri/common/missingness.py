@@ -23,6 +23,8 @@ class ReasonCode(str, Enum):
     NO_OPTICAL_SCENE_IN_WINDOW = "NO_OPTICAL_SCENE_IN_WINDOW"
     CLOUD_OCCLUDED = "CLOUD_OCCLUDED"
     BASELINE_NOT_MEASURED = "BASELINE_NOT_MEASURED"
+    # Clear enough, but its +1000 offset couldn't be decided, or its reflectance was impossible.
+    RADIOMETRY_UNVERIFIED = "RADIOMETRY_UNVERIFIED"
     # --- SAR (Sentinel-1) ---
     NO_SAR_OVERPASS_IN_WINDOW = "NO_SAR_OVERPASS_IN_WINDOW"
     # --- Shared raster / API failures ---

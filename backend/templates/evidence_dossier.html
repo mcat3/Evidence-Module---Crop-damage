@@ -221,7 +221,7 @@
       <td class="num">{% if o.get('best_clear_fraction') is not none and o.get('best_clear_fraction') != '' %}best {{ (o.best_clear_fraction * 100) | fmt(1) }} %{% else %}—{% endif %}</td></tr>
     {% elif o %}
     <tr><td>{{ sensor }}</td><td>{{ epoch }} ({{ o.requested_date }})</td><td><span class="badge ok">✓ MEASURED</span></td>
-      <td><code>{{ o.scene_id }}</code><span class="detail">{{ o.acquired }} · {{ o.source_api }}{% if o.get('relative_orbit') %} · rel. orbit {{ o.relative_orbit }} {{ o.get('orbit_state', '') }}{% endif %}</span></td>
+      <td><code>{{ o.scene_id }}</code><span class="detail">{{ o.acquired }} · {{ o.source_api }}{% if o.get('relative_orbit') %} · rel. orbit {{ o.relative_orbit }} {{ o.get('orbit_state', '') }}{% endif %}{% if o.get('radiometry') %} · offset {{ o.radiometry.offset }} (decided by {{ o.radiometry.decided_by }}; label {{ o.radiometry.catalogue_label }}{% if o.radiometry.get('darkest_blue_p1') is not none %}; darkest blue {{ o.radiometry.darkest_blue_p1 }}{% endif %}) · impossible reflectance {{ o.radiometry.impossible_reflectance_pct }}{% if o.radiometry.impossible_reflectance_pct is number %} %{% endif %} (limit {{ o.radiometry.impossible_reflectance_limit_pct }} %){% endif %}</span></td>
       <td class="num">{{ o.offset_days }}</td><td class="num">{{ (o.clear_fraction * 100) | fmt(1) }} %</td></tr>
     {% endif %}
   {% endfor %}{% endfor %}
