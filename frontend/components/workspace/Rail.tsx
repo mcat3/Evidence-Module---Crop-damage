@@ -4,6 +4,7 @@ import { type Icon as PhosphorIcon, Plant, Shovel, SidebarSimple } from "@phosph
 import Link from "next/link";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
+import SputnikLogo from "@/components/SputnikLogo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export interface RailSection<T extends string> { id: T; label: string; Icon: PhosphorIcon }
@@ -59,7 +60,8 @@ export default function Rail<T extends string>({ app, label, sections, current, 
   const toggleLabel = open ? "Hide sidebar" : "Show sidebar";
   return (
     <div className="rail">
-      <Tip label="Solaris home"><Link href="/" className="rail-home" aria-label="Solaris home">S</Link></Tip>
+      <Tip label="PSR Labs home"><Link href="/" className="rail-home" aria-label="PSR Labs home"><SputnikLogo /></Link></Tip>
+      <span className="rail-sep" aria-hidden />
       <div className="rail-tabs" role="tablist" aria-label={label} aria-orientation="vertical">
         {sections.map(({ id, label: name, Icon }, i) => (
           <Tip key={id} label={name}>

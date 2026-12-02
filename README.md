@@ -77,7 +77,7 @@ On start-up the API applies the database migrations and **seeds the two pre-comp
 
 | Service | Host port | Notes |
 |---|---|---|
-| Solaris site (Next.js) | **3000** | `/agriculture` and `/mining`; proxies `/api/agri/*` and `/api/mining/*` to each app's API |
+| PSR Labs site (Next.js) | **3000** | `/agriculture` and `/mining`; proxies `/api/agri/*` and `/api/mining/*` to each app's API |
 | Previous agriculture dashboard (nginx + static SPA) | **3001** | kept until the new one is approved |
 | FastAPI | **8001** | Swagger UI at http://localhost:8001/docs |
 | PostGIS 16 / 3.4 | **5434** | avoids a local Postgres on 5432 and other stacks on 5433 |
@@ -101,7 +101,7 @@ On start-up the API creates its tables and buckets and loads the Gevra demo. Ope
 
 | Service | Host port |
 |---|---|
-| Solaris site (shared with Agriculture Reports) | **3000** |
+| PSR Labs site (shared with Agriculture Reports) | **3000** |
 | API | **8000** |
 | PostGIS | **5433** |
 | Redis | **6379** |
@@ -419,7 +419,7 @@ core/models/agri/   Agriculture Reports ML package: CLI, Dockerfile and tests, p
   artifacts/        git-ignored: agriproof_rf.joblib (run `train`)
 core/models/mining/ Mining Reports pipeline (from solaris-mining): ingestion, spectral indices,
                     land-cover model, mineral tagging, validation; used by backend/mining
-frontend/           Solaris site for both apps (Next.js, TypeScript):
+frontend/           PSR Labs site for both apps (Next.js, TypeScript):
   app/              pages (/, /agriculture, /mining), API proxies, styles
   components/       ui/ (shadcn/ui), common.tsx (shared by both apps), agri/, mining/
   lib/              API clients, formatting, proxy

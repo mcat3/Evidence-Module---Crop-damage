@@ -25,10 +25,13 @@
 
   .rail {
     grid-area: rail; display: flex; flex-direction: column; align-items: center; gap: 12px;
-    min-height: 0; padding: 8px 0 12px; overflow-y: auto; border-right: 1px solid var(--border);
+    min-height: 0; padding: 4px 0 12px; overflow-y: auto; border-right: 1px solid var(--border); /* 4px: the home button is centred on the toolbar's line, like its buttons */
   }
-  .rail-home { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; background: #fff; color: #000; font-size: 14px; font-weight: 600; }
-  .rail-home:hover { background: #000; color: #fff; }
+  .rail-home { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; background: #fff; color: #000; --logo-glint: #fff; }
+  .rail-home svg { width: 20px; height: 20px; }
+  .rail-home:hover { background: #000; color: #fff; --logo-glint: #000; }
+  /* The line under the home button, full width and level with the toolbar's bottom border beside it. */
+  .rail-sep { flex: none; align-self: stretch; height: 1px; margin-top: -8px; /* 4px under the home button, instead of the strip's 12px gap */ background: var(--border); }
   .rail-tabs { flex: 1; display: grid; align-content: start; gap: 6px; }
   .rail-apps { display: grid; gap: 6px; }
   .rail-item { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; color: var(--icon-foreground); }

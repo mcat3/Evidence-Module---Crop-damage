@@ -1,5 +1,5 @@
 /*
- * Solaris theme for shadcn/ui (https://ui.shadcn.com) on Tailwind CSS.
+ * PSR Labs theme for shadcn/ui (https://ui.shadcn.com) on Tailwind CSS.
  * App stylesheets go in `@layer components`, so Tailwind classes on a component always win over them.
  */
 @import "tailwindcss";

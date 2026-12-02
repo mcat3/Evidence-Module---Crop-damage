@@ -14,7 +14,7 @@ async function standInVersion(page: Page) {
     update: async () => {
       updated = true;
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      await expect(notice(page)).toContainText("A new version of Solaris is available.");
+      await expect(notice(page)).toContainText("A new version of PSR Labs is available.");
     },
     /** The refreshed page gets the new build, so it's up to date again. */
     finish: () => { updated = false; },
@@ -144,7 +144,7 @@ test("refreshing asks first if it would clear an AOI in Explore, but not once it
   await expect(notice(page)).toContainText("Refreshing will clear your unsaved AOI in Explore.");
   expect(await isMarked(page)).toBe(true);
   await button(page, "Keep working").click();
-  await expect(notice(page)).toContainText("A new version of Solaris is available."); // still there for later
+  await expect(notice(page)).toContainText("A new version of PSR Labs is available."); // still there for later
   await expect(page.getByRole("radio", { name: "Selected (1)" })).toBeVisible();
 
   const save = async (label: string) => {
@@ -177,7 +177,7 @@ test("opening a saved AOI in Explore isn't unsaved work until it's changed", asy
   await button(page, "Refresh").click();
   await expect(notice(page)).toContainText("your unsaved AOI in Explore");
   await choose(page, page.getByRole("region", { name: "Image filters" }).getByRole("combobox", { name: "Frequency" }), "Custom");
-  await expect(notice(page)).toContainText("A new version of Solaris is available.");
+  await expect(notice(page)).toContainText("A new version of PSR Labs is available.");
   version.finish();
   await button(page, "Refresh").click();
   await expect.poll(() => isMarked(page).catch(() => true)).toBe(false);

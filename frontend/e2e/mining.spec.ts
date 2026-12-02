@@ -98,7 +98,7 @@ test("the report's large numbers don't touch their labels, and the results use w
 
 test("the home button is white, black on hover, and the same size as the other icon strip buttons", async ({ page }) => {
   await page.goto("/mining");
-  const home = page.getByRole("link", { name: "Solaris home" });
+  const home = page.getByRole("link", { name: "PSR Labs home" });
   await expect(home).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(home).toHaveCSS("color", "rgb(0, 0, 0)");
   await home.hover();

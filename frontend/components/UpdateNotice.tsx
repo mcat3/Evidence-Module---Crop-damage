@@ -73,7 +73,7 @@ export default function UpdateNotice() {
   return (
     <div role="status" aria-label="Site update"
       className="fixed top-2 left-1/2 z-40 flex w-max max-w-[calc(100vw-16px)] -translate-x-1/2 items-center gap-3 rounded-md bg-popover py-1.5 pr-1.5 pl-3 text-xs shadow-[var(--shadow-panel)] max-sm:flex-wrap">
-      <span>{asking ? `Refreshing will clear ${listText.format(unsaved)}.` : "A new version of Solaris is available."}</span>
+      <span>{asking ? `Refreshing will clear ${listText.format(unsaved)}.` : "A new version of PSR Labs is available."}</span>
       <span className="flex gap-1.5">
         <Button size="sm" onClick={refresh}>{asking ? "Refresh anyway" : "Refresh"}</Button>
         <Button size="sm" variant="ghost" onClick={dismiss}>{asking ? "Keep working" : "Later"}</Button>

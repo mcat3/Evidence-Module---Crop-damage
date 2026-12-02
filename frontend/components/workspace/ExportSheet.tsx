@@ -81,7 +81,7 @@ export default function ExportSheet({ scope, stamp, reference, title, subtitle, 
         <div className="min-h-0 flex-1 overflow-auto bg-muted p-6" tabIndex={0} aria-label="A4 page">
           <div ref={sheet} className={`${scope} a4-sheet`}>
             <p className="print-stamp">
-              <span>Solaris · {stamp}</span>
+              <span>PSR Labs · {stamp}</span>
               <span>Exported {at.toISOString().slice(0, 16).replace("T", " ")} UTC · {reference}</span>
             </p>
             <div className="results-head">

@@ -15,7 +15,7 @@ Mining Reports shares this repository with Agriculture Reports but runs as a sep
 |------|----------|
 | `backend/mining/` | FastAPI app, Celery worker, evidence packaging, PDF report |
 | `core/models/mining/` | ML pipeline |
-| `frontend/` | Solaris site, shared with Agriculture Reports. Mining is in `app/mining/`, `components/mining/` and `lib/mining/` |
+| `frontend/` | PSR Labs site, shared with Agriculture Reports. Mining is in `app/mining/`, `components/mining/` and `lib/mining/` |
 | `demo/mining/` | Pre-computed Gevra case and its seed script |
 | `scripts/mining/` | Command-line tools |
 | `docs/mining/` | This guide and the Python requirements files |
@@ -79,7 +79,7 @@ The sidebars start hidden at 861–1239px.
 
 **Timeline** has one bar per image, oldest first. The bars are all the same width, and the line below them gives the real number of days since the first image. Hover to preview a date. To choose an image, click, drag, use the arrow keys or press **Play**. The heading always describes the image on the map: it doesn't change until the next image has loaded, and Play waits for it. Shapes found on an analysis's target date, such as new stockpiles, are hidden on the baseline image. An analysis only has its two dates, while an AOI saved in Explore has every image saved with it.
 
-If the site is updated while a tab is open, the tab shows **A new version of Solaris is available** within about a minute, or when you return to it. It never refreshes by itself. If refreshing would clear an unsaved AOI in Explore, or an area in Agriculture, it says so and asks first. **Later** hides the message for 15 minutes.
+If the site is updated while a tab is open, the tab shows **A new version of PSR Labs is available** within about a minute, or when you return to it. It never refreshes by itself. If refreshing would clear an unsaved AOI in Explore, or an area in Agriculture, it says so and asks first. **Later** hides the message for 15 minutes.
 
 Use **AOIs** at the top, or the browser's Back button, to return to the table. The **⋯** menu copies a link to the AOI. For an AOI saved in Explore, it can also open it there for editing. Opening one of these sends its image IDs to Microsoft's Planetary Computer to get their details. Its cropped images come from our own storage, but a point's images come from Microsoft.
 

@@ -1,4 +1,4 @@
-# Solaris local infrastructure (zero-cost stack): Agriculture Reports (agri-*) and Mining Reports (mining-*).
+# PSR Labs local infrastructure (Compose project `solaris`) (zero-cost stack): Agriculture Reports (agri-*) and Mining Reports (mining-*).
 # Host ports are overridable via .env. Defaults avoid other local stacks:
 # Agriculture uses PostGIS 5434 (not 5432/5433), Redis 6380, MinIO 9010/9011, API 8001.
 # The optional `mining` profile uses 5433, 6379, 9000/9001 and 8000. The shared site uses 3000.
