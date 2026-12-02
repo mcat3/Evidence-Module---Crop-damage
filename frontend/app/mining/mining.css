@@ -207,6 +207,7 @@
   .explore-area strong { font-weight: 500; }
   .explore-area > span > span { color: var(--muted-foreground); }
   .explore-area > div { flex: none; display: flex; gap: 4px; }
+  .runs-head { align-items: flex-start; } /* Run analysis lines up with the name (the user's choice) */
   .saved-areas { display: grid; gap: 2px; margin: 6px -6px 0; }
   .saved-areas button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 6px; border-radius: 4px; text-align: left; }
   .saved-areas button:hover { background: var(--secondary); }

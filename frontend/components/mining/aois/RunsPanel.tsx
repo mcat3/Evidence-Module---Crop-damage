@@ -1,7 +1,6 @@
 import { ScanSearch } from "lucide-react";
 
 import { Button, Note, Spinner } from "@/components/common";
-import IconButton from "../IconButton";
 import RunCard from "./RunCard";
 import type { Runs } from "./useAoiResults";
 
@@ -22,17 +21,16 @@ export default function RunsPanel({ name, size, list, onMap, chosen, onChoose, u
   const { runs, error, retry } = list;
   return (
     <section className="section" aria-label="Analyses">
-      <div className="explore-area">
+      <div className="explore-area runs-head">
         <span>
           <strong>{name}</strong>
           <span className="tabular-nums">{size}</span>
         </span>
         {!unavailable && (
-          <div role="group" aria-label="AOI actions">
-            <IconButton label="Run analysis" aria-haspopup="dialog" onClick={(e) => onAnalyse(e.currentTarget)}>
-              <ScanSearch aria-hidden />
-            </IconButton>
-          </div>
+          // Labelled, because it's the only way to start an analysis, and grey, not blue (both the user's choice).
+          <Button variant="secondary" size="sm" icon={<ScanSearch aria-hidden />} aria-haspopup="dialog" onClick={(e) => onAnalyse(e.currentTarget)}>
+            Run analysis
+          </Button>
         )}
       </div>
       {unavailable && <p className="muted">{unavailable}</p>}

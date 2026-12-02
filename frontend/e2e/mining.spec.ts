@@ -714,6 +714,26 @@ test("Run analysis and reports are only in the sidebars, and the form says what 
   const names = () => page.getByRole("group", { name: "AOI tools" }).getByRole("button")
     .evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")));
   await expect.poll(names).toEqual(["Overview", "Scenes", "Visualization", "Compare"]);
+  await expect(runButton(page)).toHaveText("Run analysis"); // a label, not just an icon
+  // Red, green and blue, however the browser writes the colour.
+  const [background, ink] = await runButton(page).evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color].map((colour) => {
+    const context = document.createElement("canvas").getContext("2d")!;
+    context.fillStyle = colour;
+    context.fillRect(0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  }));
+  for (const [r, g, b] of [background, ink]) { // grey, as the user asked: no colour of its own
+    expect(Math.max(r, g, b) - Math.min(r, g, b), `${r} ${g} ${b}`).toBeLessThan(12);
+  }
+  expect(ink[0]).toBeLessThan(background[0] - 100); // dark text on a light grey, so it's easy to read
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [area, button] = [(await runsPanel(page).locator(".explore-area > span").boundingBox())!, (await runButton(page).boundingBox())!];
+    expect(area.x + area.width, `${width}px wide`).toBeLessThanOrEqual(button.x); // the name never runs under it
+    expect(await runButton(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(button.y, `${width}px wide`).toBe(area.y); // at the top, beside the name
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   await runButton(page).click();
   const form = analysisForm(page);
   await expect(form).toContainText("Maps pits, stockpiles, vegetation, water and roads");
