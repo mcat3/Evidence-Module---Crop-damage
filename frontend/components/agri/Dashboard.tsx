@@ -322,7 +322,7 @@ export default function Dashboard() {
     onOpen: (next) => openParcel(next),
     onCopyLink: async (next) => {
       try {
-        await navigator.clipboard.writeText(new URL(`/agri${addressOf("parcel", next, null)}`, window.location.href).href);
+        await navigator.clipboard.writeText(new URL(`/agriculture${addressOf("parcel", next, null)}`, window.location.href).href);
         setNotice({ tone: "success", text: "Link copied." });
       } catch {
         setNotice({ tone: "danger", text: "The browser didn't allow copying." });

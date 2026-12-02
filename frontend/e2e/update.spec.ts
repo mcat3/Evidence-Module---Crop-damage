@@ -45,7 +45,7 @@ const upload = (page: Page) => page.getByTestId("aoi-file").setInputFiles({
 });
 
 test("each page knows its own build, and the message stays hidden while it's up to date", async ({ page }) => {
-  for (const path of ["/", "/agri", "/mining"]) {
+  for (const path of ["/", "/agriculture", "/mining"]) {
     const reply = page.waitForResponse("**/api/version");
     await page.goto(path);
     const response = await reply;
@@ -58,7 +58,7 @@ test("each page knows its own build, and the message stays hidden while it's up 
 
 test("after an update, every page offers to refresh, and nothing refreshes by itself", async ({ page }) => {
   const version = await standInVersion(page);
-  for (const path of ["/", "/agri", "/mining"]) {
+  for (const path of ["/", "/agriculture", "/mining"]) {
     version.finish();
     await page.goto(path);
     await mark(page);
@@ -200,9 +200,9 @@ test("refreshing says what it would clear, and can still go ahead", async ({ pag
 
 test("in Agriculture, a drawn area is unsaved work but a finished assessment isn't", async ({ page }) => {
   const version = await standInVersion(page);
-  await page.goto("/agri?demo=beed");
+  await page.goto("/agriculture?demo=beed");
   await expect(page.getByTestId("evidence")).toBeVisible();
-  await page.goto("/agri?draw=1");
+  await page.goto("/agriculture?draw=1");
   await version.update();
   await page.getByRole("button", { name: /rectangle/i }).first().click();
   await drawRectangle(page, page.locator(".agri-map"), [0.3, 0.3], [0.5, 0.5]);

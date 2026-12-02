@@ -14,7 +14,7 @@ export default async function Home({ searchParams }: {
     for (const [key, value] of Object.entries(params)) {
       for (const v of [value ?? ""].flat()) query.append(key, v);
     }
-    redirect(`/${AGRI_DEMOS.includes(String(params.demo)) ? "agri" : "mining"}?${query}`);
+    redirect(`/${AGRI_DEMOS.includes(String(params.demo)) ? "agriculture" : "mining"}?${query}`);
   }
   return (
     <main className="home">

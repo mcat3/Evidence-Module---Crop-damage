@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   // API links from before the dashboards were merged. 307 keeps the method and body of a POST.
   async redirects() {
     return [
+      // Agri was renamed Agriculture on 2026-12-03. The query (?demo=, ?job=, &dup=1) is kept.
+      { source: "/agri", destination: "/agriculture", permanent: false },
       { source: "/api/v1/:path*", destination: "/api/agri/:path*", permanent: false },
       { source: "/api/jobs/:path*", destination: "/api/mining/jobs/:path*", permanent: false },
       { source: "/api/:path(health|demo|verify)", destination: "/api/mining/:path", permanent: false },

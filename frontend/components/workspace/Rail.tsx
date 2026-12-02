@@ -10,7 +10,7 @@ export interface RailSection<T extends string> { id: T; label: string; Icon: Pho
 export type App = "agri" | "mining";
 
 const APPS: { id: App; label: string; href: string; Icon: PhosphorIcon }[] = [
-  { id: "agri", label: "Agriculture", href: "/agri", Icon: Plant },
+  { id: "agri", label: "Agriculture", href: "/agriculture", Icon: Plant },
   { id: "mining", label: "Mining", href: "/mining", Icon: Shovel },
 ];
 

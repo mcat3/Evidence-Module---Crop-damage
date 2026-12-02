@@ -70,14 +70,14 @@ docker compose --profile pipeline run --rm agri-pipeline train
 docker compose up -d --build --wait
 
 # 3. Open the UI.
-open http://localhost:3000/agri                         # Windows: start http://localhost:3000/agri
+open http://localhost:3000/agriculture                         # Windows: start http://localhost:3000/agriculture
 ```
 
 On start-up the API applies the database migrations and **seeds the two pre-computed demo cases** as signed, completed jobs, so the demo loads instantly with no satellite calls.
 
 | Service | Host port | Notes |
 |---|---|---|
-| Solaris site (Next.js) | **3000** | `/agri` and `/mining`; proxies `/api/agri/*` and `/api/mining/*` to each app's API |
+| Solaris site (Next.js) | **3000** | `/agriculture` and `/mining`; proxies `/api/agri/*` and `/api/mining/*` to each app's API |
 | Previous agriculture dashboard (nginx + static SPA) | **3001** | kept until the new one is approved |
 | FastAPI | **8001** | Swagger UI at http://localhost:8001/docs |
 | PostGIS 16 / 3.4 | **5434** | avoids a local Postgres on 5432 and other stacks on 5433 |
@@ -123,7 +123,7 @@ Change ports and credentials with the `MINING_*` values in `.env`. `.env.mining`
 4. **Verify integrity** re-hashes the stored package and checks it against the database record and the HMAC signature. **Inspect JSON** and **Download JSON** expose the full signed package. **Open HTML dossier** and **Print dossier** show the standalone report.
 5. **Draw your own parcel** with the polygon or rectangle tool, pick crop and dates, and **Run assessment**. A new parcel is a `202 MISS`: the Celery worker runs the live pipeline (typically 40–90 s), and the UI polls until the evidence is ready. *Job history* lists every job, including a live run 500 m east of the demo parcel.
 
-Shareable links: `http://localhost:3000/agri?demo=beed`, `?demo=beed&dup=1`, `?demo=town`, `?job=<job_id>`.
+Shareable links: `http://localhost:3000/agriculture?demo=beed`, `?demo=beed&dup=1`, `?demo=town`, `?job=<job_id>`.
 
 ---
 
@@ -420,7 +420,7 @@ core/models/agri/   Agriculture Reports ML package: CLI, Dockerfile and tests, p
 core/models/mining/ Mining Reports pipeline (from solaris-mining): ingestion, spectral indices,
                     land-cover model, mineral tagging, validation; used by backend/mining
 frontend/           Solaris site for both apps (Next.js, TypeScript):
-  app/              pages (/, /agri, /mining), API proxies, styles
+  app/              pages (/, /agriculture, /mining), API proxies, styles
   components/       ui/ (shadcn/ui), common.tsx (shared by both apps), agri/, mining/
   lib/              API clients, formatting, proxy
   e2e/              browser tests (Playwright)

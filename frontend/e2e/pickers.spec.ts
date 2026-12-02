@@ -23,7 +23,7 @@ async function openRun(page: Page) {
 async function openAgriForm(page: Page) {
   const jobs: { job_id: string; case_id?: string }[] = await (await page.request.get("/api/agri/jobs?limit=500")).json();
   const beed = jobs.find((j) => j.case_id === "beed_soybean_2023")!;
-  await page.goto(`/agri?job=${beed.job_id}`);
+  await page.goto(`/agriculture?job=${beed.job_id}`);
   await page.locator("#agri-sidebar").getByRole("button", { name: "Run assessment" }).click();
   const form = page.getByRole("dialog", { name: "Run assessment" });
   await expect(form.getByRole("combobox", { name: "Crop" })).toBeVisible();

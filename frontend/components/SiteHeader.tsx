@@ -4,13 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const APPS = [
-  { href: "/agri", label: "Agriculture" },
+  { href: "/agriculture", label: "Agriculture" },
   { href: "/mining", label: "Mining" },
 ];
 
 export default function SiteHeader() {
   const pathname = usePathname();
-  if (pathname === "/mining" || pathname === "/agri") return null; // their icon strips have these links
+  if (pathname === "/mining" || pathname === "/agriculture") return null; // their icon strips have these links
   return (
     <header className="site-header">
       <Link href="/" className="site-name">Solaris</Link>

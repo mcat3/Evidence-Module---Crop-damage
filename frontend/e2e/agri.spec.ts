@@ -14,7 +14,7 @@ const BEED = "Beed Kharif soybean 2023";
 interface Job { job_id: string; status: string; aoi_key: string; case_id?: string; aoi_area_ha: number; [key: string]: unknown }
 
 async function loadBeed(page: Page): Promise<string> {
-  await page.goto("/agri?demo=beed");
+  await page.goto("/agriculture?demo=beed");
   await expect(evidence(page)).toBeVisible();
   return (await evidence(page).getAttribute("data-job"))!;
 }
@@ -106,7 +106,7 @@ test("the results have the dossier's detail: land cover, images, audit and weath
   for (const text of ["request_fingerprint", "package_sha256", "Signature (HMAC-SHA256", "payload_sha256", "Canonicalization"]) {
     await expect(seal).toContainText(text);
   }
-  await page.goto("/agri?demo=town");
+  await page.goto("/agriculture?demo=town");
   await expect(evidence(page).getByRole("region", { name: "Parcel & land cover" })).toContainText("Not cropland");
 });
 
@@ -126,7 +126,7 @@ test("each Sentinel-2 image says how its offset was decided", async ({ page }) =
 });
 
 test("the town demo withholds the damage estimate", async ({ page }) => {
-  await page.goto("/agri?demo=town");
+  await page.goto("/agriculture?demo=town");
   await expect(evidence(page).locator(".kpi").first()).toContainText("AOI_NOT_CROPLAND");
   await expect(page.locator(".damage-legend")).toHaveCount(0);
 });
@@ -137,7 +137,7 @@ test("the table groups assessments by outline, names the demos, and sorts", asyn
   const sameOutline = jobs.filter((j) => j.aoi_key === beed.aoi_key).length;
   const extra = { ...beed, job_id: "00000000-0000-4000-8000-000000000001", case_id: undefined, case_title: undefined, status: "FAILED", created_at: "2020-01-01T00:00:00Z" };
   await page.route("**/api/agri/jobs?limit=500", (route) => route.fulfill({ json: [...jobs, extra] }));
-  await page.goto("/agri");
+  await page.goto("/agriculture");
   const row = table(page).locator(".aoi-row").filter({ hasText: BEED });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("Demo");
@@ -165,7 +165,7 @@ test("a job opens from its link and its card, and Back and Forward follow", asyn
   const jobs = await allJobs(page);
   const beed = jobs.find((j) => j.case_id === "beed_soybean_2023")!;
   const other = jobs.find((j) => j.aoi_key === beed.aoi_key && j.job_id !== beed.job_id && j.status === "COMPLETED");
-  await page.goto(`/agri?job=${beed.job_id}`);
+  await page.goto(`/agriculture?job=${beed.job_id}`);
   await expect(evidence(page)).toHaveAttribute("data-job", beed.job_id);
   if (other) {
     await page.locator(`[data-run="${other.job_id}"]`).click();
@@ -174,12 +174,12 @@ test("a job opens from its link and its card, and Back and Forward follow", asyn
   }
   await page.getByRole("tab", { name: "Parcels" }).click();
   await expect(table(page)).toBeVisible();
-  await expect(page).toHaveURL(/\/agri$/);
+  await expect(page).toHaveURL(/\/agriculture$/);
   await page.goBack();
   await expect(evidence(page)).toBeVisible();
   await page.goForward();
   await expect(table(page)).toBeVisible();
-  await page.goto(`/agri?job=00000000-0000-4000-8000-00000000dead`);
+  await page.goto(`/agriculture?job=00000000-0000-4000-8000-00000000dead`);
   await expect(page.locator(".agri-app").getByRole("alert")).toContainText("wasn't found");
 });
 
@@ -230,13 +230,13 @@ test("duplicate detection works for shifted and exact copies, from the parcel's 
   await page.getByRole("menuitem", { name: "Test duplicate: exact resubmit" }).click();
   await expect(response(page)).toContainText("exact resubmission");
   await expect(response(page)).toContainText("EXACT_FINGERPRINT");
-  await page.goto("/agri?demo=beed&dup=1");
+  await page.goto("/agriculture?demo=beed&dup=1");
   await expect(response(page)).toContainText("AOI shifted 15 m east");
 });
 
 test("a drawn area is submitted with the form values", async ({ page }) => {
   const sent = await captureAssess(page);
-  await page.goto("/agri");
+  await page.goto("/agriculture");
   await page.getByRole("button", { name: "Draw AOI" }).click();
   await expect(page).toHaveURL(/draw=1/);
   await expect(sidebarRun(page)).toBeDisabled();
@@ -299,7 +299,7 @@ test("areas with holes and precise coordinates can be edited, but can't cross th
     });
   });
   const sent = await captureAssess(page);
-  await page.goto("/agri?demo=beed"); // also sends the area, which the stand-in refuses, so it opens to be drawn
+  await page.goto("/agriculture?demo=beed"); // also sends the area, which the stand-in refuses, so it opens to be drawn
   await expect(response(page)).toContainText("stand-in reply");
   await page.waitForTimeout(1000); // let the zoom animation finish
   await page.getByRole("button", { name: "Edit area" }).click();
@@ -352,7 +352,7 @@ test("a slow reply cannot replace newer evidence", async ({ page }) => {
     await route.fulfill({ status: 200, body: await reply.body(), contentType: "application/json" });
     answered = true;
   });
-  await page.goto("/agri");
+  await page.goto("/agriculture");
   await table(page).locator(`.aoi-row[data-parcel="slow"] .aoi-open`).click();
   await expect(page.getByText("Loading evidence…")).toBeVisible();
   await page.getByRole("tab", { name: "Parcels" }).click();
@@ -382,7 +382,7 @@ test("API text that looks like HTML is shown as text", async ({ page }) => {
   });
   let tooltips = 0;
   for (const { job_id } of seeded) {
-    await page.goto(`/agri?job=${job_id}`);
+    await page.goto(`/agriculture?job=${job_id}`);
     await expect(evidence(page).locator(".disclosures li")).toHaveText(attack);
     await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled(); // the map has loaded
     if (await page.locator(".damage-legend").count()) {
@@ -422,23 +422,23 @@ test("the sidebars fit the screen at every width", async ({ page }) => {
   const runs = page.locator("#agri-sidebar");
   const results = page.locator("#results-sidebar");
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/agri?job=${job}`);
+  await page.goto(`/agriculture?job=${job}`);
   await expect(results).toBeVisible();
   await expect(runs).toBeVisible();
   await page.setViewportSize({ width: 1000, height: 800 });
-  await page.goto(`/agri?job=${job}`);
+  await page.goto(`/agriculture?job=${job}`);
   await expect(results).toBeVisible();
   await expect(runs).toBeHidden(); // not enough room for both: the results replace the cards until they're closed
   await page.getByRole("button", { name: "Close results" }).click();
   await page.getByRole("button", { name: "Show sidebar" }).click();
   await expect(runs).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/agri?job=${job}`);
+  await page.goto(`/agriculture?job=${job}`);
   await expect(evidence(page)).toBeVisible();
   expect(await overflowsSideways(page)).toBe(false);
   const mapBox = (await page.locator(".map-area").boundingBox())!;
   const resultsBox = (await results.boundingBox())!;
   expect(resultsBox.y).toBeGreaterThan(mapBox.y); // stacked below the map
-  await page.goto("/agri");
+  await page.goto("/agriculture");
   expect(await overflowsSideways(page)).toBe(false);
 });

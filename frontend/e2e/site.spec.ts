@@ -5,7 +5,7 @@ test("home shows both apps online and the menu switches between them", async ({ 
   await expect(page.locator(".home-card").getByText("Online", { exact: true })).toHaveCount(2);
   const menu = page.getByRole("navigation", { name: "Apps" });
   await menu.getByRole("link", { name: "Agriculture" }).click();
-  await expect(page).toHaveURL(/\/agri$/);
+  await expect(page).toHaveURL(/\/agriculture$/);
   await expect(page.getByRole("heading", { level: 1, name: "Agriculture Reports" })).toBeVisible();
   await menu.getByRole("link", { name: "Mining" }).click();
   await expect(page).toHaveURL(/\/mining$/);
@@ -18,7 +18,7 @@ test("moving between apps does not change their styles", async ({ page }) => {
     const s = getComputedStyle(el);
     return [s.display, s.padding, s.borderRadius, s.backgroundColor, s.borderTopWidth, s.borderBottomWidth, s.height];
   });
-  await page.goto("/agri");
+  await page.goto("/agriculture");
   await expect(page.locator(".agri-app .aoi-toolbar")).toBeVisible();
   const before = [await look(".agri-app .aoi-toolbar"), await look(".agri-app .rail")];
   const menu = page.getByRole("navigation", { name: "Apps" });
@@ -49,7 +49,7 @@ test("the API proxy rejects paths that climb out of the API", async ({ request }
 });
 
 test("every browser tab is named PSR and shows the black Sputnik icon", async ({ page }) => {
-  for (const path of ["/", "/agri", "/mining"]) {
+  for (const path of ["/", "/agriculture", "/mining"]) {
     await page.goto(path);
     await expect(page).toHaveTitle("PSR");
     await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /^\/sputnik\.svg/);
@@ -63,30 +63,34 @@ test("links from before the merge still work", async ({ page, request }) => {
   await page.goto("/?demo=1");
   await expect(page).toHaveURL(/\/mining\?/);
   await page.goto("/?demo=beed");
-  await expect(page).toHaveURL(/\/agri\?/);
+  await expect(page).toHaveURL(/\/agriculture\?demo=beed$/);
+  await page.goto("/agri?demo=beed&dup=1"); // the address before Agri was renamed Agriculture
+  await expect(page).toHaveURL(/\/agriculture\?demo=beed&dup=1$/);
   expect((await (await request.get("/api/v1/jobs")).json())[0]).toHaveProperty("job_id");
   expect((await (await request.get("/api/jobs")).json())[0]).toHaveProperty("site_name");
   expect((await (await request.get("/api/health")).json()).services).toHaveProperty("postgis");
 });
 
-for (const [off, on] of [["agri", "mining"], ["mining", "agri"]] as const) {
-  test(`the site still works when ${off} is offline`, async ({ page }) => {
-    await page.route(`**/api/${off}/**`, (route) =>
-      route.fulfill({ status: 502, json: { detail: `${off} API is offline`, offline: true } }));
+// [API name, page, name in the offline message]
+const APPS = { agri: ["agri", "/agriculture", "agriculture"], mining: ["mining", "/mining", "mining"] } as const;
+for (const [off, on] of [[APPS.agri, APPS.mining], [APPS.mining, APPS.agri]] as const) {
+  test(`the site still works when ${off[2]} is offline`, async ({ page }) => {
+    await page.route(`**/api/${off[0]}/**`, (route) =>
+      route.fulfill({ status: 502, json: { detail: `${off[2]} API is offline`, offline: true } }));
     await page.goto("/");
     const card = (app: string) => page.locator(`section[aria-labelledby="${app}-title"]`);
-    await expect(card(off).getByText("Offline", { exact: true })).toBeVisible();
-    await expect(card(on).getByText("Online", { exact: true })).toBeVisible();
-    await page.goto(`/${off}`);
-    await expect(page.getByText(`The ${off} app is offline.`)).toBeVisible();
-    await page.goto(`/${on}`);
+    await expect(card(off[0]).getByText("Offline", { exact: true })).toBeVisible();
+    await expect(card(on[0]).getByText("Online", { exact: true })).toBeVisible();
+    await page.goto(off[1]);
+    await expect(page.getByText(`The ${off[2]} app is offline.`)).toBeVisible();
+    await page.goto(on[1]);
     await expect(page.locator(".aoi-row").first()).toBeVisible(); // neither app shows a status unless it's offline
-    await expect(page.getByText(`The ${on} app is offline.`)).toHaveCount(0);
+    await expect(page.getByText(`The ${on[2]} app is offline.`)).toHaveCount(0);
   });
 }
 
 test("map credits are readable", async ({ page }) => {
-  for (const [path, map] of [["/agri", ".agri-map"], ["/mining", ".tp-map"]]) {
+  for (const [path, map] of [["/agriculture", ".agri-map"], ["/mining", ".tp-map"]]) {
     await page.goto(path);
     const credits = page.locator(`${map} .maplibregl-ctrl-attrib`);
     await expect(credits).toContainText(/Esri|OpenStreetMap/);
@@ -103,7 +107,7 @@ test("pages fit a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   expect(await overflowsSideways(page)).toBe(false);
-  await page.goto("/agri?demo=beed");
+  await page.goto("/agriculture?demo=beed");
   await expect(page.getByTestId("evidence")).toBeVisible();
   expect(await overflowsSideways(page)).toBe(false);
   await page.goto("/mining?demo=1&tool=report");
@@ -129,7 +133,7 @@ test("without WebGL, a message replaces the map and the rest of the page works",
   await page.goto("/mining?demo=1&tool=report");
   await expect(page.getByText(/WebGL isn't available/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Key metrics" })).toBeVisible();
-  await page.goto("/agri?demo=beed");
+  await page.goto("/agriculture?demo=beed");
   await expect(page.getByText(/WebGL isn't available/)).toBeVisible();
   await expect(page.getByTestId("evidence")).toBeVisible();
 });
