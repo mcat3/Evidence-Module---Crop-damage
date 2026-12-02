@@ -116,6 +116,7 @@ export const exploreApi = {
   areas: () => request<SavedArea[]>("/explore/areas"),
   /** Every analysis with the same outline as this saved AOI, newest first. */
   analyses: (id: string) => request<JobSummary[]>(`/explore/areas/${id}/analyses`),
+  deleteArea: (id: string) => request<null>(`/explore/areas/${id}`, { method: "DELETE" }),
   saveArea: (id: string | null, area: AreaRequest) => post<SavedArea>(id ? `/areas/${id}` : "/areas", area),
 };
 

@@ -22,7 +22,7 @@ export function Spinner() {
 }
 
 interface ButtonLook {
-  variant?: "default" | "secondary" | "outline" | "ghost";
+  variant?: "default" | "secondary" | "outline" | "ghost" | "destructive";
   size?: "sm" | "default";
   /** Full width. Long labels wrap. */
   block?: boolean;

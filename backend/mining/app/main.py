@@ -162,6 +162,18 @@ def get_job(job_id: uuid.UUID) -> JobStatus:
     return _job_response(_job_or_404(job_id))
 
 
+@app.delete("/api/jobs/{job_id}", status_code=204)
+def delete_job(job_id: uuid.UUID) -> None:
+    """Deletes an analysis, its AOI and its evidence files. The demo comes back whenever it's opened, so it can't be deleted."""
+    job = _job_or_404(job_id)
+    if job["is_demo"]:
+        raise HTTPException(409, "The demo can't be deleted.")
+    if job["status"] == "RUNNING":
+        raise HTTPException(409, "This analysis is still running. Delete it once it has finished.")
+    storage.delete_prefix(job_id)
+    db.delete_job(job_id)
+
+
 @app.get("/api/jobs/{job_id}/same-area")
 def jobs_with_same_area(job_id: uuid.UUID) -> list[dict]:
     """Every job with this job's outline, including itself, newest first."""

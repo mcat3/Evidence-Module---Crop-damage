@@ -158,7 +158,7 @@ function detailMessage(body: unknown, fallback: string): string {
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api/mining${path}`, { cache: "no-store", ...init });
-  const body = await res.json().catch(() => null);
+  const body = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, detailMessage(body, `${res.status} ${res.statusText}`));
   return body as T;
 }
@@ -170,6 +170,8 @@ export const api = {
   /** Every analysis with the same outline as this one, including itself, newest first. */
   sameArea: (id: string) => request<JobSummary[]>(`/jobs/${id}/same-area`),
   verify: (id: string) => request<VerifyReport>(`/jobs/${id}/verify`),
+  /** Deletes the analysis and its evidence files. The demo and running analyses can't be deleted. */
+  deleteJob: (id: string) => request<null>(`/jobs/${id}`, { method: "DELETE" }),
   createJob: (payload: { aoi_geojson: Polygon; target_date: string; baseline_date: string | null; site_name: string }) =>
     request<Job>("/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),
 };

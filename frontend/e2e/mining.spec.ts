@@ -1028,7 +1028,16 @@ test("an analysis's results open in a second sidebar beside its card, and both c
   const { result } = await openGevraRuns(page);
   const results = resultsPanel(page);
   await expect(runCards(page)).toHaveAttribute("aria-current", "true"); // it's on the map
+  await expect(runCards(page).locator(".run-badge")).toHaveText("On map");
   await expect(runCards(page)).toHaveAttribute("aria-pressed", "false");
+  /** Its fill and outline, as red, green and blue, however the browser writes them. */
+  const look = () => runCards(page).evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).borderTopColor].map((colour) => {
+    const context = document.createElement("canvas").getContext("2d")!;
+    context.fillStyle = colour;
+    context.fillRect(0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data];
+  }));
+  expect((await look())[1][3]).toBe(0); // no outline, though it's on the map
   await expect(results).toHaveCount(0); // the tool panel has the room
   await runCards(page).click();
   await expect(results.getByRole("heading", { name: "Gevra Open-Cast Coal Mine, Chhattisgarh" })).toBeVisible();
@@ -1042,6 +1051,11 @@ test("an analysis's results open in a second sidebar beside its card, and both c
 
   // The cards, results and map are side by side.
   await expect(runCards(page)).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.move(900, 600); // not hovering it
+  const [fill, outline] = await look();
+  expect(outline[3]).toBe(0); // grey, like the icon strip, with no blue outline
+  expect(Math.max(...fill.slice(0, 3)) - Math.min(...fill.slice(0, 3))).toBeLessThan(6);
+  expect(fill[0]).toBeLessThan(245);
   const [cards, shown, mapBox] = [(await sidebar(page).boundingBox())!, (await results.boundingBox())!, (await map(page).boundingBox())!];
   expect([cards.x, cards.width]).toEqual([56, 303]);
   expect([shown.x, shown.width]).toEqual([56 + 303, 340]);

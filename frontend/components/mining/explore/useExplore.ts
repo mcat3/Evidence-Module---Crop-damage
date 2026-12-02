@@ -262,8 +262,14 @@ export function useExplore(active: boolean, listing: boolean) {
     }
   };
 
+  /** After a saved AOI is deleted. If Explore has it open, it stays there as a new AOI that isn't saved. */
+  const forget = (id: string) => {
+    setSavedAreas((all) => all.filter((other) => other.id !== id));
+    setSaved((current) => (current?.id === id ? null : current));
+  };
+
   return {
-    satellites, savedAreas, filters, changeFilters, sort, setSort, tab, setTab, dialog, setDialog, notice, setNotice,
+    satellites, savedAreas, forget, filters, changeFilters, sort, setSort, tab, setTab, dialog, setDialog, notice, setNotice,
     area, createArea, discard, makeRoom, unsaved, saved, save, open, opening, selected, choose, remove, current, setCurrent, mapImage, cropping, croppable,
     focus, setFocus,
     images: found?.images ?? [], truncated: found?.truncated ?? false, checked: found?.checked ?? 0, error: found?.error ?? null, pending,

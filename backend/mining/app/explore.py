@@ -500,3 +500,10 @@ def update_area(area_id: uuid.UUID, req: AreaRequest) -> dict:
     if saved is None:
         raise HTTPException(404, "saved area not found")
     return saved
+
+
+@router.delete("/areas/{area_id}", status_code=204)
+def delete_area(area_id: uuid.UUID) -> None:
+    """Deletes a saved AOI. Its cropped images stay, because other AOIs may share them, and analyses of it are kept."""
+    if not db.delete_area(area_id):
+        raise HTTPException(404, "saved area not found")

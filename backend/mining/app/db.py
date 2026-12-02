@@ -155,6 +155,12 @@ def delete_job(job_id) -> None:
         conn.execute("DELETE FROM aois WHERE id = (SELECT aoi_id FROM analysis_jobs WHERE id = %s)", (job_id,))
 
 
+def delete_area(area_id: uuid.UUID) -> bool:
+    """Returns False if there was no area with this ID."""
+    with connect() as conn:
+        return conn.execute("DELETE FROM explore_areas WHERE id = %s RETURNING id", (area_id,)).fetchone() is not None
+
+
 def list_areas(limit: int = 200) -> list[dict]:
     with connect() as conn:
         return conn.execute(f"SELECT {AREA_COLUMNS} FROM explore_areas ORDER BY updated_at DESC LIMIT %s", (limit,)).fetchall()

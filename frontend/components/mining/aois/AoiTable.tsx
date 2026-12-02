@@ -77,7 +77,7 @@ export default function AoiTable({ rows, total, sort, onSort, actions }: {
               </TableCell>
               {columns.map((column) => <TableCell key={column} data-column={column}>{CELLS[column](row)}</TableCell>)}
               <TableCell className="aoi-more">
-                <AoiMenu kind={row.kind} id={row.id} name={row.name} inTable actions={actions} />
+                <AoiMenu kind={row.kind} id={row.id} name={row.name} isDemo={row.isDemo} inTable actions={actions} />
               </TableCell>
             </TableRow>
           ))}

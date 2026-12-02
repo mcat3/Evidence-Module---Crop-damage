@@ -15,9 +15,9 @@ const started = (iso: string) => `${showDay(iso)}, ${new Date(iso).toISOString()
 /** One analysis, on the same card as Explore's images. Its picture is its own land cover. Each row must fit on one line. */
 export default function RunCard({ run, onMap, chosen, onOpen }: {
   run: JobSummary;
-  /** Outlined, because it's on the map. */
+  /** Labelled "On map". */
   onMap: boolean;
-  /** Its results are open. */
+  /** Its results are open, so it's shaded grey. */
   chosen: boolean;
   onOpen: () => void;
 }) {
@@ -26,7 +26,7 @@ export default function RunCard({ run, onMap, chosen, onOpen }: {
   return (
     <li className="image-row run-row">
       <ImageCard picture={status === "finished" ? artifactUrl(run.id, "target_landcover.png") : null}
-        placeholder={status === "failed" ? <CircleX aria-hidden /> : <Spinner />}
+        placeholder={status === "failed" ? <CircleX aria-hidden /> : <Spinner />} badge={onMap && <span className="run-badge">On map</span>}
         data-run={run.id} title={`Started ${started(run.created_at)} UTC`} aria-current={onMap || undefined} aria-pressed={chosen} onClick={onOpen}>
         <Fact Icon={Calendar} label="Target date">{showDay(run.target_date)}</Fact>
         <Fact Icon={Columns2} label="Baseline">{run.baseline_date ? `vs ${showDay(run.baseline_date)}` : "No baseline"}</Fact>

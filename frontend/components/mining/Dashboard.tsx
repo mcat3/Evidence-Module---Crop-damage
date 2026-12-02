@@ -27,6 +27,7 @@ import { areaSource, indexUrl, jobSource, type SpectralIndex } from "@/lib/minin
 import AnalysisDialog, { type AnalysisStart } from "./aois/AnalysisDialog";
 import AoiDetail from "./aois/AoiDetail";
 import AoiMenu, { type AoiActions } from "./aois/AoiMenu";
+import DeleteAoiDialog, { type DeleteTarget } from "./aois/DeleteAoiDialog";
 import AoiTable from "./aois/AoiTable";
 import AoiToolbar from "./aois/AoiToolbar";
 import IndexLegend from "./aois/IndexLegend";
@@ -381,7 +382,24 @@ export default function Dashboard() {
     void explore.open(area);
   };
 
-  const actions: AoiActions = { onOpen: openAoi, onCopyLink: copyLink, onEdit: editSaved };
+  const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
+  /** Throws if it wasn't deleted, so the dialog can say why. If the AOI is open, it goes back to the AOIs page. */
+  const deleteAoi = async ({ kind, id, name }: DeleteTarget) => {
+    if (kind === "saved") await exploreApi.deleteArea(id);
+    else await api.deleteJob(id);
+    setDeleting(null);
+    if (kind === "saved") explore.forget(id);
+    else {
+      setJobs((all) => all.filter((other) => other.id !== id));
+      setRun((current) => (current?.id === id ? null : current));
+    }
+    if (showing === kind && openId === id) goTo("aois");
+    setNotice({ tone: "success", text: `Deleted “${name}”.` });
+  };
+
+  const actions: AoiActions = {
+    onOpen: openAoi, onCopyLink: copyLink, onEdit: editSaved, onDelete: (kind, id, name) => setDeleting({ kind, id, name }),
+  };
 
   const chooseFile = () => fileInput.current?.click();
 
@@ -661,7 +679,8 @@ export default function Dashboard() {
       <TopBar title={title ?? SECTIONS.find((s) => s.id === section)!.label}
         list={listing ? { search, onSearch: setSearch, onDraw: drawAoi, onUpload: uploadAoi } : null}
         onBack={showing ? () => goTo("aois") : null}
-        menu={showing && openId && title && <AoiMenu kind={showing} id={openId} name={title} actions={actions} />} />
+        menu={showing && openId && title && <AoiMenu kind={showing} id={openId} name={title}
+          isDemo={showing === "analysis" && !!job?.is_demo} actions={actions} />} />
       <input ref={fileInput} type="file" accept=".geojson,.json,application/geo+json,application/json" hidden
         data-testid="aoi-file" onChange={(e) => {
           const file = e.target.files?.[0];
@@ -788,6 +807,7 @@ export default function Dashboard() {
       </div>
       <ExploreDialogs explore={explore} />
       <AnalysisDialog start={analysing?.start ?? null} button={analyseButton} onClose={() => setAnalysing(null)} onSubmitted={analysisStarted} />
+      <DeleteAoiDialog target={deleting} onClose={() => setDeleting(null)} onDelete={deleteAoi} />
       <SceneDialog scene={sceneInfo && scenes?.[sceneInfo]} onClose={() => setSceneInfo(null)} />
     </main>
   );

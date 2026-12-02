@@ -1,7 +1,9 @@
-import { Compass, EllipsisVertical, Ellipsis, FolderOpen, Link as LinkIcon } from "lucide-react";
+import { Compass, EllipsisVertical, Ellipsis, FolderOpen, Link as LinkIcon, Trash2 } from "lucide-react";
 
 import { MENU_ITEM } from "@/components/common";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { AoiKind } from "@/lib/mining/aois";
 
 export interface AoiActions {
@@ -9,14 +11,16 @@ export interface AoiActions {
   onCopyLink: (kind: AoiKind, id: string) => void;
   /** Only for AOIs saved in Explore. */
   onEdit: (id: string) => void;
+  /** Asks first. Not for the demo. */
+  onDelete: (kind: AoiKind, id: string, name: string) => void;
 }
 
 /**
  * More actions for one AOI. Analyses can't be renamed, because their sealed evidence includes the name.
- * `inTable` adds Open, and uses the upright icon.
+ * `inTable` adds Open, and uses the upright icon. The demo can't be deleted, because it comes back whenever it's opened.
  */
-export default function AoiMenu({ kind, id, name, inTable, actions }: {
-  kind: AoiKind; id: string; name: string; inTable?: boolean; actions: AoiActions;
+export default function AoiMenu({ kind, id, name, isDemo, inTable, actions }: {
+  kind: AoiKind; id: string; name: string; isDemo?: boolean; inTable?: boolean; actions: AoiActions;
 }) {
   const Icon = inTable ? EllipsisVertical : Ellipsis;
   return (
@@ -30,6 +34,14 @@ export default function AoiMenu({ kind, id, name, inTable, actions }: {
           <DropdownMenuItem className={MENU_ITEM} onSelect={() => actions.onEdit(id)}><Compass aria-hidden /> Edit in Explore</DropdownMenuItem>
         )}
         <DropdownMenuItem className={MENU_ITEM} onSelect={() => actions.onCopyLink(kind, id)}><LinkIcon aria-hidden /> Copy link</DropdownMenuItem>
+        {!isDemo && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" className={MENU_ITEM} onSelect={() => actions.onDelete(kind, id, name)}>
+              <Trash2 aria-hidden /> Delete…
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
