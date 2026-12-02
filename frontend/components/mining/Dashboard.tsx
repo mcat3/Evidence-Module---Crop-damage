@@ -728,8 +728,8 @@ export default function Dashboard() {
 
           {mapResult && comparing && (raster !== "none" || index || vectors.has("landcover_polygons")) && (
             <SwipeHandle ratio={ratio} onChange={setRatio}
-              leftLabel={`Baseline · ${scenes?.baseline?.acquired.slice(0, 10) ?? job?.baseline_date}`}
-              rightLabel={`Target · ${scenes?.target.acquired.slice(0, 10) ?? job?.target_date}`} />
+              left={{ role: "Baseline", date: (scenes?.baseline?.acquired ?? job!.baseline_date!).slice(0, 10) }}
+              right={{ role: "Target", date: (scenes?.target.acquired ?? job!.target_date).slice(0, 10) }} />
           )}
 
           {mapResult && !timeline && (

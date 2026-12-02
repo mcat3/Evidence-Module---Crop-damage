@@ -298,13 +298,14 @@
     background: var(--popover); color: var(--foreground); box-shadow: var(--shadow-control);
   }
   .swipe-grip svg { width: var(--icon-lg); height: var(--icon-lg); }
+  /* Like the other labels on the map. The chevron points to its side. */
   .swipe-label {
-    position: absolute; top: 14px;
-    padding: 5px 11px; border-radius: 6px;
-    background: var(--popover); box-shadow: var(--shadow-control);
-    font-size: 12px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap;
+    position: absolute; top: 12px; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px;
+    border-radius: 4px; background: var(--popover); box-shadow: var(--shadow-control); white-space: nowrap; pointer-events: none;
   }
-  .swipe-arrow { color: var(--muted-foreground); font-size: 10px; }
+  .swipe-label strong { font-weight: 500; }
+  .swipe-label span { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .swipe-label svg { width: var(--icon-sm); height: var(--icon-sm); margin: 0 -2px; color: var(--muted-foreground); }
 
   /* layers */
   .layers { display: flex; flex-direction: column; gap: 18px; }
@@ -446,7 +447,7 @@
     .results-sidebar { order: 5; border-top: 1px solid var(--border); }
     .sidebar-body { overflow: visible; }
     .map-caption, .map-readout { display: none; }
-    .swipe-label { font-size: 11px; }
+    .swipe-label { gap: 4px; padding: 0 6px; font-size: 11px; }
 
     /* AOI pages: icons, then the table, or the map with its tools and panel below. */
     &[data-view="aois"] .rail, &[data-view="aoi"] .rail { order: 1; }

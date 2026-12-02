@@ -1,17 +1,20 @@
 "use client";
 
-import { GripVertical } from "lucide-react";
+import { ChevronLeft, ChevronRight, GripVertical } from "lucide-react";
 import { useRef } from "react";
+
+import { showDay } from "@/lib/mining/aois";
 
 interface Props {
   ratio: number;
   onChange: (ratio: number) => void;
-  leftLabel: string;
-  rightLabel: string;
+  /** The image on each side, and its date as YYYY-MM-DD. */
+  left: { role: string; date: string };
+  right: { role: string; date: string };
 }
 
 /** Draggable divider over the map; the map itself stays fully interactive on both sides. */
-export default function SwipeHandle({ ratio, onChange, leftLabel, rightLabel }: Props) {
+export default function SwipeHandle({ ratio, onChange, left, right }: Props) {
   const root = useRef<HTMLDivElement>(null);
 
   const setFromClientX = (clientX: number) => {
@@ -23,10 +26,10 @@ export default function SwipeHandle({ ratio, onChange, leftLabel, rightLabel }: 
   return (
     <div className="swipe" ref={root} aria-hidden={false}>
       <div className="swipe-label swipe-label-left" style={{ right: `calc(${(1 - ratio) * 100}% + 18px)` }}>
-        <span className="swipe-arrow">◀</span> {leftLabel}
+        <ChevronLeft aria-hidden /><strong>{left.role}</strong><span>{showDay(left.date)}</span>
       </div>
       <div className="swipe-label swipe-label-right" style={{ left: `calc(${ratio * 100}% + 18px)` }}>
-        {rightLabel} <span className="swipe-arrow">▶</span>
+        <strong>{right.role}</strong><span>{showDay(right.date)}</span><ChevronRight aria-hidden />
       </div>
       <div
         className="swipe-bar"

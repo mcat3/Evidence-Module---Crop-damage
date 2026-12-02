@@ -167,6 +167,11 @@ test("swipe and layers change the map", async ({ page }) => {
   expect(bar.width).toBe(1);
   expect((await page.locator(".swipe-grip").boundingBox())!.width).toBe(32);
   await expect(page.locator(".swipe-grip svg.lucide-grip-vertical")).toBeVisible();
+  await expect(page.locator(".swipe-label")).toHaveText(["Baseline1 Mar 2021", "Target29 Feb 2024"]); // dates as elsewhere
+  const [left, right] = [(await page.locator(".swipe-label").first().boundingBox())!, (await page.locator(".swipe-label").last().boundingBox())!];
+  expect([left.height, right.height]).toEqual([24, 24]);
+  expect(left.x + left.width).toBeLessThan(bar.x); // one on each side
+  expect(right.x).toBeGreaterThan(bar.x);
   await page.mouse.move(bar.x - 12, bar.y + 120); // the line is thin, but beside it can be dragged too
   await page.mouse.down();
   await page.mouse.move(bar.x - 200, bar.y + 120, { steps: 8 });
