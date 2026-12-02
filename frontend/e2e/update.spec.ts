@@ -130,7 +130,7 @@ test("a slow reply to an earlier check doesn't hide the message", async ({ page 
   await expect(notice(page)).toBeVisible();
 });
 
-test("refreshing asks first if it would clear an AOI in Explore, but not once it's saved", async ({ page }) => {
+test("refreshing asks first if it would clear an AOI in Explore, but not once it's saved and cleared", async ({ page }) => {
   await standInExplore(page);
   const version = await standInVersion(page);
   await page.goto("/mining");
@@ -154,11 +154,7 @@ test("refreshing asks first if it would clear an AOI in Explore, but not once it
     await expect(page.getByRole("dialog")).toHaveCount(0);
   };
   await save("Save");
-  await row.click(); // changes the saved AOI
-  await button(page, "Refresh").click();
-  await expect(notice(page)).toContainText("your unsaved AOI in Explore");
-  await row.click(); // and changes it back
-  await expect(notice(page)).toContainText("A new version of Solaris is available.");
+  await expect(page.getByText("Create an AOI")).toBeVisible(); // Explore starts again
   version.finish();
   await button(page, "Refresh").click();
   await expect.poll(() => isMarked(page).catch(() => true)).toBe(false);

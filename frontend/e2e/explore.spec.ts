@@ -672,7 +672,7 @@ test("if some images can't be cropped, nothing is saved until they're removed, a
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(sidebar(page).getByText("Saved “North pit”.")).toBeVisible();
   expect(saves).toBe(1);
-  await expect(switcher(page, /^Selected \(2\)$/)).toBeVisible();
+  await expect(sidebar(page).getByText("Create an AOI")).toBeVisible(); // saved without the removed image, then cleared
 });
 
 test("with an AOI, exporting saves the cropped image", async ({ page }) => {
@@ -724,12 +724,13 @@ test("a newly saved AOI can be opened straight away, then analysed", async ({ pa
   expect(started).toEqual([expect.objectContaining({ site_name: "North pit", aoi_geojson: saved[0].geometry })]);
 });
 
-test("an AOI is saved, then updated", async ({ page }) => {
+test("an AOI is saved, Explore starts again, and the saved AOI can be updated", async ({ page }) => {
   await openExplore(page);
   const sent: { url: string; body: Record<string, unknown> }[] = [];
   let fail = true;
   await page.route(/\/api\/mining\/explore\/areas(\/[^/]+)?$/, (route) => {
-    if (route.request().method() !== "POST") return route.fulfill({ json: [] });
+    const saved = sent.length ? [{ ...sent.at(-1)!.body, id: "area-1", updated_at: "2026-11-30T00:00:00Z" }] : [];
+    if (route.request().method() !== "POST") return route.fulfill({ json: saved });
     if (fail) return route.fulfill({ status: 503, json: { detail: "stand-in save error" } });
     const body = route.request().postDataJSON();
     sent.push({ url: new URL(route.request().url()).pathname, body });
@@ -754,6 +755,18 @@ test("an AOI is saved, then updated", async ({ page }) => {
     images: [{ satellite: "sentinel-2", id: "NEWEST" }],
   });
 
+  // Ready for the next AOI. Only the message is left, with a way to open this one.
+  await expect(sidebar(page).getByText("Create an AOI")).toBeVisible();
+  await expect(areaActions(page)).toHaveCount(0);
+  await expect(switcher(page, /^Selected/)).toHaveCount(0);
+  await expect.poll(() => areaLayers(page)).toBe(0);
+  await expect(sidebar(page).getByRole("button", { name: "Open AOI" })).toBeVisible();
+
+  await page.route("**/api/mining/explore/images", (route) => route.fulfill({ json: { images: [FOUND[0]], missing: [] } }));
+  await sidebar(page).getByText("Saved areas (1)").click();
+  await sidebar(page).getByRole("button", { name: /^North pit/ }).click();
+  await expect(switcher(page, /^Selected \(1\)$/)).toBeChecked();
+  await switcher(page, /^All/).click();
   await rows(page).nth(1).click();
   await sidebar(page).getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog.getByLabel("Name")).toHaveValue("North pit");
@@ -761,9 +774,7 @@ test("an AOI is saved, then updated", async ({ page }) => {
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1].url).toBe("/api/mining/explore/areas/area-1");
   expect(sent[1].body.images).toHaveLength(2);
-
-  await areaActions(page).getByRole("button", { name: "Discard" }).click();
-  await expect(sidebar(page).getByText("Saved areas (1)")).toBeVisible(); // discarding doesn't delete it
+  await expect(sidebar(page).getByText("Create an AOI")).toBeVisible(); // it starts again after updating too
 });
 
 test("a saved area reopens with its filters and images, and missing images are explained", async ({ page }) => {

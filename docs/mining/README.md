@@ -97,7 +97,7 @@ Analyses can't be renamed, because their sealed evidence includes the name. AOIs
 
 ## Explore
 
-Explore finds public satellite images. It doesn't start analyses. To analyse an AOI, save it, open it and choose **Run analysis**.
+Explore finds public satellite images. It doesn't start analyses. To analyse an AOI, save it, open it and choose **Run analysis**. After saving, Explore starts again with nothing selected and its usual filters, ready for the next AOI. Choose **Open AOI** in the message to open the one you saved, or **Saved areas** to change it.
 
 1. Opening Explore searches the part of the map you can see. After you move the map, choose **Search this area** to search again. Click an image to see it on the map.
 2. Create an AOI by drawing a rectangle, circle, point or polygon, or by uploading a file. Its size is shown inside it on the map, or just above it if it's too small to fit. It is searched straight away, and again whenever you change the filters.

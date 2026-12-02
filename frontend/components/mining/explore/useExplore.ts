@@ -196,7 +196,7 @@ export function useExplore(active: boolean, listing: boolean) {
   };
 
   /**
-   * Crops every selected image to the AOI and stores it, then saves the AOI. Points have nothing to crop to. Throws if
+   * Crops every selected image to the AOI and stores it, then saves the AOI, and clears Explore for the next one. Points have nothing to crop to. Throws if
    * any of that fails, so the dialog can show why. Aborting `signal` stops it before the AOI is saved.
    */
   const save = async (name: string, signal: AbortSignal, onProgress: (done: number) => void) => {
@@ -223,8 +223,10 @@ export function useExplore(active: boolean, listing: boolean) {
     });
     setSavedAreas((all) => [reply, ...all.filter((other) => other.id !== reply.id)]);
     if (version.current !== started) return;
-    setSaved({ id: reply.id, name: reply.name, contents: contentsOf(filters, selected) });
-    setDialog(null);
+    // Starts again, ready for the next AOI (the user's request). The saved one is opened or edited from its own page.
+    replaceArea(null);
+    setFilters(defaultFilters());
+    setSearchedView(view);
     setNotice({ tone: "success", text: `Saved “${reply.name}”.`, areaId: reply.id });
   };
 
