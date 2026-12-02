@@ -87,6 +87,18 @@ test("the results have the dossier's detail: land cover, images, audit and weath
   await expect(rain.locator("figcaption")).toContainText(/\d{4}: [\d.]+ mm/);
   await weather.getByText(/^Daily values/).click();
   await expect(weather.getByRole("table", { name: "Daily weather and soil values" }).locator("tbody tr")).toHaveCount(63);
+  // The dossier's header, damage map, validation detail and package seal.
+  await expect(evidence(page).locator(".dossier-head")).toContainText("agriproof.evidence_package.v1");
+  await expect(evidence(page).locator(".dossier-head")).toContainText("VERIFIED");
+  await expect(section("Pixel-level damage").locator(".damage-map rect")).toHaveCount(400);
+  await expect(section("Parcel & land cover").getByRole("link", { name: /OpenStreetMap/ })).toHaveAttribute("href", /openstreetmap\.org/);
+  await section("Model validation").getByText(/^Metrics for every missingness pattern/).click();
+  await expect(section("Model validation").getByRole("table", { name: "Metrics for every missingness pattern" }).locator("tbody tr")).toHaveCount(6);
+  await expect(section("Model validation")).toContainText("crop-cutting experiment");
+  const seal = section("Assessment & package seal");
+  for (const text of ["request_fingerprint", "package_sha256", "Signature (HMAC-SHA256", "payload_sha256", "Canonicalization"]) {
+    await expect(seal).toContainText(text);
+  }
   await page.goto("/agri?demo=town");
   await expect(evidence(page).getByRole("region", { name: "Parcel & land cover" })).toContainText("Not cropland");
 });

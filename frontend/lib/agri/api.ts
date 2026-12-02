@@ -48,6 +48,9 @@ export interface PixelDamage {
   not_measured_pixel_groups?: ({ group: string; pixels: number; status: "NONE" } | (NotMeasured & { group: string; pixels: number }))[];
   grid: {
     crs: string;
+    width?: number;
+    height?: number;
+    pixel_size_m?: number;
     transform: [number, number, number, number, number, number];
     /** A damage %, "OUTSIDE_AOI", or "NOT_MEASURED:<reason>". */
     values_damage_pct: (number | string)[][];
@@ -59,6 +62,7 @@ export interface GroundTruth {
   ground_truth_loss_pct: number;
   predicted_loss_pct: number;
   absolute_error_pct_points: number;
+  signed_error_pct_points?: number;
   rmse_r2_nrmse: NotMeasured;
 }
 
@@ -113,9 +117,12 @@ export interface EvidenceDetails {
 
 export interface Evidence extends EvidenceDetails {
   case?: { case_id?: string; title?: string };
+  generated_at?: string;
+  schema_version?: string;
+  payload_sha256?: string;
   features: FeatureRow[];
   missingness: {
-    measured: number; not_measured: number; features_total: number;
+    measured: number; not_measured: number; features_total: number; missingness_rate?: number;
     by_group?: Record<string, { features: number; not_measured: number }>;
   };
   parcel_prediction: {
@@ -133,8 +140,9 @@ export interface Evidence extends EvidenceDetails {
     limitations?: string[];
     complete_feature_metrics: Metrics;
     request_pattern_metrics: Metrics & { imputed_features: string[] };
-    split: { method: string; test_locations: string[] };
-    definitions: { nrmse: string; mbe: string };
+    split: { method: string; test_locations: string[]; test_fraction_of_locations?: number; train_locations?: string[] };
+    definitions: { nrmse: string; mbe: string; units?: string };
+    metrics_by_missingness_pattern?: Record<string, Metrics>;
   };
   parcel_ground_truth_metrics: GroundTruth | NotMeasured;
   pixel_level_damage: PixelDamage | NotMeasured;
@@ -143,8 +151,15 @@ export interface Evidence extends EvidenceDetails {
 
 export interface Envelope {
   /** The package's SHA-256 and signature. Missing from stand-in replies in tests. */
-  integrity?: { package_sha256: string };
+  integrity?: {
+    package_sha256: string;
+    canonicalization?: string;
+    signature?: { algorithm: string; key_id: string; value: string };
+  };
+  /** The API's check when it served the package. */
+  verification?: { verified: boolean; checks?: Record<string, boolean> };
   package: {
+    package_type?: string;
     canonical_aoi: Aoi;
     evidence: Evidence;
     job: {
@@ -156,6 +171,7 @@ export interface Envelope {
       source: string;
       request_fingerprint: string;
       created_at?: string;
+      supersedes_job_id?: string;
     };
   };
 }

@@ -54,7 +54,8 @@ function Summary({ evidence }: { evidence: Evidence }) {
           {rainfall.status === "MEASURED" ? <>{signed(rainfall.value)}<Unit>%</Unit></> : <NotMeasuredBadge value={rainfall} />}
         </Tile>
       )}
-      <Tile label="Feature coverage" note={`${evidence.missingness.not_measured} NOT MEASURED`}>
+      <Tile label="Feature coverage" note={`${evidence.missingness.not_measured} NOT MEASURED (${fmt(100 * (evidence.missingness.missingness_rate
+        ?? evidence.missingness.not_measured / evidence.missingness.features_total), 1)}%)`}>
         {evidence.missingness.measured}<Unit>/ {evidence.missingness.features_total}</Unit>
       </Tile>
       <Tile label="Parcel ground-truth error" note={isNotMeasured(truth) ? "No field measurement" : "Vs supplied harvest loss"}>
@@ -110,7 +111,7 @@ function Validation({ evidence }: { evidence: Evidence }) {
       <div className="report-summary" data-testid="simulation-notice">
         <p><Tag tone="warn">Simulated labels</Tag></p>
         <p><strong>Calibration simulation notice: these metrics are NOT real-world field accuracy.</strong></p>
-        <p className="muted">Label provenance: {holdout.label_provenance}. {(holdout.limitations ?? []).join(" ")}</p>
+        <p className="muted">Label provenance: <code>{holdout.label_provenance}</code>. {(holdout.limitations ?? []).join(" ")}</p>
       </div>
       <p className="feature-group-head"><code>calibration_holdout_metrics</code></p>
       <table className="metric-table" aria-label="Held-out evaluation">
@@ -130,19 +131,48 @@ function Validation({ evidence }: { evidence: Evidence }) {
       <p className="fineprint">
         &ldquo;This request&rdquo; uses this assessment&apos;s missing features
         ({imputed.length ? `imputed: ${imputed.join(", ")}` : "no imputation"}). {holdout.split.method}. Held-out
-        districts: {holdout.split.test_locations.join(", ")}. NRMSE = {holdout.definitions.nrmse}. MBE = {holdout.definitions.mbe}.
+        locations: {holdout.split.test_locations.join(", ")}
+        {holdout.split.test_fraction_of_locations != null && ` (${fmt(holdout.split.test_fraction_of_locations * 100, 0)}% of locations)`}.
+        {holdout.split.train_locations?.length ? ` Training locations: ${holdout.split.train_locations.join(", ")}.` : ""}
+        {holdout.definitions.units && ` Units: ${holdout.definitions.units}.`} NRMSE: {holdout.definitions.nrmse}. MBE: {holdout.definitions.mbe}.
       </p>
+      {holdout.metrics_by_missingness_pattern && (
+        <details className="weather-table">
+          <summary>Metrics for every missingness pattern ({Object.keys(holdout.metrics_by_missingness_pattern).length})</summary>
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Metrics for every missingness pattern, scrolls sideways">
+          <table className="metric-table pattern-table" aria-label="Metrics for every missingness pattern">
+            <thead>
+              <tr><th scope="col">Pattern</th>{METRICS.map(([key, label]) => <th key={key} scope="col">{label.replace(/ \(.*\)/, "")}</th>)}</tr>
+            </thead>
+            <tbody>
+              {Object.entries(holdout.metrics_by_missingness_pattern).map(([name, m]) => (
+                <tr key={name}>
+                  <th scope="row"><code>{name}</code></th>
+                  {METRICS.map(([key]) => <td key={key}>{value(m[key])}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+          <p className="fineprint">MAE, RMSE and MBE in percentage points; NRMSE in %.</p>
+        </details>
+      )}
       <p className="feature-group-head"><code>parcel_ground_truth_metrics</code></p>
       {isNotMeasured(truth) ? (
         <div className="grid gap-1">
           <NotMeasuredBadge value={truth} />
           {truth.detail && <p className="muted">{truth.detail}</p>}
+          <p className="muted">
+            Supply <code>ground_truth_loss_pct</code> from a post-harvest crop-cutting experiment to compute it.
+          </p>
         </div>
       ) : (
         <Rows rows={[
           ["Ground-truth loss (supplied)", `${fmt(truth.ground_truth_loss_pct)}%`],
           ["Predicted loss", `${fmt(truth.predicted_loss_pct)}%`],
           ["Absolute error", `${fmt(truth.absolute_error_pct_points)} pp`],
+          ...(truth.signed_error_pct_points != null
+            ? [["Signed error (predicted − truth)", `${fmt(truth.signed_error_pct_points)} pp`] as [string, ReactNode]] : []),
           ["RMSE / R² / NRMSE", <NotMeasuredBadge key="nm" value={truth.rmse_r2_nrmse} />],
         ]} />
       )}
@@ -259,6 +289,26 @@ export default function EvidenceReport({ envelope, printed }: { envelope: Envelo
         <Tag>Sentinel-2 · Sentinel-1 · Open-Meteo</Tag>
         <Tag>{job.crop_type} (declared)</Tag>
       </div>
+      {/* The dossier's header: what this package is, when it was made, and whether it was intact when served. */}
+      <div className="report-summary dossier-head">
+        {evidence.case?.title && <p><strong>{evidence.case.title}</strong></p>}
+        <p className="muted">
+          {[envelope.package.package_type, evidence.schema_version].filter(Boolean).join(" · ")}
+          {evidence.generated_at && ` · generated ${evidence.generated_at.replace("T", " ").replace("+00:00", " UTC")}`}
+        </p>
+        {envelope.verification && (
+          <p className="flex flex-wrap items-center gap-2">
+            Package integrity
+            <Tag tone={envelope.verification.verified ? "good" : "bad"}>
+              {envelope.verification.verified ? "VERIFIED" : "VERIFICATION FAILED"}
+            </Tag>
+            <span className="muted">
+              SHA-256 recomputed and compared with the database record
+              {envelope.integrity?.signature && <>; HMAC key <code>{envelope.integrity.signature.key_id}</code></>}.
+            </span>
+          </p>
+        )}
+      </div>
       <Section title="Key metrics" icon={ChartBar}>
         <Summary evidence={evidence} />
         <PredictionNotes evidence={evidence} />
@@ -294,14 +344,21 @@ export default function EvidenceReport({ envelope, printed }: { envelope: Envelo
           <Integrity envelope={envelope} />
         </Section>
       )}
-      <Section title="Assessment" icon={Plant}>
+      <Section title="Assessment & package seal" icon={Plant}>
         <Rows rows={[
-          ["Job", <code key="id">{job.job_id}</code>],
+          ["Job", <span key="id"><code>{job.job_id}</code> · source {job.source}</span>],
+          ...(job.supersedes_job_id ? [["Supersedes", <code key="sup">{job.supersedes_job_id}</code>] as [string, ReactNode]] : []),
           ["Crop (declared)", job.crop_type],
           ["Baseline → target", `${job.baseline_date} → ${job.target_date}`],
           ["Area", `${fmt(job.aoi_area_ha, 2)} ha`],
-          ["Request fingerprint", <code key="fp">{job.request_fingerprint}</code>],
-          ...(printed && envelope.integrity ? [["Package SHA-256", <code key="sha">{envelope.integrity.package_sha256}</code>] as [string, ReactNode]] : []),
+          ["request_fingerprint", <code key="fp">{job.request_fingerprint}</code>],
+          ...(envelope.integrity ? [["package_sha256", <code key="sha">{envelope.integrity.package_sha256}</code>] as [string, ReactNode]] : []),
+          ...(envelope.integrity?.signature ? [[
+            `Signature (${envelope.integrity.signature.algorithm}, ${envelope.integrity.signature.key_id})`,
+            <code key="sig">{envelope.integrity.signature.value}</code>,
+          ] as [string, ReactNode]] : []),
+          ...(evidence.payload_sha256 ? [["Evidence payload_sha256", <code key="payload">{evidence.payload_sha256}</code>] as [string, ReactNode]] : []),
+          ...(envelope.integrity?.canonicalization ? [["Canonicalization", envelope.integrity.canonicalization] as [string, ReactNode]] : []),
         ]} />
       </Section>
       <Section title="Disclosures" icon={Info}>

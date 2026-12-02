@@ -49,6 +49,16 @@
   .metric-table thead th { border-top: 0; color: var(--muted-foreground); }
   .metric-table th:first-child { text-align: left; color: var(--muted-foreground); }
   .disclosures { display: grid; gap: 4px; padding-left: 16px; list-style: disc; }
+  .dossier-head { display: grid; gap: 6px; margin-bottom: 16px; overflow-wrap: anywhere; }
+  .damage-map { display: grid; gap: 8px; margin: 0; }
+  .damage-map svg { display: block; max-width: 100%; height: auto; }
+  .damage-map-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted-foreground); font-size: 11px; line-height: 14px; }
+  .damage-map-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
+  .damage-map-legend i.hatched { background: repeating-linear-gradient(45deg, var(--warning-soft) 0 2px, var(--warning-ink) 2px 3px); }
+  .table-scroll { overflow-x: auto; margin-top: 8px; scrollbar-width: thin; }
+  .pattern-table { min-width: 420px; }
+  .pattern-table th, .pattern-table td { padding-left: 8px; font-size: 11px; white-space: nowrap; }
+  .pattern-table th:first-child code { overflow-wrap: anywhere; }
   .audit-list { display: grid; }
   .audit-list li { display: grid; gap: 4px; padding: 8px 0; border-top: var(--hairline) solid var(--border); overflow-wrap: anywhere; }
   .audit-list li:first-child { border-top: 0; padding-top: 0; }

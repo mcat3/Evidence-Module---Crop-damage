@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight } from "@phosphor-icons/react";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { Rows } from "@/components/workspace/report";
 import Tag from "@/components/workspace/Tag";
@@ -9,7 +9,7 @@ import { showDay } from "@/lib/dates";
 import {
   isNotMeasured, type Acquisition, type Evidence, type NotMeasured, type PixelDamage, type WeatherDay,
 } from "@/lib/agri/api";
-import { fmt } from "@/lib/agri/format";
+import { DAMAGE_BINS, damageColor, fmt } from "@/lib/agri/format";
 import { NotMeasuredBadge } from "./NotMeasured";
 
 /*
@@ -28,7 +28,15 @@ export function ParcelDetails({ evidence, crop }: { evidence: Evidence; crop: st
   const grid = evidence.provenance?.pixel_groups;
   const landcover = evidence.landcover_check;
   const rows: [string, ReactNode][] = [];
-  if (centroid) rows.push(["Centroid", <span key="c" className="tabular-nums">{fmt(centroid.lat, 5)}° N, {fmt(centroid.lon, 5)}° E</span>]);
+  if (centroid) {
+    const osm = `https://www.openstreetmap.org/?mlat=${centroid.lat}&mlon=${centroid.lon}#map=16/${centroid.lat}/${centroid.lon}`;
+    rows.push(["Centroid", (
+      <span key="c" className="grid gap-1">
+        <span className="tabular-nums">{fmt(centroid.lat, 5)}° N, {fmt(centroid.lon, 5)}° E (WGS84)</span>
+        <a className="link muted" href={osm} target="_blank" rel="noopener noreferrer">Open in OpenStreetMap ↗</a>
+      </span>
+    )]);
+  }
   if (evidence.request?.aoi_area_ha != null) rows.push(["Area", `${fmt(evidence.request.aoi_area_ha, 3)} ha`]);
   if (grid?.aoi_pixels != null) {
     rows.push(["Analysis grid", <span key="g">{grid.aoi_pixels} px · {grid.pixel_size_m ?? 10} m{grid.analysis_crs && <> · <code>{grid.analysis_crs}</code></>}</span>]);
@@ -53,6 +61,47 @@ export function ParcelDetails({ evidence, crop }: { evidence: Evidence; crop: st
 
 // ---------------------------------------------------------------- the damage grid's numbers
 
+/** The dossier's damage map: one square per 10 m pixel, in the map's colours. Unmeasured pixels are hatched. */
+function DamageMap({ damage }: { damage: PixelDamage }) {
+  const hatch = useId().replaceAll(":", "");
+  const [hover, setHover] = useState<string | null>(null);
+  const rows = damage.grid.values_damage_pct;
+  const height = rows.length;
+  const width = Math.max(...rows.map((r) => r.length));
+  if (!height || !width) return null;
+  const cell = Math.max(4, Math.min(18, Math.floor(300 / Math.max(width, height))));
+  const label = (value: number | string, r: number, c: number) => (typeof value === "number"
+    ? `Row ${r + 1}, column ${c + 1}: ${value.toFixed(1)}% damage`
+    : `Row ${r + 1}, column ${c + 1}: NOT MEASURED (${value.split(":")[1] ?? value})`);
+  return (
+    <figure className="damage-map">
+      <figcaption className="muted" aria-live="polite">{hover ?? `${width} × ${height} pixels of ${damage.grid.pixel_size_m ?? 10} m. Point at a pixel for its value.`}</figcaption>
+      <svg viewBox={`0 0 ${width * cell} ${height * cell}`} width={width * cell} role="img"
+        aria-label="Per-pixel predicted damage; hatched pixels are NOT MEASURED" onPointerLeave={() => setHover(null)}>
+        <defs>
+          <pattern id={hatch} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="5" height="5" fill="var(--warning-soft)" />
+            <line x1="0" y1="0" x2="0" y2="5" stroke="var(--warning-ink)" strokeWidth="2" />
+          </pattern>
+        </defs>
+        {rows.flatMap((values, r) => values.map((value, c) => value !== "OUTSIDE_AOI" && (
+          <rect key={`${r}-${c}`} x={c * cell + 0.5} y={r * cell + 0.5} width={cell - 1} height={cell - 1} rx={1.5}
+            fill={typeof value === "number" ? damageColor(value) : `url(#${hatch})`}
+            onPointerEnter={() => setHover(label(value, r, c))}>
+            <title>{label(value, r, c)}</title>
+          </rect>
+        )))}
+      </svg>
+      <div className="damage-map-legend">
+        {DAMAGE_BINS.map(([from, to, color]) => (
+          <span key={from}><i style={{ background: color }} aria-hidden />{from}–{Math.min(to, 100)}%</span>
+        ))}
+        <span><i className="hatched" aria-hidden />NOT MEASURED</span>
+      </div>
+    </figure>
+  );
+}
+
 export function DamageStats({ damage }: { damage: PixelDamage | NotMeasured }) {
   if (isNotMeasured(damage)) {
     return (
@@ -72,7 +121,12 @@ export function DamageStats({ damage }: { damage: PixelDamage | NotMeasured }) {
       ? <span key={group.group} className="grid gap-1">{group.pixels} px <NotMeasuredBadge value={group} /></span>
       : `${group.pixels} px (none)`]);
   }
-  return rows.length ? <Rows rows={rows} /> : <p className="muted">The grid&apos;s summary isn&apos;t in this package.</p>;
+  return (
+    <>
+      <DamageMap damage={damage} />
+      {rows.length ? <Rows rows={rows} /> : <p className="muted">The grid&apos;s summary isn&apos;t in this package.</p>}
+    </>
+  );
 }
 
 // ---------------------------------------------------------------- NOT MEASURED audit
