@@ -1,6 +1,6 @@
 "use client";
 
-import { Info, Search } from "lucide-react";
+import { Info, MagnifyingGlass } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { Button, Note, Spinner } from "@/components/common";
@@ -74,7 +74,7 @@ export default function Visualization({ list, error, onRetry, source, unavailabl
   return (
     <>
       <label className="index-search">
-        <Search aria-hidden />
+        <MagnifyingGlass aria-hidden />
         <input type="search" aria-label="Search indices" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </label>
       <p className="muted">

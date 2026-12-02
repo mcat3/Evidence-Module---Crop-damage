@@ -1,5 +1,6 @@
-import { ScanSearch } from "lucide-react";
 
+
+import { MagnifyingGlassPlus } from "@phosphor-icons/react";
 import { Button, Note, Spinner } from "@/components/common";
 import RunCard from "./RunCard";
 import type { Runs } from "./useAoiResults";
@@ -28,7 +29,7 @@ export default function RunsPanel({ name, size, list, onMap, chosen, onChoose, u
         </span>
         {!unavailable && (
           // Labelled, because it's the only way to start an analysis, and grey, not blue (both the user's choice).
-          <Button variant="secondary" size="sm" icon={<ScanSearch aria-hidden />} aria-haspopup="dialog" onClick={(e) => onAnalyse(e.currentTarget)}>
+          <Button variant="secondary" size="sm" icon={<MagnifyingGlassPlus aria-hidden />} aria-haspopup="dialog" onClick={(e) => onAnalyse(e.currentTarget)}>
             Run analysis
           </Button>
         )}

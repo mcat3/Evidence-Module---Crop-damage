@@ -1,7 +1,8 @@
 "use client";
 
+import { type Icon as PhosphorIcon, Minus, PencilSimple, Plus, Polygon, Square, Stack, Trash } from "@phosphor-icons/react";
 import type { Feature, FeatureCollection, Geometry, Position } from "geojson";
-import { Layers, Minus, Pencil, Pentagon, Plus, Square, Trash2, type LucideIcon } from "lucide-react";
+
 import { Popup, type Map as MapLibreMap, type MapLayerMouseEvent } from "maplibre-gl";
 import proj4 from "proj4";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -114,7 +115,7 @@ function DamageLegend() {
 }
 
 function MapButton({ label, icon: Icon, pressed, disabled, onClick }: {
-  label: string; icon: LucideIcon; pressed?: boolean; disabled: boolean; onClick: () => void;
+  label: string; icon: PhosphorIcon; pressed?: boolean; disabled: boolean; onClick: () => void;
 }) {
   return (
     <Button type="button" variant="outline" size="icon-sm" aria-label={label} title={label} aria-pressed={pressed}
@@ -132,7 +133,7 @@ function LayersMenu({ basemap, onBasemap, hidden, onToggle }: {
     <Popover>
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" size="icon-sm" aria-label="Map layers" title="Map layers" className="bg-popover">
-          <Layers className="size-(--icon-lg)" aria-hidden />
+          <Stack className="size-(--icon-lg)" aria-hidden />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="grid w-auto gap-2 rounded-md p-3 text-xs">
@@ -203,10 +204,10 @@ export default function AgriMap({ aoi, loadedAoi, duplicateAoi, damage, onAoiCha
         <MapButton label="Zoom in" icon={Plus} disabled={!map} onClick={() => zoomBy(1)} />
         <MapButton label="Zoom out" icon={Minus} disabled={!map} onClick={() => zoomBy(-1)} />
         <MapButton label="Draw rectangle" icon={Square} pressed={tool === "rectangle"} disabled={!map} onClick={() => draw("rectangle")} />
-        <MapButton label="Draw polygon" icon={Pentagon} pressed={tool === "polygon"} disabled={!map} onClick={() => draw("polygon")} />
-        <MapButton label="Edit area" icon={Pencil} pressed={editing} disabled={!map || !showAoi}
+        <MapButton label="Draw polygon" icon={Polygon} pressed={tool === "polygon"} disabled={!map} onClick={() => draw("polygon")} />
+        <MapButton label="Edit area" icon={PencilSimple} pressed={editing} disabled={!map || !showAoi}
           onClick={() => { setTool("off"); setEditing(!editing); }} />
-        <MapButton label="Remove area" icon={Trash2} disabled={!map || !showAoi}
+        <MapButton label="Remove area" icon={Trash} disabled={!map || !showAoi}
           onClick={() => { setTool("off"); setEditing(false); onAoiChange(null); }} />
       </div>
       <div className="agri-map-layers">

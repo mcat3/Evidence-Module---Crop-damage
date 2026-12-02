@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar, Cloud, Info, Satellite, SquareDashed } from "lucide-react";
+import { CalendarBlank, Cloud, Info, Planet, Selection } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { showDay } from "@/lib/mining/aois";
@@ -36,9 +36,9 @@ function Scene({ scene, shown }: { scene: SceneItem; shown: boolean }) {
         </span>
       </button>
       <div className="scene-facts">
-        <Fact Icon={Calendar} label="Date">{date}{scene.role && ` · ${scene.role}`}</Fact>
-        <Fact Icon={Satellite} label="Satellite">{scene.satellite}</Fact>
-        <Fact Icon={SquareDashed} label="Area">{scene.size}</Fact>
+        <Fact Icon={CalendarBlank} label="Date">{date}{scene.role && ` · ${scene.role}`}</Fact>
+        <Fact Icon={Planet} label="Satellite">{scene.satellite}</Fact>
+        <Fact Icon={Selection} label="Area">{scene.size}</Fact>
         {scene.cloud !== null && <Fact Icon={Cloud} label="Cloud cover">{scene.cloud.toFixed(2)}%</Fact>}
         <button type="button" className="scene-info job-fact" onClick={scene.onInfo} aria-label={`View more info, ${date}`}>
           <Info aria-hidden /> View more info

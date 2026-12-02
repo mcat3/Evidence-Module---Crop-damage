@@ -1,5 +1,6 @@
-import { X } from "lucide-react";
 
+
+import { X } from "@phosphor-icons/react";
 import { Button, Select, Slider } from "@/components/common";
 import { defaultFilters } from "@/lib/mining/explore";
 import IconButton from "../IconButton";

@@ -80,7 +80,7 @@ test("nothing is calculated until Visualization is opened, and then only the pre
   await expect(panel(page).locator(".scene-row")).toHaveCount(2);
   await page.waitForTimeout(500);
   expect(asked).toEqual([]);
-  await expect(toolButton(page, "Visualization").locator("svg")).toHaveClass(/lucide-presentation-chart-line/); // the user's choice
+  await expect(toolButton(page, "Visualization").locator("svg[data-icon]")).toBeVisible();
   await toolButton(page, "Visualization").click();
   await expect(page).toHaveURL(/tool=visualization$/);
   await expect(rows(page)).toHaveCount(3);

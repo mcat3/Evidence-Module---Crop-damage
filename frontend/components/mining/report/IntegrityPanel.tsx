@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, FileJson, FileText, ShieldCheck } from "lucide-react";
+import { DownloadSimple, FileCode, FileText, ShieldCheck } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { Button } from "@/components/common";
@@ -121,17 +121,17 @@ export default function IntegrityPanel({ job }: { job: Job }) {
               <strong>{result.report_pages ? `${result.report_pages}-Page ` : ""}PDF Audit Dossier</strong>
               <small>{bytes(pdf.bytes)} · SHA-256 {pdf.sha256.slice(0, 10)}…</small>
             </span>
-            <Download aria-hidden />
+            <DownloadSimple aria-hidden />
           </a>
         )}
         {json && (
           <a className="download" href={artifactUrl(job.id, jsonName, true)} download>
-            <FileJson aria-hidden />
+            <FileCode aria-hidden />
             <span className="dl-text">
               <strong>Evidence JSON</strong>
               <small>{bytes(json.bytes)} · SHA-256 {json.sha256.slice(0, 10)}…</small>
             </span>
-            <Download aria-hidden />
+            <DownloadSimple aria-hidden />
           </a>
         )}
       </div>

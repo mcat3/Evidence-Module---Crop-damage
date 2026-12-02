@@ -1,5 +1,6 @@
-import { X } from "lucide-react";
 
+
+import { X } from "@phosphor-icons/react";
 import { Spinner } from "@/components/common";
 import type { SpectralIndex } from "@/lib/mining/visualize";
 import IconButton from "../IconButton";

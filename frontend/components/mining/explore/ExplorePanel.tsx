@@ -1,6 +1,6 @@
 "use client";
 
-import { Upload } from "lucide-react";
+import { UploadSimple } from "@phosphor-icons/react";
 import { useCallback, useMemo, useRef } from "react";
 
 import { Button, Note, Spinner } from "@/components/common";
@@ -69,7 +69,7 @@ export default function ExplorePanel({ explore, tool, onTool, onUpload, onOpenAo
                 <Icon aria-hidden />
               </IconButton>
             ))}
-            <IconButton label="Upload" onClick={onUpload}><Upload aria-hidden /></IconButton>
+            <IconButton label="Upload" onClick={onUpload}><UploadSimple aria-hidden /></IconButton>
           </div>
         </div>
       )}

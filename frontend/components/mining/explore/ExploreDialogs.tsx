@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy } from "lucide-react";
+import { Check, Copy } from "@phosphor-icons/react";
 import { useRef, useState, type ReactNode } from "react";
 
 import { Button, Input, Note } from "@/components/common";

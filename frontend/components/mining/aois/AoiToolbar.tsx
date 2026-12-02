@@ -1,5 +1,6 @@
-import { CircleHelp, ListFilter } from "lucide-react";
 
+
+import { FunnelSimple, Question } from "@phosphor-icons/react";
 import { Button, Select, Slider } from "@/components/common";
 import DatePicker from "@/components/DatePicker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -15,7 +16,7 @@ function Filter({ filters, onChange }: { filters: AoiFilters; onChange: (filters
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={on ? "Filter (on)" : "Filter"} icon={<ListFilter aria-hidden />}>
+        <Button variant="ghost" size="sm" aria-label={on ? "Filter (on)" : "Filter"} icon={<FunnelSimple aria-hidden />}>
           Filter {on && <span className="size-1.5 rounded-full bg-primary" aria-hidden />}
         </Button>
       </PopoverTrigger>
@@ -55,7 +56,7 @@ export default function AoiToolbar({ filters, onFilters }: {
       <div className="actions">
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="sm" icon={<CircleHelp aria-hidden />}>How it works</Button>
+            <Button variant="ghost" size="sm" icon={<Question aria-hidden />}>How it works</Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="grid w-80 gap-2 p-4 text-xs" aria-label="How it works">
             <strong className="font-medium">Mining activity, measured and sealed.</strong>

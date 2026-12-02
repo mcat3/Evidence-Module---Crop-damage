@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar, Check, Cloud, Copy, EllipsisVertical, ImageDown, Info, Satellite, SquareDashed, X } from "lucide-react";
+import { CalendarBlank, Check, Cloud, Copy, DotsThreeVertical, Export, Info, Planet, Selection, X } from "@phosphor-icons/react";
 import { memo } from "react";
 
 import { MENU_ITEM } from "@/components/common";
@@ -26,30 +26,30 @@ export default memo(function ImageRow({ image, marked, ticked, removable, canCre
   const label = `${image.platform}, ${imageDate(image)}`;
   return (
     <li className="image-row">
-      <ImageCard picture={image.thumbnail} badge={ticked && <span className="image-tick"><Check aria-hidden /></span>}
+      <ImageCard picture={image.thumbnail} badge={ticked && <span className="image-tick"><Check weight="bold" aria-hidden /></span>}
         aria-pressed={marked} title={image.id} onClick={() => onAction("choose", image)}>
-        <Fact Icon={Calendar} label="Date">{imageDate(image)}</Fact>
-        <Fact Icon={Satellite} label="Satellite">{image.platform}</Fact>
+        <Fact Icon={CalendarBlank} label="Date">{imageDate(image)}</Fact>
+        <Fact Icon={Planet} label="Satellite">{image.platform}</Fact>
         {image.cloud !== null && <Fact Icon={Cloud} label="Cloud coverage">{measure(image.cloud, "%")}</Fact>}
       </ImageCard>
       {removable && (
         <button type="button" className="image-remove" aria-label={`Remove ${label}`} title="Remove"
           onClick={() => onAction("remove", image)}>
-          <X aria-hidden />
+          <X weight="bold" aria-hidden />
         </button>
       )}
       <DropdownMenu>
         <DropdownMenuTrigger className="image-menu" aria-label={`More for ${label}`}>
-          <EllipsisVertical aria-hidden />
+          <DotsThreeVertical aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem className={MENU_ITEM} onSelect={() => onAction("copy", image)}><Copy aria-hidden /> Copy image ID</DropdownMenuItem>
           <DropdownMenuItem className={MENU_ITEM} onSelect={() => onAction("export", image)}>
-            <ImageDown aria-hidden /> {cropped ? "Export cropped image" : "Export thumbnail as JPG"}
+            <Export aria-hidden /> {cropped ? "Export cropped image" : "Export thumbnail as JPG"}
           </DropdownMenuItem>
           <DropdownMenuItem className={MENU_ITEM} disabled={!canCreateArea || image.geometry?.type !== "Polygon"}
             onSelect={() => onAction("create-area", image)}>
-            <SquareDashed aria-hidden /> Create AOI
+            <Selection aria-hidden /> Create AOI
           </DropdownMenuItem>
           <DropdownMenuItem className={MENU_ITEM} onSelect={() => onAction("info", image)}><Info aria-hidden /> View more information</DropdownMenuItem>
         </DropdownMenuContent>

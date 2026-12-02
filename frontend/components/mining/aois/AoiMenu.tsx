@@ -1,5 +1,6 @@
-import { Compass, EllipsisVertical, Ellipsis, FolderOpen, Link as LinkIcon, Trash2 } from "lucide-react";
 
+
+import { Compass, DotsThree, DotsThreeVertical, FolderOpen, Link as LinkIcon, Trash } from "@phosphor-icons/react";
 import { MENU_ITEM } from "@/components/common";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -22,7 +23,7 @@ export interface AoiActions {
 export default function AoiMenu({ kind, id, name, isDemo, inTable, actions }: {
   kind: AoiKind; id: string; name: string; isDemo?: boolean; inTable?: boolean; actions: AoiActions;
 }) {
-  const Icon = inTable ? EllipsisVertical : Ellipsis;
+  const Icon = inTable ? DotsThreeVertical : DotsThree;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="tool-button" aria-label={`More for ${name}`}><Icon aria-hidden /></DropdownMenuTrigger>
@@ -38,7 +39,7 @@ export default function AoiMenu({ kind, id, name, isDemo, inTable, actions }: {
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" className={MENU_ITEM} onSelect={() => actions.onDelete(kind, id, name)}>
-              <Trash2 aria-hidden /> Delete…
+              <Trash aria-hidden /> Delete…
             </DropdownMenuItem>
           </>
         )}

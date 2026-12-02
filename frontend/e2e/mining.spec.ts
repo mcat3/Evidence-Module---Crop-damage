@@ -176,7 +176,7 @@ test("swipe and layers change the map", async ({ page }) => {
   const bar = (await page.locator(".swipe-bar").boundingBox())!;
   expect(bar.width).toBe(1);
   expect((await page.locator(".swipe-grip").boundingBox())!.width).toBe(32);
-  await expect(page.locator(".swipe-grip svg.lucide-grip-vertical")).toBeVisible();
+  await expect(page.locator(".swipe-grip svg[data-icon]")).toBeVisible();
   await expect(page.locator(".swipe-label")).toHaveText(["Baseline1 Mar 2021", "Target29 Feb 2024"]); // dates as elsewhere
   const [left, right] = [(await page.locator(".swipe-label").first().boundingBox())!, (await page.locator(".swipe-label").last().boundingBox())!];
   expect([left.height, right.height]).toEqual([24, 24]);
@@ -256,7 +256,7 @@ test("the top bar names the open section, or links back from an open AOI", async
 
 test("icons are small, their buttons stay easy to click, and the icon strip has no divider", async ({ page }) => {
   const check = async (where: string) => {
-    const widths = await page.locator(".mining-app svg.lucide:visible").evaluateAll((all) => all.map((i) => i.getBoundingClientRect().width));
+    const widths = await page.locator(".mining-app svg[data-icon]:visible").evaluateAll((all) => all.map((i) => i.getBoundingClientRect().width));
     expect(widths.length).toBeGreaterThan(0);
     expect(widths.filter((width) => ![12, 15, 16].includes(Math.round(width * 10) / 10)), where).toEqual([]);
   };

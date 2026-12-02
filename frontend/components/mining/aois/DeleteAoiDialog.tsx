@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Trash } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { Button } from "@/components/common";
@@ -57,7 +57,7 @@ export default function DeleteAoiDialog({ target, onClose, onDelete }: {
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={close} disabled={busy}>Cancel</Button>
-          <Button variant="destructive" icon={<Trash2 aria-hidden />} loading={busy} onClick={() => void confirm()}>Delete</Button>
+          <Button variant="destructive" icon={<Trash aria-hidden />} loading={busy} onClick={() => void confirm()}>Delete</Button>
         </div>
       </DialogContent>
     </Dialog>

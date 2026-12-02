@@ -1,5 +1,6 @@
-import { Calendar, CircleX, Columns2, History, LoaderCircle, Satellite } from "lucide-react";
 
+
+import { CalendarBlank, CircleNotch, ClockCounterClockwise, Columns, Planet, XCircle } from "@phosphor-icons/react";
 import { Spinner } from "@/components/common";
 import { satelliteName, showDay, statusOf } from "@/lib/mining/aois";
 import { artifactUrl, type JobSummary } from "@/lib/mining/api";
@@ -26,16 +27,16 @@ export default function RunCard({ run, onMap, chosen, onOpen }: {
   return (
     <li className="image-row run-row">
       <ImageCard picture={status === "finished" ? artifactUrl(run.id, "target_landcover.png") : null}
-        placeholder={status === "failed" ? <CircleX aria-hidden /> : <Spinner />} badge={onMap && <span className="run-badge">On map</span>}
+        placeholder={status === "failed" ? <XCircle aria-hidden /> : <Spinner />} badge={onMap && <span className="run-badge">On map</span>}
         data-run={run.id} title={`Started ${started(run.created_at)} UTC`} aria-current={onMap || undefined} aria-pressed={chosen} onClick={onOpen}>
-        <Fact Icon={Calendar} label="Target date">{showDay(run.target_date)}</Fact>
-        <Fact Icon={Columns2} label="Baseline">{run.baseline_date ? `vs ${showDay(run.baseline_date)}` : "No baseline"}</Fact>
-        {status === "finished" ? satellite && <Fact Icon={Satellite} label="Satellite">{satellite}</Fact> : (
+        <Fact Icon={CalendarBlank} label="Target date">{showDay(run.target_date)}</Fact>
+        <Fact Icon={Columns} label="Baseline">{run.baseline_date ? `vs ${showDay(run.baseline_date)}` : "No baseline"}</Fact>
+        {status === "finished" ? satellite && <Fact Icon={Planet} label="Satellite">{satellite}</Fact> : (
           <span className="run-status" data-status={status}>
-            <Fact Icon={status === "failed" ? CircleX : LoaderCircle} label="Status">{status === "failed" ? "Failed" : "In progress"}</Fact>
+            <Fact Icon={status === "failed" ? XCircle : CircleNotch} label="Status">{status === "failed" ? "Failed" : "In progress"}</Fact>
           </span>
         )}
-        <Fact Icon={History} label="Started (UTC)">{started(run.created_at)}</Fact>
+        <Fact Icon={ClockCounterClockwise} label="Started (UTC)">{started(run.created_at)}</Fact>
       </ImageCard>
     </li>
   );

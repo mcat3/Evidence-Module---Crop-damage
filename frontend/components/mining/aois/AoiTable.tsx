@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowUp, ChevronsUpDown, CircleCheck, CircleX, LoaderCircle } from "lucide-react";
+
+import { ArrowDown, ArrowUp, CaretUpDown, CheckCircle, CircleNotch, XCircle } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
 import { Badge } from "@/components/common";
@@ -10,9 +11,9 @@ import {
 import AoiMenu, { type AoiActions } from "./AoiMenu";
 
 const STATUS_ICONS = {
-  finished: <CircleCheck className="fill-success text-background" aria-hidden />,
-  active: <LoaderCircle className="animate-spin text-primary" aria-hidden />,
-  failed: <CircleX className="fill-destructive text-background" aria-hidden />,
+  finished: <CheckCircle weight="fill" className="text-success" aria-hidden />,
+  active: <CircleNotch className="animate-spin text-primary" aria-hidden />,
+  failed: <XCircle weight="fill" className="text-destructive" aria-hidden />,
 };
 
 function Status({ row }: { row: AoiRow }) {
@@ -38,7 +39,7 @@ function SortableHead({ column, sort, onSort, children }: {
   column: SortKey; sort: Sort; onSort: (sort: Sort) => void; children: ReactNode;
 }) {
   const sorted = sort.by === column;
-  const Icon = !sorted ? ChevronsUpDown : sort.descending ? ArrowDown : ArrowUp;
+  const Icon = !sorted ? CaretUpDown : sort.descending ? ArrowDown : ArrowUp;
   return (
     <TableHead aria-sort={sorted ? (sort.descending ? "descending" : "ascending") : undefined}>
       <button type="button" className="aoi-sort" onClick={() => onSort(nextSort(sort, column))}>

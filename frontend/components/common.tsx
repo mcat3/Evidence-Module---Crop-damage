@@ -1,8 +1,9 @@
 /** Small building blocks used by both apps, made from the shadcn/ui components in components/ui. */
 "use client";
 
+import { CircleNotch } from "@phosphor-icons/react";
 import { cn } from "cn";
-import { LoaderCircle } from "lucide-react";
+
 import Link from "next/link";
 import { useId, type ComponentProps, type ReactNode } from "react";
 
@@ -18,7 +19,7 @@ import { Slider as UiSlider } from "@/components/ui/slider";
 import { Table as UiTable } from "@/components/ui/table";
 
 export function Spinner() {
-  return <LoaderCircle className="size-(--icon-sm) shrink-0 animate-spin" aria-hidden />;
+  return <CircleNotch className="size-(--icon-sm) shrink-0 animate-spin" aria-hidden />;
 }
 
 interface ButtonLook {

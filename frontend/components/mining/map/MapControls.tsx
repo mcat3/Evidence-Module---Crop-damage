@@ -1,6 +1,6 @@
 "use client";
 
-import { Map as MapIcon, Minus, Plus, Scan } from "lucide-react";
+import { MapTrifold, Minus, Plus, Scan } from "@phosphor-icons/react";
 import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 import { useEffect, useState } from "react";
 
@@ -35,7 +35,7 @@ export default function MapControls({ map, basemap, onBasemap, onFit }: {
       <div className="map-controls" role="group" aria-label="Map controls">
         <Popover>
           <PopoverTrigger asChild>
-            <button type="button" className="map-button" aria-label="Background map" title="Background map"><MapIcon aria-hidden /></button>
+            <button type="button" className="map-button" aria-label="Background map" title="Background map"><MapTrifold aria-hidden /></button>
           </PopoverTrigger>
           <PopoverContent side="left" align="start" sideOffset={8} className="flex w-auto gap-2 rounded-md p-2">
             {(Object.keys(LABELS) as Basemap[]).map((id) => (

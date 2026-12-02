@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpDown, ListFilter, Search } from "lucide-react";
+import { ArrowsDownUp, FunnelSimple, MagnifyingGlass } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -69,7 +69,7 @@ function SortMenu<T extends string>({ value, options, onChange }: {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" className="tool-button" aria-label={`Sort: ${options[value]}`} title="Sort">
-          <ArrowUpDown aria-hidden />
+          <ArrowsDownUp aria-hidden />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -696,7 +696,7 @@ export default function Dashboard() {
               <SortMenu<ImageSort> value={explore.sort} options={IMAGE_SORTS} onChange={explore.setSort} />
               <IconButton className="tool-button" label="Filters" aria-expanded={imageFiltersOpen}
                 aria-controls="explore-filters" onClick={() => setImageFilters(!imageFiltersOpen)}>
-                <ListFilter className="size-(--icon-lg)" aria-hidden />
+                <FunnelSimple className="size-(--icon-lg)" aria-hidden />
               </IconButton>
             </div>
           </div>
@@ -741,7 +741,7 @@ export default function Dashboard() {
 
           {exploring && explore.moved && drawTool === "off" && (
             <div className="map-search">
-              <Button variant="outline" className="text-xs tracking-normal" icon={<Search className="size-(--icon-lg)" aria-hidden />} onClick={explore.searchView}>Search this area</Button>
+              <Button variant="outline" className="text-xs tracking-normal" icon={<MagnifyingGlass className="size-(--icon-lg)" aria-hidden />} onClick={explore.searchView}>Search this area</Button>
             </div>
           )}
           {layersShown && result && (

@@ -1,4 +1,5 @@
-import { X } from "lucide-react";
+
+import { X } from "@phosphor-icons/react";
 import type { CSSProperties } from "react";
 
 import { Button, Checkbox, Select, Slider } from "@/components/common";

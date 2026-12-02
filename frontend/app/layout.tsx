@@ -1,6 +1,7 @@
 import "@fontsource-variable/inter";
 import type { Metadata, Viewport } from "next";
 
+import IconStyle from "@/components/IconStyle";
 import SiteHeader from "@/components/SiteHeader";
 import UpdateNotice from "@/components/UpdateNotice";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -19,11 +20,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <a className="skip-link" href="#content">Skip to content</a>
-        <TooltipProvider delayDuration={300}>
-          <SiteHeader />
-          <div id="content" tabIndex={-1}>{children}</div>
-          <UpdateNotice />
-        </TooltipProvider>
+        <IconStyle>
+          <TooltipProvider delayDuration={300}>
+            <SiteHeader />
+            <div id="content" tabIndex={-1}>{children}</div>
+            <UpdateNotice />
+          </TooltipProvider>
+        </IconStyle>
       </body>
     </html>
   );

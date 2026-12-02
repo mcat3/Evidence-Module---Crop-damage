@@ -1,7 +1,8 @@
 "use client";
 
+import { CalendarBlank } from "@phosphor-icons/react";
 import { format } from "date-fns";
-import { Calendar as CalendarIcon } from "lucide-react";
+
 import { useState } from "react";
 import type { DateRange } from "react-day-picker";
 
@@ -34,7 +35,7 @@ export default function DateRangePicker({ start, end, onChange }: {
     <Popover open={open} onOpenChange={(next) => { setOpen(next); setFirst(null); }}>
       <PopoverTrigger asChild>
         <Button variant="outline" className="w-full justify-between text-xs tracking-normal tabular-nums" aria-label={`Date range: ${text}`}>
-          {text} <CalendarIcon className="text-muted-foreground" aria-hidden />
+          {text} <CalendarBlank className="text-muted-foreground" aria-hidden />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-0" aria-label="Choose dates">

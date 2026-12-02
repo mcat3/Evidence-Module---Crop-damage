@@ -1,6 +1,6 @@
 "use client";
 
-import { Layers, X } from "lucide-react";
+import { Stack, X } from "@phosphor-icons/react";
 import { useEffect, useRef } from "react";
 
 import { Button, Note, Spinner } from "@/components/common";
@@ -64,7 +64,7 @@ export default function ResultsSidebar({ id, status, job, takeFocus, layers, onO
         <div className="sidebar-tools">
           {layers && (
             <IconButton className="tool-button" label="Layers" aria-expanded={layers.open} aria-controls="layer-settings" onClick={layers.onToggle}>
-              <Layers className="size-(--icon-lg)" aria-hidden />
+              <Stack className="size-(--icon-lg)" aria-hidden />
             </IconButton>
           )}
           <IconButton label="Close results" onClick={onClose}><X aria-hidden /></IconButton>

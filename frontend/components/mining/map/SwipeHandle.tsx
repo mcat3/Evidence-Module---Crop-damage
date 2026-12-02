@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, GripVertical } from "lucide-react";
+import { CaretLeft, CaretRight, DotsSixVertical } from "@phosphor-icons/react";
 import { useRef } from "react";
 
 import { showDay } from "@/lib/mining/aois";
@@ -26,10 +26,10 @@ export default function SwipeHandle({ ratio, onChange, left, right }: Props) {
   return (
     <div className="swipe" ref={root} aria-hidden={false}>
       <div className="swipe-label swipe-label-left" style={{ right: `calc(${(1 - ratio) * 100}% + 18px)` }}>
-        <ChevronLeft aria-hidden /><strong>{left.role}</strong><span>{showDay(left.date)}</span>
+        <CaretLeft aria-hidden /><strong>{left.role}</strong><span>{showDay(left.date)}</span>
       </div>
       <div className="swipe-label swipe-label-right" style={{ left: `calc(${ratio * 100}% + 18px)` }}>
-        <strong>{right.role}</strong><span>{showDay(right.date)}</span><ChevronRight aria-hidden />
+        <strong>{right.role}</strong><span>{showDay(right.date)}</span><CaretRight aria-hidden />
       </div>
       <div
         className="swipe-bar"
@@ -54,7 +54,7 @@ export default function SwipeHandle({ ratio, onChange, left, right }: Props) {
         }}
       >
         <div className="swipe-grip">
-          <GripVertical aria-hidden />
+          <DotsSixVertical aria-hidden />
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
-import { Download, FileJson } from "lucide-react";
+
+import { DownloadSimple, FileCode } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
 import { areaBounds, areaGeoJSON, saveFile, type Area } from "@/lib/mining/explore";
@@ -25,10 +26,10 @@ export default function Overview({ id, name, area, rows }: {
       ]} />
       {area && (
         <div className="aoi-file">
-          <FileJson aria-hidden /> GeoJSON
+          <FileCode aria-hidden /> GeoJSON
           <IconButton label="Download GeoJSON" className="ml-auto"
             onClick={() => saveFile(new Blob([areaGeoJSON(area, name)], { type: "application/geo+json" }), "aoi.geojson")}>
-            <Download aria-hidden />
+            <DownloadSimple aria-hidden />
           </IconButton>
         </div>
       )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Compass, Map as MapIcon, PanelLeftClose, PanelLeftOpen, Pickaxe, Sprout, type LucideIcon } from "lucide-react";
+import { Compass, type Icon as PhosphorIcon, MapTrifold, Plant, Shovel, SidebarSimple } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
@@ -8,9 +8,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 export type Section = "explore" | "aois";
 
-export const SECTIONS: { id: Section; label: string; Icon: LucideIcon }[] = [
+export const SECTIONS: { id: Section; label: string; Icon: PhosphorIcon }[] = [
   { id: "explore", label: "Explore", Icon: Compass },
-  { id: "aois", label: "AOIs", Icon: MapIcon },
+  { id: "aois", label: "AOIs", Icon: MapTrifold },
 ];
 
 const KEYS: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
@@ -57,15 +57,15 @@ export default function Rail({ section, open, onSelect, onToggle }: {
         ))}
       </div>
       <nav className="rail-apps" aria-label="Apps">
-        <Tip label="Agri"><Link href="/agri" className="rail-item" aria-label="Agri"><Sprout aria-hidden /></Link></Tip>
+        <Tip label="Agri"><Link href="/agri" className="rail-item" aria-label="Agri"><Plant aria-hidden /></Link></Tip>
         <Tip label="Mining">
-          <Link href="/mining" className="rail-item" aria-label="Mining" aria-current="page"><Pickaxe aria-hidden /></Link>
+          <Link href="/mining" className="rail-item" aria-label="Mining" aria-current="page"><Shovel aria-hidden /></Link>
         </Tip>
       </nav>
       {onToggle && <Tip label={toggleLabel}>
         <button type="button" className="rail-item" aria-label={toggleLabel} aria-expanded={open}
           aria-controls="mining-sidebar" onClick={onToggle}>
-          {open ? <PanelLeftClose aria-hidden /> : <PanelLeftOpen aria-hidden />}
+          <SidebarSimple aria-hidden />
         </button>
       </Tip>}
     </div>

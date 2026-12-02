@@ -1,19 +1,17 @@
-import {
-  Columns2, Download, Image as ImageIcon, History, Info, PanelRightClose, RectangleHorizontal, SquareSplitHorizontal, type LucideIcon,
-} from "lucide-react";
+
+import { ClockCounterClockwise, Columns, DownloadSimple, type Icon as PhosphorIcon, Image as ImageIcon, Info, PresentationChart, Rectangle, SidebarSimple, SquareSplitHorizontal } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
 import { MENU_ITEM } from "@/components/common";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { COMPARE_LABELS, TOOLS, type CompareMode, type Tool } from "@/lib/mining/aois";
 import IconButton, { MAP_BUTTON } from "../IconButton";
-import { PresentationChartLine } from "../icons";
 
-const ICONS: Record<Tool, LucideIcon> = {
-  overview: Info, scenes: ImageIcon, visualization: PresentationChartLine,
+const ICONS: Record<Tool, PhosphorIcon> = {
+  overview: Info, scenes: ImageIcon, visualization: PresentationChart,
 };
-const MODE_ICONS: Record<CompareMode, LucideIcon> = {
-  single: RectangleHorizontal, swipe: SquareSplitHorizontal, timeline: History,
+const MODE_ICONS: Record<CompareMode, PhosphorIcon> = {
+  single: Rectangle, swipe: SquareSplitHorizontal, timeline: ClockCounterClockwise,
 };
 
 /** The buttons on the right of an open AOI, and the panel for the chosen one. Choosing it again closes the panel. */
@@ -43,7 +41,7 @@ export default function AoiDetail({ id, tools, tool, onTool, compare, download, 
         })}
         {compare && (
           <DropdownMenu>
-            <DropdownMenuTrigger className="map-button" aria-label="Compare" title="Compare"><Columns2 aria-hidden /></DropdownMenuTrigger>
+            <DropdownMenuTrigger className="map-button" aria-label="Compare" title="Compare"><Columns aria-hidden /></DropdownMenuTrigger>
             <DropdownMenuContent side="left" align="start">
               <DropdownMenuRadioGroup value={compare.mode} onValueChange={(next) => compare.onMode(next as CompareMode)}>
                 {compare.modes.map((mode) => {
@@ -62,9 +60,9 @@ export default function AoiDetail({ id, tools, tool, onTool, compare, download, 
         <header>
           <h3>{tool && TOOLS[tool]}</h3>
           {(tool === "scenes" || tool === "visualization") && download && (
-            <IconButton label="Download image shown" onClick={download}><Download aria-hidden /></IconButton>
+            <IconButton label="Download image shown" onClick={download}><DownloadSimple aria-hidden /></IconButton>
           )}
-          <IconButton label="Close panel" onClick={() => onTool(null)}><PanelRightClose aria-hidden /></IconButton>
+          <IconButton label="Close panel" onClick={() => onTool(null)}><SidebarSimple mirrored aria-hidden /></IconButton>
         </header>
         {tools.map((name) => (
           <div key={name} className="aoi-panel-body" hidden={tool !== name}>{panels[name]}</div>

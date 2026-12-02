@@ -1,4 +1,5 @@
-import { ChevronRight, Search, SquareDashedMousePointer, Upload } from "lucide-react";
+
+import { CaretRight, MagnifyingGlass, SelectionPlus, UploadSimple } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/common";
@@ -17,7 +18,7 @@ export default function TopBar({ title, list, onBack, menu }: {
       {onBack ? (
         <div className="breadcrumb">
           <nav aria-label="Breadcrumb"><button type="button" onClick={onBack}>AOIs</button></nav>
-          <ChevronRight aria-hidden />
+          <CaretRight aria-hidden />
           <h2>{title}</h2>
           {menu}
         </div>
@@ -25,14 +26,14 @@ export default function TopBar({ title, list, onBack, menu }: {
       {list && (
         <div className="topbar-actions">
           <label className="aoi-search">
-            <Search aria-hidden />
+            <MagnifyingGlass aria-hidden />
             <span className="sr-only">Search AOIs</span>
             <input type="search" placeholder="Search" value={list.search} onChange={(e) => list.onSearch(e.target.value)} />
           </label>
-          <Button variant="outline" size="sm" icon={<SquareDashedMousePointer aria-hidden />} onClick={list.onDraw}>
+          <Button variant="outline" size="sm" icon={<SelectionPlus aria-hidden />} onClick={list.onDraw}>
             <span className="max-sm:sr-only">Draw AOI</span>
           </Button>
-          <Button variant="outline" size="sm" icon={<Upload aria-hidden />} onClick={list.onUpload}>
+          <Button variant="outline" size="sm" icon={<UploadSimple aria-hidden />} onClick={list.onUpload}>
             <span className="max-sm:sr-only">Upload AOI</span>
           </Button>
         </div>
