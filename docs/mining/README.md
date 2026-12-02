@@ -56,7 +56,7 @@ An open AOI's **first sidebar** has a card for each analysis of exactly that are
 Choose a card to open its **results** in a **second sidebar** beside the cards. It has the whole report: images, key metrics, risk alerts, evidence and downloads, land cover and how it changed, minerals, and the validation audit. For the analysis on the map, **Layers** at the top of the results opens a card beside them, like Explore's filters: basemap, comparison and date shown, imagery, opacity, overlays and legends, with **Reset layers**. To close the results, use **✕** or choose the card again.
 
 - **An AOI saved in Explore** keeps its own map. **Show on map** opens the chosen analysis.
-- **An analysis** is on the map, so its card says **On map**. Choosing another one changes the map too, so the results always match it.
+- **An analysis** is on the map, so its card has a **pin**. Choosing another one changes the map too, so the results always match it.
 
 | Screen width | Layout |
 |--------------|--------|

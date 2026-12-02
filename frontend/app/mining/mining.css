@@ -226,10 +226,12 @@
   .image-item[aria-pressed="true"] { background: var(--accent); }
   .image-item .job-text { padding-right: 30px; }
   /* Runs are selected in grey, like the icon strip, and the one on the map has a label instead of an outline. */
+  /* A pin on the run that's on the map, round like the other badges on pictures. */
   .run-badge {
-    position: absolute; top: 6px; left: 6px; padding: 1px 6px; border-radius: 9px;
-    background: var(--popover); box-shadow: var(--shadow-control); color: var(--foreground); font-size: 11px; line-height: 16px; font-weight: 500;
+    position: absolute; top: 6px; left: 6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--popover); box-shadow: var(--shadow-control); color: var(--primary);
   }
+  .run-badge svg { width: 12px; height: 12px; }
   .run-row .job-text { padding-right: 0; } /* there's no menu */
   .run-row .image-failed svg { width: 20px; height: 20px; }
   .run-status { color: var(--primary-ink); }

@@ -1028,7 +1028,9 @@ test("an analysis's results open in a second sidebar beside its card, and both c
   const { result } = await openGevraRuns(page);
   const results = resultsPanel(page);
   await expect(runCards(page)).toHaveAttribute("aria-current", "true"); // it's on the map
-  await expect(runCards(page).locator(".run-badge")).toHaveText("On map");
+  await expect(runCards(page).locator(".run-badge svg[data-icon]")).toBeVisible(); // a pin, not words
+  await expect(runCards(page).locator(".run-badge")).toHaveText("On map"); // for screen readers only
+  expect(await runCards(page).locator(".run-badge").evaluate((el) => el.getBoundingClientRect().width)).toBe(20);
   await expect(runCards(page)).toHaveAttribute("aria-pressed", "false");
   /** Its fill and outline, as red, green and blue, however the browser writes them. */
   const look = () => runCards(page).evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).borderTopColor].map((colour) => {
