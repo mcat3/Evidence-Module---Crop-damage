@@ -5,7 +5,7 @@ import { useCallback, useMemo, useRef } from "react";
 
 import { Button, Note, Spinner } from "@/components/common";
 import { areaSize, exportImage, imageKey, sortImages, type ExploreImage } from "@/lib/mining/explore";
-import IconButton from "../IconButton";
+import IconButton from "@/components/workspace/IconButton";
 import type { DrawTool } from "../map/MapView";
 import AreaActions, { EXPLORE_TOOLS } from "./AreaActions";
 import ImageRow, { type ImageAction } from "./ImageRow";

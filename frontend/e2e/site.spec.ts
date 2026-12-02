@@ -14,19 +14,21 @@ test("home shows both apps online and the menu switches between them", async ({ 
 });
 
 test("moving between apps does not change their styles", async ({ page }) => {
-  const look = () => page.locator(".panel").first().evaluate((el) => {
+  const look = (selector: string) => page.locator(selector).first().evaluate((el) => {
     const s = getComputedStyle(el);
-    return [s.display, s.padding, s.borderRadius, s.backgroundColor, s.borderTopWidth];
+    return [s.display, s.padding, s.borderRadius, s.backgroundColor, s.borderTopWidth, s.borderBottomWidth, s.height];
   });
   await page.goto("/agri");
-  await expect(page.locator(".agri-app .panel").first()).toBeVisible();
-  const before = await look();
+  await expect(page.locator(".agri-app .aoi-toolbar")).toBeVisible();
+  const before = [await look(".agri-app .aoi-toolbar"), await look(".agri-app .rail")];
   const menu = page.getByRole("navigation", { name: "Apps" });
   await menu.getByRole("link", { name: "Mining" }).click();
   await expect(page.locator(".mining-app")).toBeVisible();
+  // Both apps share the workspace's styles, so Mining's toolbar and icon strip look the same.
+  expect([await look(".mining-app .aoi-toolbar"), await look(".mining-app .rail")]).toEqual(before);
   await menu.getByRole("link", { name: "Agri" }).click();
-  await expect(page.locator(".agri-app .panel").first()).toBeVisible();
-  expect(await look()).toEqual(before);
+  await expect(page.locator(".agri-app .aoi-toolbar")).toBeVisible();
+  expect([await look(".agri-app .aoi-toolbar"), await look(".agri-app .rail")]).toEqual(before);
 });
 
 test("each API path reaches its own app", async ({ request }) => {
@@ -78,8 +80,7 @@ for (const [off, on] of [["agri", "mining"], ["mining", "agri"]] as const) {
     await page.goto(`/${off}`);
     await expect(page.getByText(`The ${off} app is offline.`)).toBeVisible();
     await page.goto(`/${on}`);
-    if (on === "agri") await expect(page.locator(".agri-app").getByText("Online", { exact: true })).toBeVisible();
-    else await expect(page.locator(".aoi-row").first()).toBeVisible(); // mining only shows a status when it's offline
+    await expect(page.locator(".aoi-row").first()).toBeVisible(); // neither app shows a status unless it's offline
     await expect(page.getByText(`The ${on} app is offline.`)).toHaveCount(0);
   });
 }

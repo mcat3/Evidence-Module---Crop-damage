@@ -19,6 +19,17 @@ async function openRun(page: Page) {
   await expect(dateButton(page, "Target date")).toBeVisible();
 }
 
+/** Opens Agri's Run assessment form for the Beed demo parcel. `jobs` can replace the parcels list. */
+async function openAgriForm(page: Page) {
+  const jobs: { job_id: string; case_id?: string }[] = await (await page.request.get("/api/agri/jobs?limit=500")).json();
+  const beed = jobs.find((j) => j.case_id === "beed_soybean_2023")!;
+  await page.goto(`/agri?job=${beed.job_id}`);
+  await page.locator("#agri-sidebar").getByRole("button", { name: "Run assessment" }).click();
+  const form = page.getByRole("dialog", { name: "Run assessment" });
+  await expect(form.getByRole("combobox", { name: "Crop" })).toBeVisible();
+  return form;
+}
+
 async function openFilter(page: Page) {
   await page.route("**/api/mining/explore/areas", (route) => route.fulfill({ json: [] }));
   await page.goto("/mining");
@@ -30,8 +41,7 @@ async function openFilter(page: Page) {
 test("neither app uses the browser's own dropdowns or date fields", async ({ page }) => {
   // Radix adds a hidden list to dropdowns in forms, for submitting them. Nobody can see or reach it.
   const own = () => page.locator('select:not([aria-hidden="true"]), input[type="date"]').count();
-  await page.goto("/agri");
-  await expect(combobox(page, "Crop")).toBeVisible();
+  await openAgriForm(page);
   expect(await own()).toBe(0);
   await dateButton(page, "Target date").click();
   await expect(calendar(page, "target date")).toBeVisible();
@@ -43,9 +53,7 @@ test("neither app uses the browser's own dropdowns or date fields", async ({ pag
 });
 
 test("dropdowns show their value straight away, and work with the keyboard", async ({ page }) => {
-  await page.goto("/agri");
-  const html = await (await page.request.get("/agri")).text();
-  expect(html).toContain("Soybean (Kharif)"); // not blank until the page's code loads
+  await openAgriForm(page);
   const crop = combobox(page, "Crop");
   expect(await optionsIn(page, crop)).toEqual(["Soybean (Kharif)", "Cotton (Kharif)", "Sugarcane", "Wheat (Rabi)"]);
   await expect(crop).toHaveText("Soybean (Kharif)"); // Escape keeps the old value
@@ -94,24 +102,27 @@ test("the page still loads without errors long after it was built, with today's 
   await expect(dateButton(page, "Target date")).toHaveText("20 Mar 2027");
   await expect(dateButton(page, "Baseline date")).toHaveText("1 Jan 2020");
   expect(await (await page.request.get("/mining")).text()).not.toContain("Target date: ");
-  await page.goto("/agri");
-  await expect(combobox(page, "Crop")).toBeVisible();
+  await openAgriForm(page);
 });
 
 test("a calendar's list stays open when the page updates", async ({ page }) => {
+  // A running job makes the page poll the list, and the second reply is held until the calendar's list is open.
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
-  await page.route("**/api/agri/jobs?limit=25", async (route) => {
-    await held;
-    await route.fulfill({ json: [] });
+  const real = await (await page.request.get("/api/agri/jobs?limit=500")).json();
+  const running = { ...real[0], job_id: "00000000-0000-4000-8000-0000000000aa", aoi_key: "running", status: "RUNNING" };
+  let calls = 0;
+  await page.route("**/api/agri/jobs?limit=500", async (route) => {
+    if (calls++ > 0) await held;
+    await route.fulfill({ json: [running, ...real] });
   });
-  await page.goto("/agri");
+  await openAgriForm(page);
   await dateButton(page, "Baseline date").click();
   const open = calendar(page, "baseline date");
   await open.locator('[data-slot="calendar"]').evaluate((el) => { el.dataset.original = "yes"; });
   await open.getByRole("combobox", { name: "Choose the Year" }).click();
   await expect(page.getByRole("option", { name: "2023" })).toBeFocused();
-  const reply = page.waitForResponse("**/api/agri/jobs?limit=25");
+  const reply = page.waitForResponse("**/api/agri/jobs?limit=500");
   release();
   await reply;
   await page.waitForTimeout(500);
@@ -146,7 +157,7 @@ test("only dates with images can be chosen, and an unused baseline can't be chan
   await expect(dateButton(page, "Baseline date")).toBeDisabled();
   await page.getByLabel("Compare with a baseline date").check();
 
-  await page.goto("/agri");
+  await openAgriForm(page);
   await dateButton(page, "Baseline date").click();
   await showMonth(page, calendar(page, "baseline date"), 2017, 4);
   await expect(day(page, "4/1/2017")).toBeEnabled();
@@ -187,12 +198,11 @@ for (const timezoneId of ["Pacific/Honolulu", "Asia/Kolkata", "Pacific/Auckland"
         sent = route.request().postDataJSON();
         return route.fulfill({ status: 422, json: { detail: "stand-in" } });
       });
-      await page.goto("/agri?demo=beed");
-      await expect(page.getByRole("button", { name: "Run assessment" })).toBeEnabled();
-      await chooseDate(page, page, "Baseline date", "2023-07-01");
-      await expect(dateButton(page, "Baseline date")).toHaveText("1 Jul 2023");
-      await choose(page, combobox(page, "Crop"), "Sugarcane");
-      await page.getByRole("button", { name: "Run assessment" }).click();
+      const form = await openAgriForm(page);
+      await chooseDate(page, form, "Baseline date", "2023-07-01");
+      await expect(dateButton(form, "Baseline date")).toHaveText("1 Jul 2023");
+      await choose(page, form.getByRole("combobox", { name: "Crop" }), "Sugarcane");
+      await form.getByRole("button", { name: "Run assessment" }).click();
       await expect.poll(() => sent).toMatchObject({ baseline_date: "2023-07-01", crop_type: "sugarcane" });
     });
   });
@@ -200,7 +210,7 @@ for (const timezoneId of ["Pacific/Honolulu", "Asia/Kolkata", "Pacific/Auckland"
 
 test("lists and calendars fit on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const open of [() => page.goto("/agri"), () => openRun(page)]) {
+  for (const open of [() => openAgriForm(page), () => openRun(page)]) {
     await open();
     for (const label of ["Baseline date", "Target date"]) {
       await dateButton(page, label).click();

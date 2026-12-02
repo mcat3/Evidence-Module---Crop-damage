@@ -6,8 +6,8 @@ import { memo } from "react";
 import { MENU_ITEM } from "@/components/common";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { imageDate, measure, type ExploreImage } from "@/lib/mining/explore";
-import Fact from "../Fact";
-import ImageCard from "../ImageCard";
+import Fact from "@/components/workspace/Fact";
+import ImageCard from "@/components/workspace/ImageCard";
 
 export type ImageAction = "choose" | "remove" | "copy" | "export" | "create-area" | "info";
 

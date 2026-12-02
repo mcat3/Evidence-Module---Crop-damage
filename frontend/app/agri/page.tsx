@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
-import AgriDashboard from "@/components/agri/AgriDashboard";
+import Dashboard from "@/components/agri/Dashboard";
+import "../workspace.css";
 import "./agri.css";
 
 export const metadata: Metadata = {
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function AgriPage() {
-  return <AgriDashboard />;
+  return <Dashboard />;
 }

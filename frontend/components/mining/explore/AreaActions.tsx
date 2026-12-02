@@ -2,7 +2,7 @@
 
 import { Circle, DownloadSimple, FloppyDisk, type Icon as PhosphorIcon, Info, MapPin, Polygon, Rectangle, Trash } from "@phosphor-icons/react";
 import { areaGeoJSON, saveFile } from "@/lib/mining/explore";
-import IconButton from "../IconButton";
+import IconButton from "@/components/workspace/IconButton";
 import type { DrawTool } from "../map/MapView";
 import type { Explore } from "./useExplore";
 

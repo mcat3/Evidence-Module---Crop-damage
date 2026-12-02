@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { BASEMAP_PREVIEWS, type Basemap } from "@/lib/map/basemaps";
-import IconButton, { MAP_BUTTON } from "../IconButton";
+import IconButton, { MAP_BUTTON } from "@/components/workspace/IconButton";
 
 const LABELS: Record<Basemap, string> = { streets: "Streets", satellite: "Satellite" };
 
@@ -39,7 +39,7 @@ export default function MapControls({ map, basemap, onBasemap, onFit }: {
           </PopoverTrigger>
           <PopoverContent side="left" align="start" sideOffset={8} className="flex w-auto gap-2 rounded-md p-2">
             {(Object.keys(LABELS) as Basemap[]).map((id) => (
-              // Styled here because the popover opens outside .mining-app.
+              // Styled here because the popover opens outside the app.
               <button key={id} type="button" aria-pressed={basemap === id} onClick={() => onBasemap(id)}
                 className="relative w-30 overflow-hidden rounded-sm border text-left aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary">
                 {/* eslint-disable-next-line @next/next/no-img-element -- a small preview */}

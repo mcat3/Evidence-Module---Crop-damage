@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { MENU_ITEM } from "@/components/common";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { COMPARE_LABELS, TOOLS, type CompareMode, type Tool } from "@/lib/mining/aois";
-import IconButton, { MAP_BUTTON } from "../IconButton";
+import IconButton, { MAP_BUTTON } from "@/components/workspace/IconButton";
 
 const ICONS: Record<Tool, PhosphorIcon> = {
   overview: Info, scenes: ImageIcon, visualization: PresentationChart, models: Brain,

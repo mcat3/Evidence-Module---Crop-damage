@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import date, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -113,18 +114,46 @@ def assess(req: AssessRequest) -> JSONResponse:
     return JSONResponse(body, status_code=202)
 
 
+@lru_cache(maxsize=1)
+def _demo_titles() -> dict[str, dict[str, str]]:
+    """Demo cases by request fingerprint, so the UI can name the parcels the demos were seeded on."""
+    out = {}
+    for p in sorted(DEMO_DIR.glob("*/assessment.json")):
+        ev = json.loads(p.read_text(encoding="utf-8"))
+        r = ev["request"]
+        try:
+            sub = dedup.Submission.build(r["aoi"], date.fromisoformat(r["baseline_date"]),
+                                         date.fromisoformat(r["target_date"]), r["crop_type"])
+        except (InvalidAOI, KeyError, ValueError):
+            continue
+        out[sub.fingerprint] = {"case_id": ev.get("case", {}).get("case_id", p.parent.name),
+                                "case_title": ev.get("case", {}).get("title", p.parent.name)}
+    return out
+
+
 @router.get("/jobs")
 def list_jobs(limit: int = 25) -> list[dict[str, Any]]:
-    """Most recent jobs (job history for the UI)."""
+    """Most recent jobs, for the UI's parcels table.
+
+    `aoi` is the outline, rounded to 9 decimals, and `aoi_key` is a hash of it: jobs on exactly the same outline share
+    a key, so the UI can group them into one parcel. Outlines that only overlap never do.
+    """
     with connection() as conn:
         rows = conn.execute(
             """SELECT job_id::text AS job_id, status, source, crop_type, baseline_date, target_date,
-                      aoi_area_ha, created_at, completed_at,
-                      ST_Y(ST_Centroid(geom)) AS lat, ST_X(ST_Centroid(geom)) AS lon
+                      aoi_area_ha, created_at, completed_at, request_fingerprint,
+                      ST_Y(ST_Centroid(geom)) AS lat, ST_X(ST_Centroid(geom)) AS lon,
+                      ST_AsGeoJSON(geom, 9)::jsonb AS aoi, md5(ST_AsGeoJSON(geom, 9)) AS aoi_key
                FROM assessment_jobs ORDER BY created_at DESC LIMIT %s""",
-            (max(1, min(limit, 100)),)).fetchall()
-    return [{k: _jsonable(v) for k, v in r.items() if v is not None} | {"links": _links(r["job_id"])}
-            for r in rows]
+            (max(1, min(limit, 500)),)).fetchall()
+    demos = _demo_titles()
+    out = []
+    for r in rows:
+        row = {k: _jsonable(v) for k, v in r.items() if v is not None and k != "request_fingerprint"}
+        if r["source"] == "demo_seed" and r["request_fingerprint"] in demos:
+            row |= demos[r["request_fingerprint"]]
+        out.append(row | {"links": _links(r["job_id"])})
+    return out
 
 
 @router.get("/jobs/{job_id}")

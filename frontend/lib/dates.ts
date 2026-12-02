@@ -13,3 +13,11 @@ export const showDate = (iso: string) => format(toDate(iso), "d MMM yyyy");
 
 /** Today in UTC, like the dates of satellite images. */
 export const todayIso = () => new Date().toISOString().slice(0, 10);
+
+/** "YYYY-MM-DD", or a full time, as "30 Nov 2026". Dates are UTC. */
+export const showDay = (iso: string) =>
+  new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso)
+    .toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+/** When something was started, in UTC like every other date. The time tells apart runs from the same day. */
+export const showStarted = (iso: string) => `${showDay(iso)}, ${new Date(iso).toISOString().slice(11, 16)}`;

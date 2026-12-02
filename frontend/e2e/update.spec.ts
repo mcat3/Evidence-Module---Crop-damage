@@ -202,10 +202,11 @@ test("in Agri, a drawn area is unsaved work but a finished assessment isn't", as
   const version = await standInVersion(page);
   await page.goto("/agri?demo=beed");
   await expect(page.getByTestId("evidence")).toBeVisible();
+  await page.goto("/agri?draw=1");
   await version.update();
   await page.getByRole("button", { name: /rectangle/i }).first().click();
   await drawRectangle(page, page.locator(".agri-map"), [0.3, 0.3], [0.5, 0.5]);
-  await expect(page.getByTestId("evidence")).toBeVisible();
+  await expect(page.getByTestId("aoi-hint")).toContainText("Parcel ready");
   await button(page, "Refresh").click();
   await expect(notice(page)).toContainText("Refreshing will clear your area in Agri.");
 });

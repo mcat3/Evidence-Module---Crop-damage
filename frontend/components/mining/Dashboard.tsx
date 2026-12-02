@@ -48,7 +48,7 @@ import ExploreFiltersPanel from "./explore/ExploreFiltersPanel";
 import ExplorePanel from "./explore/ExplorePanel";
 import ImageTabs from "./explore/ImageTabs";
 import { useExplore } from "./explore/useExplore";
-import IconButton from "./IconButton";
+import IconButton from "@/components/workspace/IconButton";
 import LayerPanel, { DEFAULT_VECTORS } from "./LayerPanel";
 import type { DrawTool } from "./map/MapView";
 import Rail, { SECTIONS, type Section } from "./Rail";

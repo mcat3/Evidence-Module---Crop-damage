@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button, Note, Spinner } from "@/components/common";
 import type { Job, JobState } from "@/lib/mining/api";
-import IconButton from "../IconButton";
+import IconButton from "@/components/workspace/IconButton";
 import RunReport from "../report/RunReport";
 import ExportSheet from "./ExportSheet";
 import { runDates } from "./RunCard";

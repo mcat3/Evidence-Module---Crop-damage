@@ -17,7 +17,7 @@ import { fixed, polygonAreaKm2 } from "@/lib/mining/format";
 import { AREA_COLOR, mineralColor, mineralOutline, type RasterLayer, type Role, type VectorLayer } from "@/lib/mining/layers";
 import AreaLabel from "./AreaLabel";
 import ExploreLayers, { type ExploreMap } from "./ExploreLayers";
-import MapControls from "./MapControls";
+import MapControls from "@/components/map/MapControls";
 import { useBaselineMap } from "./useBaselineMap";
 
 export type { DrawTool };

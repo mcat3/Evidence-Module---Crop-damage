@@ -10,7 +10,7 @@ const APPS = [
 
 export default function SiteHeader() {
   const pathname = usePathname();
-  if (pathname === "/mining") return null; // its icon strip has these links
+  if (pathname === "/mining" || pathname === "/agri") return null; // their icon strips have these links
   return (
     <header className="site-header">
       <Link href="/" className="site-name">Solaris</Link>

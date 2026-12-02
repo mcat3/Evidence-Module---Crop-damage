@@ -1,6 +1,8 @@
-/* Mining dashboard. Everything is nested under .mining-app so it cannot affect other pages. */
+/* The workspace both apps share (icon strip, sidebars, results, map, AOI table, report, Export A4), first built for
+   Mining. Everything is nested under :is(.mining-app, .agri-app), which has the same specificity as one class, so it
+   cannot affect other pages. Rules for one app only go in that app's own CSS file. */
 @layer components {
-.mining-app {
+:is(.mining-app, .agri-app) {
   /* Gains and losses in the land-cover change: greys, so they never look like a class's colour (the user's choice, 2026-12-02). */
   --div-pos: oklch(0.36 0 0);
   --div-neg: oklch(0.68 0 0);
@@ -448,7 +450,7 @@
   @media (min-width: 861px) and (max-width: 1100px) {
     /* Not enough room for both sidebars, so the results replace the runs until they're closed. */
     &[data-results="open"] { --sidebar-w: 0px; }
-    &[data-results="open"] #mining-sidebar { display: none; }
+    &[data-results="open"] :is(#mining-sidebar, #agri-sidebar) { display: none; }
   }
   @media (max-width: 860px) {
     /* Phones: map, the sections as a row of icons, then the open section. */
@@ -486,30 +488,30 @@
 }
 
 /* Not in a layer, so these win over shadcn's table classes. */
-.mining-app .aoi-table tbody tr:not(:last-child), .mining-app .aoi-table thead tr { border-bottom-width: var(--hairline); }
-.mining-app .aoi-table thead th { height: 33px; padding: 0 8px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--muted-foreground); }
-.mining-app .aoi-table td { height: 56px; padding: 0 8px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
-.mining-app .aoi-table tr > :first-child { padding-left: 24px; }
-.mining-app .aoi-table .aoi-more { padding-right: 16px; text-align: right; }
+:is(.mining-app, .agri-app) .aoi-table tbody tr:not(:last-child), :is(.mining-app, .agri-app) .aoi-table thead tr { border-bottom-width: var(--hairline); }
+:is(.mining-app, .agri-app) .aoi-table thead th { height: 33px; padding: 0 8px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--muted-foreground); }
+:is(.mining-app, .agri-app) .aoi-table td { height: 56px; padding: 0 8px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+:is(.mining-app, .agri-app) .aoi-table tr > :first-child { padding-left: 24px; }
+:is(.mining-app, .agri-app) .aoi-table .aoi-more { padding-right: 16px; text-align: right; }
 
 /* MapLibre's stylesheet is not in a layer, so this can't be either. */
-.mining-app .tp-baseline { position: absolute; inset: 0; background: var(--muted); pointer-events: none; }
-.mining-app .aoi-size {
+:is(.mining-app, .agri-app) .tp-baseline { position: absolute; inset: 0; background: var(--muted); pointer-events: none; }
+:is(.mining-app, .agri-app) .aoi-size {
   pointer-events: none; white-space: nowrap;
   padding: 1px 6px; border: 0; border-radius: 4px; background: var(--primary); color: var(--primary-foreground);
   box-shadow: var(--shadow-control); font: 500 11px/16px var(--font-sans, inherit); font-variant-numeric: tabular-nums;
 }
 @media (max-width: 860px) {
-  .mining-app .maplibregl-ctrl-bottom-left { bottom: 34px; }
+  :is(.mining-app, .agri-app) .maplibregl-ctrl-bottom-left { bottom: 34px; }
 }
 
 @keyframes image-pulse { 50% { opacity: 0.5; } }
 @keyframes timeline-in { from { opacity: 0; transform: translateY(4px); } }
 
 /* ---------- Export A4: the page in the preview (ExportSheet), which is also what prints ----------
-   Outside the layer, so it wins over the app's layout. The sheet carries .mining-app for the report's styles, so its
+   Outside the layer, so it wins over the app's layout. The sheet carries the app's class for the report's styles, so its
    own layout is undone here. 210 mm wide with 14 mm sides, like the printed page. */
-.mining-app.a4-sheet {
+:is(.mining-app, .agri-app).a4-sheet {
   display: block; height: auto; min-height: 0; grid-template: none;
   width: 210mm; margin: 0 auto; padding: 14mm; background: #fff; color: var(--foreground);
   box-shadow: var(--shadow-panel);
@@ -543,7 +545,7 @@
       min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: visible !important;
       border: 0 !important; box-shadow: none !important; background: #fff !important;
     }
-    .mining-app.a4-sheet { page: results; width: auto; margin: 0; padding: 0; box-shadow: none; }
+    :is(.mining-app, .agri-app).a4-sheet { page: results; width: auto; margin: 0; padding: 0; box-shadow: none; }
 
     /* Chrome splits grid containers badly across pages (rows overlap), so lists become blocks, with margins for their gaps. */
     .a4-sheet :is(.report, .report-section, .report-rows, .cover-list, .risk-list, .check-list, .integrity, .verify-result, .downloads) { display: block; }

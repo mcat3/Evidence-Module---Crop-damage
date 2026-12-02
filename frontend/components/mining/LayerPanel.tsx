@@ -7,7 +7,7 @@ import type { CompareMode } from "@/lib/mining/aois";
 import type { JobResult } from "@/lib/mining/api";
 import type { Basemap } from "@/lib/map/basemaps";
 import { AREA_COLOR, MINERAL_COLORS, RASTER_LAYERS, VECTOR_LAYERS, type RasterLayer, type Role, type VectorLayer } from "@/lib/mining/layers";
-import IconButton from "./IconButton";
+import IconButton from "@/components/workspace/IconButton";
 
 export const DEFAULT_VECTORS: VectorLayer[] = ["aoi", "new_stockpiles"];
 

@@ -1,6 +1,6 @@
 import type { JobResult } from "@/lib/mining/api";
 import { fixed, signed } from "@/lib/mining/format";
-import { GRADE_TONE } from "./Tag";
+import { GRADE_TONE } from "./grade";
 
 function Tile({ label, value, unit, note, tone }: {
   label: string; value: React.ReactNode; unit?: string; note: React.ReactNode; tone?: string;

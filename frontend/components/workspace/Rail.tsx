@@ -1,16 +1,17 @@
 "use client";
 
-import { Compass, type Icon as PhosphorIcon, MapTrifold, Plant, Shovel, SidebarSimple } from "@phosphor-icons/react";
+import { type Icon as PhosphorIcon, Plant, Shovel, SidebarSimple } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-export type Section = "explore" | "aois";
+export interface RailSection<T extends string> { id: T; label: string; Icon: PhosphorIcon }
+export type App = "agri" | "mining";
 
-export const SECTIONS: { id: Section; label: string; Icon: PhosphorIcon }[] = [
-  { id: "explore", label: "Explore", Icon: Compass },
-  { id: "aois", label: "AOIs", Icon: MapTrifold },
+const APPS: { id: App; label: string; href: string; Icon: PhosphorIcon }[] = [
+  { id: "agri", label: "Agri", href: "/agri", Icon: Plant },
+  { id: "mining", label: "Mining", href: "/mining", Icon: Shovel },
 ];
 
 const KEYS: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
@@ -24,18 +25,32 @@ function Tip({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** Icon strip: the sections, then links to the other pages. Arrow keys move between sections; Enter opens one. */
-export default function Rail({ section, open, onSelect, onToggle }: {
-  section: Section; open: boolean; onSelect: (section: Section) => void;
+/**
+ * Icon strip, shared by both apps: the app's sections, then links to the apps, then the sidebar toggle.
+ * Arrow keys move between sections; Enter opens one. Each section's tab controls `section-<id>`.
+ */
+export default function Rail<T extends string>({ app, label, sections, current, selected, open, sidebarId, onSelect, onToggle }: {
+  app: App;
+  /** The tab list's name, such as "Mining tools". */
+  label: string;
+  sections: RailSection<T>[];
+  /** The section that keyboard focus goes to. */
+  current: T;
+  /** The section shown as selected, or null when none is. */
+  selected: T | null;
+  open: boolean;
+  /** The sidebar that the toggle shows and hides. */
+  sidebarId: string;
+  onSelect: (section: T) => void;
   /** Null where there is no sidebar to hide. */
   onToggle: (() => void) | null;
 }) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const onKeyDown = (e: KeyboardEvent, index: number) => {
-    const last = SECTIONS.length - 1;
+    const last = sections.length - 1;
     const next = e.key === "Home" ? 0 : e.key === "End" ? last
-      : e.key in KEYS ? (index + KEYS[e.key] + SECTIONS.length) % SECTIONS.length : null;
+      : e.key in KEYS ? (index + KEYS[e.key] + sections.length) % sections.length : null;
     if (next === null) return;
     e.preventDefault();
     tabs.current[next]?.focus();
@@ -45,26 +60,29 @@ export default function Rail({ section, open, onSelect, onToggle }: {
   return (
     <div className="rail">
       <Tip label="Solaris home"><Link href="/" className="rail-home" aria-label="Solaris home">S</Link></Tip>
-      <div className="rail-tabs" role="tablist" aria-label="Mining tools" aria-orientation="vertical">
-        {SECTIONS.map(({ id, label, Icon }, i) => (
-          <Tip key={id} label={label}>
+      <div className="rail-tabs" role="tablist" aria-label={label} aria-orientation="vertical">
+        {sections.map(({ id, label: name, Icon }, i) => (
+          <Tip key={id} label={name}>
             <button ref={(el) => { tabs.current[i] = el; }} type="button" role="tab" id={`tab-${id}`} className="rail-item"
-              aria-label={label} aria-controls={`section-${id}`} aria-selected={section === id && (open || id !== "explore")}
-              tabIndex={section === id ? 0 : -1} onClick={() => onSelect(id)} onKeyDown={(e) => onKeyDown(e, i)}>
+              aria-label={name} aria-controls={`section-${id}`} aria-selected={selected === id}
+              tabIndex={current === id ? 0 : -1} onClick={() => onSelect(id)} onKeyDown={(e) => onKeyDown(e, i)}>
               <Icon aria-hidden />
             </button>
           </Tip>
         ))}
       </div>
       <nav className="rail-apps" aria-label="Apps">
-        <Tip label="Agri"><Link href="/agri" className="rail-item" aria-label="Agri"><Plant aria-hidden /></Link></Tip>
-        <Tip label="Mining">
-          <Link href="/mining" className="rail-item" aria-label="Mining" aria-current="page"><Shovel aria-hidden /></Link>
-        </Tip>
+        {APPS.map(({ id, label: name, href, Icon }) => (
+          <Tip key={id} label={name}>
+            <Link href={href} className="rail-item" aria-label={name} aria-current={id === app ? "page" : undefined}>
+              <Icon aria-hidden />
+            </Link>
+          </Tip>
+        ))}
       </nav>
       {onToggle && <Tip label={toggleLabel}>
         <button type="button" className="rail-item" aria-label={toggleLabel} aria-expanded={open}
-          aria-controls="mining-sidebar" onClick={onToggle}>
+          aria-controls={sidebarId} onClick={onToggle}>
           <SidebarSimple aria-hidden />
         </button>
       </Tip>}

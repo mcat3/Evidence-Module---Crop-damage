@@ -1,274 +1,296 @@
 "use client";
 
-import { useRef, useState } from "react";
-
-import { Badge, Button, Modal, Note, Table } from "@/components/common";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  api, dossierUrl, errorMessage, isNotMeasured, type ApiResult, type Envelope, type Evidence, type FeatureRow, type Metrics,
+  ArrowSquareOut, ChartBar, ClipboardText, DownloadSimple, FileCode, Fingerprint, Info, Plant, Scales, Stack,
+} from "@phosphor-icons/react";
+import { useState, type ReactNode } from "react";
+
+import { Button, Modal } from "@/components/common";
+import { Rows, Section } from "@/components/workspace/report";
+import Tag from "@/components/workspace/Tag";
+import {
+  api, dossierUrl, errorMessage, isNotMeasured, type ApiResult, type Envelope, type Evidence, type FeatureRow,
   type VerifyBody,
 } from "@/lib/agri/api";
 import { FEATURE_GROUPS, METRICS, fmt, signed } from "@/lib/agri/format";
 import { MeasuredValue, NotMeasuredBadge, Unit } from "./NotMeasured";
 
-function Card({ label, note, children }: { label: string; note: string; children: React.ReactNode }) {
+function Tile({ label, note, children }: { label: string; note: ReactNode; children: ReactNode }) {
   return (
-    <div className="card material">
-      <div className="text-label-12 text-secondary-tone">{label}</div>
-      <div className="card-value">{children}</div>
-      <div className="text-label-12 text-secondary-tone">{note}</div>
+    <div className="kpi">
+      <div className="kpi-label">{label}</div>
+      <div className="kpi-value">{children}</div>
+      <div className="kpi-note">{note}</div>
     </div>
   );
 }
 
-function SummaryCards({ evidence }: { evidence: Evidence }) {
+/** The key numbers: one box, with lines between them. */
+function Summary({ evidence }: { evidence: Evidence }) {
   const prediction = evidence.parcel_prediction;
   const spread = prediction.tree_ensemble_spread_pct;
   const feature = (name: string) => evidence.features.find((row) => row.name === name);
   const rainfall = feature("precip_anomaly_pct");
   const total = feature("precip_cum_mm");
   const truth = evidence.parcel_ground_truth_metrics;
+  const threshold = prediction.meets_33pct_loss_threshold;
   return (
-    <div className="cards">
-      <Card label="Parcel crop damage"
-        note={spread ? `tree spread ${fmt(spread.p10, 1)}–${fmt(spread.p90, 1)}%` : "prediction withheld"}>
+    <div className="kpi-grid agri-kpis">
+      <Tile label="Parcel crop damage" note={spread ? `Tree spread ${fmt(spread.p10, 1)}–${fmt(spread.p90, 1)}%` : "Prediction withheld"}>
         <MeasuredValue value={prediction.damage_pct} unit="%" digits={1} />
-      </Card>
-      <Card label="Estimated yield loss" note={`ref. yield ${fmt(prediction.reference_yield_t_ha)} t/ha (indicative)`}>
+      </Tile>
+      <Tile label="Estimated yield loss" note={`Reference yield ${fmt(prediction.reference_yield_t_ha)} t/ha (indicative)`}>
         <MeasuredValue value={prediction.estimated_yield_loss_t_ha} unit="t/ha" digits={3} />
-      </Card>
-      <Card label="≥ 33% loss threshold" note="SDRF/NDRF input subsidy">
-        {isNotMeasured(prediction.meets_33pct_loss_threshold)
-          ? <NotMeasuredBadge value={prediction.meets_33pct_loss_threshold} />
-          : prediction.meets_33pct_loss_threshold ? "yes" : "no"}
-      </Card>
+      </Tile>
+      <Tile label="≥ 33% loss threshold" note="SDRF/NDRF input subsidy">
+        {isNotMeasured(threshold) ? <NotMeasuredBadge value={threshold} />
+          : <Tag tone={threshold ? "bad" : "plain"}>{threshold ? "Met" : "Not met"}</Tag>}
+      </Tile>
       {rainfall && (
-        <Card label="Rainfall vs 10-yr normal"
-          note={total?.status === "MEASURED" ? `${fmt(total.value, 0)} mm in window` : "window total not measured"}>
-          {rainfall.status === "MEASURED"
-            ? <>{signed(rainfall.value)}<Unit>%</Unit></> : <NotMeasuredBadge value={rainfall} />}
-        </Card>
+        <Tile label="Rainfall vs 10-yr normal"
+          note={total?.status === "MEASURED" ? `${fmt(total.value, 0)} mm in the window` : "Window total not measured"}>
+          {rainfall.status === "MEASURED" ? <>{signed(rainfall.value)}<Unit>%</Unit></> : <NotMeasuredBadge value={rainfall} />}
+        </Tile>
       )}
-      <Card label="Feature coverage" note={`${evidence.missingness.not_measured} NOT MEASURED`}>
+      <Tile label="Feature coverage" note={`${evidence.missingness.not_measured} NOT MEASURED`}>
         {evidence.missingness.measured}<Unit>/ {evidence.missingness.features_total}</Unit>
-      </Card>
-      <Card label="Parcel ground-truth error" note={isNotMeasured(truth) ? "no field measurement" : "vs supplied harvest loss"}>
-        {isNotMeasured(truth)
-          ? <NotMeasuredBadge value={truth} /> : <>{fmt(truth.absolute_error_pct_points, 2)}<Unit>pp</Unit></>}
-      </Card>
+      </Tile>
+      <Tile label="Parcel ground-truth error" note={isNotMeasured(truth) ? "No field measurement" : "Vs supplied harvest loss"}>
+        {isNotMeasured(truth) ? <NotMeasuredBadge value={truth} /> : <>{fmt(truth.absolute_error_pct_points, 2)}<Unit>pp</Unit></>}
+      </Tile>
     </div>
   );
 }
 
-function FeatureTable({ features }: { features: FeatureRow[] }) {
+/** The 17 features, in their three groups. Missing ones say NOT MEASURED with their reason, never a blank. */
+function Features({ features }: { features: FeatureRow[] }) {
   return (
-    <Table label="17-feature evidence vector">
-      <TableHeader>
-        <TableRow>
-          <TableHead scope="col" className="num">#</TableHead><TableHead scope="col">Feature</TableHead>
-          <TableHead scope="col" className="num">Value</TableHead><TableHead scope="col">Status</TableHead>
-        </TableRow>
-      </TableHeader>
+    <div className="feature-groups">
       {FEATURE_GROUPS.map(([group, label]) => {
         const rows = features.filter((row) => row.group === group);
         const missing = rows.filter((row) => row.status === "NOT_MEASURED").length;
         return (
-          <TableBody key={group}>
-            <TableRow className="group-row">
-              <TableHead colSpan={4} scope="rowgroup">
-                {label} ({rows.length})
-                <Unit>{missing ? `${rows.length - missing}/${rows.length} measured · ${missing} NOT MEASURED` : "all measured"}</Unit>
-              </TableHead>
-            </TableRow>
-            {rows.map((row) => (
-              <TableRow key={row.name} className={row.status === "NOT_MEASURED" ? "not-measured-row" : undefined}>
-                <TableCell className="num">{row.index}</TableCell>
-                <TableCell><code>{row.name}</code></TableCell>
-                <TableCell className="num">{row.status === "MEASURED" ? <>{fmt(row.value, 4)}<Unit>{row.unit}</Unit></> : "—"}</TableCell>
-                <TableCell>
-                  {row.status === "MEASURED" ? <span className="text-secondary-tone">measured</span> : (
-                    <>
-                      <NotMeasuredBadge value={row} />
-                      {row.detail && <p className="text-secondary-tone">{row.detail}</p>}
-                    </>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
+          <div key={group} className="feature-group" role="group" aria-label={label}>
+            <p className="feature-group-head">
+              <span>{label}</span>
+              <span className="muted">{missing ? `${rows.length - missing}/${rows.length} measured` : "All measured"}</span>
+            </p>
+            <dl className="report-rows">
+              {rows.map((row) => (
+                <div key={row.name} className="feature-row" data-missing={row.status === "NOT_MEASURED" || undefined}>
+                  <dt><span className="feature-index">{row.index}</span> <code>{row.name}</code></dt>
+                  <dd>
+                    {row.status === "MEASURED" ? <span>{fmt(row.value, 4)}<Unit>{row.unit}</Unit></span> : (
+                      <span className="grid gap-1">
+                        <NotMeasuredBadge value={row} />
+                        {row.detail && <span className="muted">{row.detail}</span>}
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         );
       })}
-    </Table>
+    </div>
   );
 }
 
-function MetricsRow({ name, note, metrics }: { name: string; note?: string; metrics: Metrics }) {
-  return (
-    <TableRow>
-      <TableCell>{name}{note && <p className="text-secondary-tone">{note}</p>}</TableCell>
-      {METRICS.map(([key]) => {
-        const value = metrics[key];
-        return <TableCell key={key} className="num">{value == null ? "—" : fmt(value)}</TableCell>;
-      })}
-    </TableRow>
-  );
-}
-
+/** Calibration metrics, with the simulated-labels notice right beside them (required: see CLAUDE.md), then ground truth. */
 function Validation({ evidence }: { evidence: Evidence }) {
   const holdout = evidence.calibration_holdout_metrics;
   const imputed = holdout.request_pattern_metrics.imputed_features;
   const truth = evidence.parcel_ground_truth_metrics;
+  const value = (v: number | undefined) => (v == null ? "—" : fmt(v));
   return (
     <>
-      <h3 className="text-heading-16">Model validation disclosure</h3>
-      {/* Required wherever calibration_holdout_metrics is shown (see CLAUDE.md). */}
-      <Note tone="warning" data-testid="simulation-notice">
-        <strong>⚠ Calibration simulation notice — these metrics are NOT real-world field accuracy.</strong>
-        <p>Label provenance: {holdout.label_provenance}. {(holdout.limitations ?? []).join(" ")}</p>
-      </Note>
-      <h4 className="text-label-13"><code>calibration_holdout_metrics</code></h4>
-      <Table label="Held-out evaluation">
-        <TableHeader>
-          <TableRow>
-            <TableHead scope="col">Held-out evaluation</TableHead>
-            {METRICS.map(([key, label]) => <TableHead key={key} scope="col" className="num">{label}</TableHead>)}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <MetricsRow name="All 17 features measured" metrics={holdout.complete_feature_metrics} />
-          <MetricsRow name="This request's missingness pattern" metrics={holdout.request_pattern_metrics}
-            note={imputed.length ? `imputed: ${imputed.join(", ")}` : "no imputation"} />
-        </TableBody>
-      </Table>
-      <p className="text-copy-13 text-secondary-tone">
-        {holdout.split.method}. Held-out districts: {holdout.split.test_locations.join(", ")}.
-        {" "}NRMSE = {holdout.definitions.nrmse}. MBE = {holdout.definitions.mbe}.
+      <div className="report-summary" data-testid="simulation-notice">
+        <p><Tag tone="warn">Simulated labels</Tag></p>
+        <p><strong>Calibration simulation notice: these metrics are NOT real-world field accuracy.</strong></p>
+        <p className="muted">Label provenance: {holdout.label_provenance}. {(holdout.limitations ?? []).join(" ")}</p>
+      </div>
+      <p className="feature-group-head"><code>calibration_holdout_metrics</code></p>
+      <table className="metric-table" aria-label="Held-out evaluation">
+        <thead>
+          <tr><th scope="col">Metric</th><th scope="col">All 17 measured</th><th scope="col">This request</th></tr>
+        </thead>
+        <tbody>
+          {METRICS.map(([key, label]) => (
+            <tr key={key}>
+              <th scope="row">{label}</th>
+              <td>{value(holdout.complete_feature_metrics[key])}</td>
+              <td>{value(holdout.request_pattern_metrics[key])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="fineprint">
+        &ldquo;This request&rdquo; uses this assessment&apos;s missing features
+        ({imputed.length ? `imputed: ${imputed.join(", ")}` : "no imputation"}). {holdout.split.method}. Held-out
+        districts: {holdout.split.test_locations.join(", ")}. NRMSE = {holdout.definitions.nrmse}. MBE = {holdout.definitions.mbe}.
       </p>
-      <h4 className="text-label-13"><code>parcel_ground_truth_metrics</code></h4>
+      <p className="feature-group-head"><code>parcel_ground_truth_metrics</code></p>
       {isNotMeasured(truth) ? (
-        <Note tone="warning">
+        <div className="grid gap-1">
           <NotMeasuredBadge value={truth} />
-          {truth.detail && <p>{truth.detail}</p>}
-        </Note>
+          {truth.detail && <p className="muted">{truth.detail}</p>}
+        </div>
       ) : (
-        <Table label="Ground-truth comparison">
-          <TableBody>
-            <TableRow><TableHead scope="row">Ground-truth loss (supplied)</TableHead><TableCell className="num">{fmt(truth.ground_truth_loss_pct)}%</TableCell></TableRow>
-            <TableRow><TableHead scope="row">Predicted loss</TableHead><TableCell className="num">{fmt(truth.predicted_loss_pct)}%</TableCell></TableRow>
-            <TableRow><TableHead scope="row">Absolute error</TableHead><TableCell className="num">{fmt(truth.absolute_error_pct_points)} pp</TableCell></TableRow>
-            <TableRow className="not-measured-row">
-              <TableHead scope="row">RMSE / R² / NRMSE</TableHead><TableCell><NotMeasuredBadge value={truth.rmse_r2_nrmse} /></TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
+        <Rows rows={[
+          ["Ground-truth loss (supplied)", `${fmt(truth.ground_truth_loss_pct)}%`],
+          ["Predicted loss", `${fmt(truth.predicted_loss_pct)}%`],
+          ["Absolute error", `${fmt(truth.absolute_error_pct_points)} pp`],
+          ["RMSE / R² / NRMSE", <NotMeasuredBadge key="nm" value={truth.rmse_r2_nrmse} />],
+        ]} />
       )}
     </>
   );
 }
 
+/** Checks kept by job until the page is refreshed, because closing the results removes this panel. */
+const checked = new Map<string, ApiResult<VerifyBody>>();
+
 function VerifyResult({ result: { status, body } }: { result: ApiResult<VerifyBody> }) {
   if (!body.checks) {
-    return <Note tone="danger">Verification could not run (HTTP {status || "no response"}): {errorMessage(body)}</Note>;
+    return (
+      <div className="verify-line" data-ok="false">
+        <Tag tone="bad">Error</Tag>
+        <div><strong>Verification could not run</strong><span>HTTP {status || "no response"}: {errorMessage(body)}</span></div>
+      </div>
+    );
   }
   return (
-    <Note tone={body.verified ? "success" : "danger"}>
-      <p>
-        {body.verified
-          ? <Badge strong tone="success" icon="✓">VERIFIED</Badge>
-          : <Badge strong tone="danger" icon="✗">VERIFICATION FAILED</Badge>}
-        <Unit>HTTP {status} · checked {body.checked_at}</Unit>
-      </p>
+    <>
+      <div className="verify-line" data-ok={!!body.verified}>
+        <Tag tone={body.verified ? "good" : "bad"}>{body.verified ? "VERIFIED" : "VERIFICATION FAILED"}</Tag>
+        <div>
+          <strong>{body.verified ? "SHA-256 and signature match" : "Integrity check failed"}</strong>
+          <span>HTTP {status} · checked {body.checked_at}</span>
+        </div>
+      </div>
       <ul className="check-list">
         {Object.entries(body.checks).map(([name, passed]) => (
-          <li key={name}><span aria-hidden>{passed ? "✓" : "✗"}</span> <code>{name}</code>: {passed ? "passed" : "failed"}</li>
+          <li key={name}><code>{name}</code><Tag tone={passed ? "good" : "bad"}>{passed ? "Passed" : "Failed"}</Tag></li>
         ))}
       </ul>
-      <p className="text-label-12">Recomputed SHA-256 <code>{body.recomputed_sha256}</code></p>
-      <p className="text-label-12">Database SHA-256 <code>{body.database_sha256}</code></p>
-    </Note>
+      <p className="fineprint">Recomputed SHA-256 <code>{body.recomputed_sha256}</code></p>
+      <p className="fineprint">Database SHA-256 <code>{body.database_sha256}</code></p>
+    </>
   );
 }
 
-/** Render with `key={job_id}` so the verification result never carries over to another job. */
-export default function EvidenceReport({ envelope }: { envelope: Envelope }) {
-  const { evidence, job } = envelope.package;
-  const frame = useRef<HTMLIFrameElement>(null);
+function download(envelope: Envelope) {
+  const { job_id } = envelope.package.job;
+  const href = URL.createObjectURL(new Blob([JSON.stringify(envelope, null, 2)], { type: "application/json" }));
+  const link = Object.assign(document.createElement("a"), { href, download: `agriproof-evidence-${job_id}.json` });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+}
+
+function Integrity({ envelope }: { envelope: Envelope }) {
+  const { job_id } = envelope.package.job;
   const [verifying, setVerifying] = useState(false);
-  const [verification, setVerification] = useState<ApiResult<VerifyBody> | null>(null);
+  const [result, setResult] = useState<ApiResult<VerifyBody> | null>(() => checked.get(job_id) ?? null);
   const [jsonOpen, setJsonOpen] = useState(false);
-  const url = dossierUrl(job.job_id);
-  const title = evidence.case?.title;
+  const hash = envelope.integrity?.package_sha256;
 
   const verify = async () => {
+    checked.delete(job_id); // an old result must not look like this check's
+    setResult(null);
     setVerifying(true);
-    setVerification(await api.verify(job.job_id));
+    const next = await api.verify(job_id);
+    checked.set(job_id, next);
+    setResult(next);
     setVerifying(false);
   };
 
-  const openDossier = () => window.open(url, "_blank", "noopener");
-
-  const print = () => {
-    try {
-      const target = frame.current!.contentWindow!;
-      target.focus();
-      target.print();
-    } catch {
-      openDossier();
-    }
-  };
-
-  const download = () => {
-    const href = URL.createObjectURL(new Blob([JSON.stringify(envelope, null, 2)], { type: "application/json" }));
-    const link = Object.assign(document.createElement("a"), { href, download: `agriproof-evidence-${job.job_id}.json` });
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(href), 1000);
-  };
-
   return (
-    <article className="evidence" data-testid="evidence" data-job={job.job_id}>
-      <header className="evidence-head">
-        <h2 className="text-heading-24">{title && !title.startsWith("AgriProof") ? title : "Crop-loss assessment"}</h2>
-        <p className="text-copy-13 text-secondary-tone">
-          Job <code>{job.job_id}</code> · {job.crop_type} (declared) · {job.baseline_date} → {job.target_date}
-          {" "}· {fmt(job.aoi_area_ha, 2)} ha · source {job.source}
-        </p>
-        <div className="actions">
-          <Button size="sm" onClick={verify} loading={verifying}>Verify integrity</Button>
-          <Button size="sm" variant="outline" onClick={openDossier}>Open HTML dossier ↗</Button>
-          <Button size="sm" variant="outline" onClick={print}>Print dossier</Button>
-          <Button size="sm" variant="outline" onClick={() => setJsonOpen(true)}>Inspect JSON</Button>
-          <Button size="sm" variant="outline" onClick={download}>Download JSON</Button>
+    <div className="integrity">
+      {hash && (
+        <div className="hash-row">
+          <span className="hash-label">Evidence package SHA-256</span>
+          <code className="hash mono" title={hash}><span className="mono">{hash}</span></code>
         </div>
-      </header>
-      <div aria-live="polite" data-testid="verification">{verification && <VerifyResult result={verification} />}</div>
-
-      <SummaryCards evidence={evidence} />
-
-      <h3 className="text-heading-16">17-feature evidence vector</h3>
-      <FeatureTable features={evidence.features} />
-      <p className="text-copy-13 text-secondary-tone">
-        NOT MEASURED features are imputed with per-crop calibration medians <em>for inference only</em> and are never
-        reported as values.
-      </p>
-
-      <Validation evidence={evidence} />
-
-      <h3 className="text-heading-16">Disclosures</h3>
-      <ul className="disclosures text-copy-13 text-secondary-tone">
-        {evidence.disclosures.map((text) => <li key={text}>{text}</li>)}
-      </ul>
-
-      <details className="dossier" open>
-        <summary className="text-heading-14">Live HTML Evidence Dossier preview</summary>
-        <iframe ref={frame} src={url} title="HTML Evidence Dossier" />
-      </details>
-
+      )}
+      <Button block variant="outline" onClick={verify} loading={verifying} icon={<Fingerprint aria-hidden />}>
+        Verify integrity
+      </Button>
+      <div aria-live="polite" className="verify-result" data-testid="verification">{result && <VerifyResult result={result} />}</div>
+      <div className="downloads">
+        <a className="download" href={dossierUrl(job_id)} target="_blank" rel="noopener noreferrer">
+          <ClipboardText aria-hidden />
+          <span className="dl-text"><strong>HTML Evidence Dossier</strong><small>Printable, opens in a new tab</small></span>
+          <ArrowSquareOut aria-hidden />
+        </a>
+        <button type="button" className="download" aria-haspopup="dialog" onClick={() => setJsonOpen(true)}>
+          <FileCode aria-hidden />
+          <span className="dl-text"><strong>Inspect JSON</strong><small>The signed evidence package</small></span>
+        </button>
+        <button type="button" className="download" onClick={() => download(envelope)}>
+          <FileCode aria-hidden />
+          <span className="dl-text"><strong>Download JSON</strong><small>agriproof-evidence-{job_id.slice(0, 8)}….json</small></span>
+          <DownloadSimple aria-hidden />
+        </button>
+      </div>
       <Modal open={jsonOpen} title="JSON evidence package" onClose={() => setJsonOpen(false)}
-        actions={<Button size="sm" variant="outline" onClick={download}>Download</Button>}>
+        actions={<Button size="sm" variant="outline" onClick={() => download(envelope)}>Download</Button>}>
         {jsonOpen && <pre>{JSON.stringify(envelope, null, 2)}</pre>}
       </Modal>
+    </div>
+  );
+}
+
+/**
+ * The whole evidence report, in the results sidebar and on the Export A4 page. Flat sections with thin lines, like
+ * Mining's results. Render with `key={job_id}` so nothing carries over to another job.
+ */
+export default function EvidenceReport({ envelope, printed }: { envelope: Envelope; printed?: boolean }) {
+  const { evidence, job } = envelope.package;
+  const missing = evidence.missingness.not_measured;
+  return (
+    <article className="report" data-testid={printed ? undefined : "evidence"} data-job={job.job_id}>
+      <div className="report-tags">
+        <Tag tone="info">{job.source === "demo_seed" ? "Demo" : "Live"}</Tag>
+        <Tag>Sentinel-2 · Sentinel-1 · Open-Meteo</Tag>
+        <Tag>{job.crop_type} (declared)</Tag>
+      </div>
+      <Section title="Key metrics" icon={ChartBar}>
+        <Summary evidence={evidence} />
+      </Section>
+      <Section title="17-feature evidence vector" icon={Stack}
+        aside={missing ? <Tag tone="missing">{missing} NOT MEASURED</Tag> : "All measured"}>
+        <Features features={evidence.features} />
+        <p className="fineprint">
+          NOT MEASURED features are imputed with per-crop calibration medians <em>for inference only</em> and are never
+          reported as values.
+        </p>
+      </Section>
+      <Section title="Model validation" icon={Scales}>
+        <Validation evidence={evidence} />
+      </Section>
+      {!printed && (
+        <Section title="Evidence & integrity" icon={Fingerprint}>
+          <Integrity envelope={envelope} />
+        </Section>
+      )}
+      <Section title="Assessment" icon={Plant}>
+        <Rows rows={[
+          ["Job", <code key="id">{job.job_id}</code>],
+          ["Crop (declared)", job.crop_type],
+          ["Baseline → target", `${job.baseline_date} → ${job.target_date}`],
+          ["Area", `${fmt(job.aoi_area_ha, 2)} ha`],
+          ["Request fingerprint", <code key="fp">{job.request_fingerprint}</code>],
+          ...(printed && envelope.integrity ? [["Package SHA-256", <code key="sha">{envelope.integrity.package_sha256}</code>] as [string, ReactNode]] : []),
+        ]} />
+      </Section>
+      <Section title="Disclosures" icon={Info}>
+        <ul className="disclosures fineprint">
+          {evidence.disclosures.map((text) => <li key={text}>{text}</li>)}
+        </ul>
+      </Section>
     </article>
   );
 }

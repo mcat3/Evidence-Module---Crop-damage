@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { areaBounds, areaGeoJSON, saveFile, type Area } from "@/lib/mining/explore";
 import { CopyButton, Facts } from "../explore/ExploreDialogs";
-import IconButton from "../IconButton";
+import IconButton from "@/components/workspace/IconButton";
 
 const place = (lat: number, lng: number) => `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
 

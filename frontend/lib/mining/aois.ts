@@ -135,7 +135,4 @@ export const TOOLS: Record<Tool, string> = {
 };
 export const isTool = (value: string | null): value is Tool => value !== null && value in TOOLS;
 
-/** "YYYY-MM-DD", or a full time, as "30 Nov 2026". Dates are UTC. */
-export const showDay = (iso: string) =>
-  new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso)
-    .toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+export { showDay } from "@/lib/dates";

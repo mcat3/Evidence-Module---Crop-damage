@@ -1,34 +1,46 @@
 "use client";
 
-import { type Icon as PhosphorIcon, Minus, PencilSimple, Plus, Polygon, Square, Stack, Trash } from "@phosphor-icons/react";
+import { type Icon as PhosphorIcon, PencilSimple, Polygon, Square, Trash } from "@phosphor-icons/react";
 import type { Feature, FeatureCollection, Geometry, Position } from "geojson";
 
 import { Popup, type Map as MapLibreMap, type MapLayerMouseEvent } from "maplibre-gl";
 import proj4 from "proj4";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { Checkbox } from "@/components/common";
 import AreaHandles from "@/components/map/AreaHandles";
 import GeoLayer, { layerId, type ShapeStyle } from "@/components/map/GeoLayer";
+import MapControls from "@/components/map/MapControls";
 import MapError from "@/components/map/MapError";
 import { useDrawing, type DrawTool } from "@/components/map/useDrawing";
 import { useMap } from "@/components/map/useMap";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import IconButton, { MAP_BUTTON } from "@/components/workspace/IconButton";
 import type { Aoi, NotMeasured, PixelDamage } from "@/lib/agri/api";
 import { DAMAGE_BINS, damageColor } from "@/lib/agri/format";
 import type { Basemap } from "@/lib/map/basemaps";
 import { geometryBounds, isRemoved } from "@/lib/map/map";
 
+export const OVERLAYS = { aoi: "Parcel (AOI)", damage: "Pixel damage", duplicate: "Duplicate-test AOI" };
+export type Overlay = keyof typeof OVERLAYS;
+
 export interface AgriMapProps {
-  /** The area on the map, which is always the one that is submitted. */
+  /** The area on the map: the open parcel, or the one being drawn, which is what is submitted. */
   aoi: Aoi | null;
-  /** An area loaded from a demo or job. A new object moves the map to it. */
-  loadedAoi: { geometry: Aoi } | null;
+  /** The map moves to this area whenever a new object is given. */
+  fitTo: { geometry: Aoi } | null;
   duplicateAoi: Aoi | null;
   damage: PixelDamage | NotMeasured | null;
+  /** Shows the drawing and editing tools. Only for a new parcel: an open parcel's outline never changes. */
+  drawing: boolean;
+  /** A new number turns on corner editing, such as for "Edit outline as new parcel". */
+  editKey: number;
   /** The user drew, edited or removed the area. */
   onAoiChange: (aoi: Aoi | null) => void;
+  basemap: Basemap;
+  onBasemap: (basemap: Basemap) => void;
+  /** Overlays the user turned off in Layers. */
+  hidden: Set<Overlay>;
+  /** Opening or closing the results changes the map's width, so the map is refitted if all of the area was in view. */
+  resultsShown: boolean;
 }
 
 const BEED: { center: [number, number]; zoom: number } = { center: [75.75, 18.975], zoom: 12 };
@@ -48,9 +60,7 @@ const DAMAGE: ShapeStyle[] = [
   { type: "line", filter: ["!", ["get", "measured"]], paint: { "line-color": "#fab219", "line-width": 1, "line-dasharray": [2, 2] } },
 ];
 
-const OVERLAYS = { aoi: "Parcel (AOI)", damage: "Pixel damage", duplicate: "Duplicate-test AOI" };
-type Overlay = keyof typeof OVERLAYS;
-const BASEMAPS: Record<Basemap, string> = { satellite: "Satellite (Esri)", streets: "Streets (OpenFreeMap)" };
+const PADDING = 56;
 
 function utmDefinition(crs: string): string {
   const code = Number(crs.split(":")[1]);
@@ -102,9 +112,10 @@ function DamageGrid({ map, damage }: { map: MapLibreMap; damage: PixelDamage }) 
   return <GeoLayer map={map} id="damage" data={data} styles={DAMAGE} slot="shapes" />;
 }
 
-function DamageLegend() {
+/** Its colours match the grid's (`DAMAGE_BINS`), and the dashed amber key matches unmeasured pixels. */
+export function DamageLegend() {
   return (
-    <div className="damage-legend material">
+    <div className="damage-legend" aria-label="Pixel damage legend" role="group">
       <strong>Pixel damage</strong>
       {DAMAGE_BINS.map(([from, to, color]) => (
         <span key={from}><i style={{ background: color }} aria-hidden /> {from}–{Math.min(to, 100)}%</span>
@@ -114,48 +125,21 @@ function DamageLegend() {
   );
 }
 
-function MapButton({ label, icon: Icon, pressed, disabled, onClick }: {
+function DrawButton({ label, icon: Icon, pressed, disabled, onClick }: {
   label: string; icon: PhosphorIcon; pressed?: boolean; disabled: boolean; onClick: () => void;
 }) {
   return (
-    <Button type="button" variant="outline" size="icon-sm" aria-label={label} title={label} aria-pressed={pressed}
-      disabled={disabled} onClick={onClick}
-      className="bg-popover disabled:opacity-100 disabled:text-muted-foreground aria-pressed:border-primary aria-pressed:text-primary">
-      <Icon className="size-(--icon-lg)" aria-hidden />
-    </Button>
+    <IconButton side="right" label={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}
+      className={`${MAP_BUTTON} aria-pressed:bg-accent aria-pressed:text-primary`}>
+      <Icon aria-hidden />
+    </IconButton>
   );
 }
 
-function LayersMenu({ basemap, onBasemap, hidden, onToggle }: {
-  basemap: Basemap; onBasemap: (basemap: Basemap) => void; hidden: Set<Overlay>; onToggle: (overlay: Overlay) => void;
-}) {
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="icon-sm" aria-label="Map layers" title="Map layers" className="bg-popover">
-          <Stack className="size-(--icon-lg)" aria-hidden />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="grid w-auto gap-2 rounded-md p-3 text-xs">
-        {(Object.keys(BASEMAPS) as Basemap[]).map((id) => (
-          <label key={id} className="flex items-center gap-2">
-            <input type="radio" name="agri-basemap" className="accent-primary" checked={basemap === id} onChange={() => onBasemap(id)} />
-            {BASEMAPS[id]}
-          </label>
-        ))}
-        <hr />
-        {(Object.keys(OVERLAYS) as Overlay[]).map((id) => (
-          <Checkbox key={id} checked={!hidden.has(id)} onChange={() => onToggle(id)}>{OVERLAYS[id]}</Checkbox>
-        ))}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-export default function AgriMap({ aoi, loadedAoi, duplicateAoi, damage, onAoiChange }: AgriMapProps) {
+export default function AgriMap({
+  aoi, fitTo, duplicateAoi, damage, drawing, editKey, onAoiChange, basemap, onBasemap, hidden, resultsShown,
+}: AgriMapProps) {
   const container = useRef<HTMLDivElement>(null);
-  const [basemap, setBasemap] = useState<Basemap>("satellite");
-  const [hidden, setHidden] = useState<Set<Overlay>>(new Set());
   // No labels: their dashed borders could be mistaken for evidence.
   const { map, error } = useMap(container, BEED, basemap, false);
 
@@ -164,56 +148,84 @@ export default function AgriMap({ aoi, loadedAoi, duplicateAoi, damage, onAoiCha
   /** The area while one of its corners is being dragged. */
   const [dragged, setDragged] = useState<Aoi | null>(null);
 
-  useDrawing(map, tool, DRAW_COLOR, useCallback((shape: Geometry) => {
+  useDrawing(map, drawing ? tool : "off", DRAW_COLOR, useCallback((shape: Geometry) => {
     if (shape.type === "Polygon") onAoiChange(shape);
     setTool("off");
   }, [onAoiChange]));
 
+  // Leaving Draw mode puts the tools away.
+  const [wasDrawing, setWasDrawing] = useState(drawing);
+  if (wasDrawing !== drawing) {
+    setWasDrawing(drawing);
+    setTool("off");
+    setEditing(false);
+  }
+  const [lastEditKey, setLastEditKey] = useState(editKey);
+  if (lastEditKey !== editKey) {
+    setLastEditKey(editKey);
+    setEditing(true);
+  }
+
+  const fit = useCallback((geometry: Aoi, duration = 500) => {
+    map?.resize();
+    map?.fitBounds(geometryBounds(geometry), { padding: PADDING, maxZoom: 16, duration });
+  }, [map]);
+
   useEffect(() => {
-    if (map && loadedAoi) map.fitBounds(geometryBounds(loadedAoi.geometry), { padding: 60, maxZoom: 16, duration: 500 });
-  }, [map, loadedAoi]);
+    if (fitTo) fit(fitTo.geometry);
+  }, [fit, fitTo]);
+
+  // If all of the area could be seen, it's fitted to the new width. Otherwise the user has zoomed in, so nothing moves.
+  const latest = useRef(aoi);
+  useEffect(() => {
+    latest.current = aoi;
+  });
+  const resultsWere = useRef(resultsShown);
+  useEffect(() => {
+    if (!map || resultsWere.current === resultsShown) return;
+    resultsWere.current = resultsShown;
+    const width = map.getCanvas().clientWidth;
+    const view = map.getBounds();
+    map.resize();
+    if (!latest.current || map.getCanvas().clientWidth === width) return;
+    const area = geometryBounds(latest.current);
+    if (view.contains(area.getSouthWest()) && view.contains(area.getNorthEast())) fit(latest.current, 300);
+  }, [map, resultsShown, fit]);
 
   const draw = (next: DrawTool) => {
     setEditing(false);
     setTool(tool === next ? "off" : next);
   };
-  const toggle = (overlay: Overlay) => {
-    const next = new Set(hidden);
-    if (!next.delete(overlay)) next.add(overlay);
-    setHidden(next);
-  };
-  const zoomBy = (change: number) => map?.zoomTo(map.getZoom() + change, { duration: 250 });
   const measured = damage?.status === "MEASURED" ? damage : null;
   const showAoi = aoi && !hidden.has("aoi");
 
   return (
-    <div className="agri-map-frame">
-      <div ref={container} className="agri-map" role="region" aria-label="Field map. Use the drawing tools to mark an area." />
+    <>
+      <div ref={container} className="agri-map" role="region"
+        aria-label={drawing ? "Field map. Use the drawing tools to mark an area." : "Field map"} />
       <MapError message={error} />
       {map && (
         <>
           {measured && !hidden.has("damage") && <DamageGrid map={map} damage={measured} />}
           {showAoi && <GeoLayer map={map} id="aoi" data={dragged ?? aoi} styles={AREA} slot="areas" />}
-          {showAoi && editing && <AreaHandles map={map} area={aoi} onPreview={setDragged} onChange={onAoiChange} />}
+          {showAoi && drawing && editing && <AreaHandles map={map} area={aoi} onPreview={setDragged} onChange={onAoiChange} />}
           {duplicateAoi && !hidden.has("duplicate") && (
             <GeoLayer map={map} id="duplicate" data={duplicateAoi} styles={DUPLICATE} slot="areas" />
           )}
         </>
       )}
-      <div className="agri-map-tools" role="group" aria-label="Map tools">
-        <MapButton label="Zoom in" icon={Plus} disabled={!map} onClick={() => zoomBy(1)} />
-        <MapButton label="Zoom out" icon={Minus} disabled={!map} onClick={() => zoomBy(-1)} />
-        <MapButton label="Draw rectangle" icon={Square} pressed={tool === "rectangle"} disabled={!map} onClick={() => draw("rectangle")} />
-        <MapButton label="Draw polygon" icon={Polygon} pressed={tool === "polygon"} disabled={!map} onClick={() => draw("polygon")} />
-        <MapButton label="Edit area" icon={PencilSimple} pressed={editing} disabled={!map || !showAoi}
-          onClick={() => { setTool("off"); setEditing(!editing); }} />
-        <MapButton label="Remove area" icon={Trash} disabled={!map || !showAoi}
-          onClick={() => { setTool("off"); setEditing(false); onAoiChange(null); }} />
-      </div>
-      <div className="agri-map-layers">
-        <LayersMenu basemap={basemap} onBasemap={setBasemap} hidden={hidden} onToggle={toggle} />
-      </div>
-      {measured && <DamageLegend />}
-    </div>
+      {drawing && (
+        <div className="draw-tools" role="group" aria-label="Drawing tools">
+          <DrawButton label="Draw rectangle" icon={Square} pressed={tool === "rectangle"} disabled={!map} onClick={() => draw("rectangle")} />
+          <DrawButton label="Draw polygon" icon={Polygon} pressed={tool === "polygon"} disabled={!map} onClick={() => draw("polygon")} />
+          <DrawButton label="Edit area" icon={PencilSimple} pressed={editing} disabled={!map || !showAoi}
+            onClick={() => { setTool("off"); setEditing(!editing); }} />
+          <DrawButton label="Remove area" icon={Trash} disabled={!map || !showAoi}
+            onClick={() => { setTool("off"); setEditing(false); onAoiChange(null); }} />
+        </div>
+      )}
+      {measured && !hidden.has("damage") && <DamageLegend />}
+      <MapControls map={map} basemap={basemap} onBasemap={onBasemap} onFit={aoi && (() => fit(aoi, 800))} />
+    </>
   );
 }

@@ -3,8 +3,8 @@ import { DownloadSimple, File } from "@phosphor-icons/react";
 import { artifactUrl, type Artifact, type Job } from "@/lib/mining/api";
 import { bytes, fixed, shortHash } from "@/lib/mining/format";
 import type { Model } from "@/lib/mining/models";
-import { Rows, Section } from "./JobReport";
-import Tag from "./Tag";
+import { Rows, Section } from "@/components/workspace/report";
+import Tag from "@/components/workspace/Tag";
 
 /** What every model's result has (`build_result` in core/plugins/contract.py). */
 interface ModelResult {

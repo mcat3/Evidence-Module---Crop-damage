@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/common";
 import { api, artifactUrl, type Job, type VerifyReport } from "@/lib/mining/api";
 import { bytes, shortHash } from "@/lib/mining/format";
-import Tag from "./Tag";
+import Tag from "@/components/workspace/Tag";
 
 const CHECK_LABELS: Record<string, string> = {
   input_metadata_sha256: "Input satellite metadata",

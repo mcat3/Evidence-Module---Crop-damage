@@ -1,5 +1,5 @@
 import type { RiskFlag } from "@/lib/mining/api";
-import Tag, { type TagTone } from "./Tag";
+import Tag, { type TagTone } from "@/components/workspace/Tag";
 
 const SEVERITY: Record<string, TagTone> = { HIGH: "bad", MEDIUM: "warn", LOW: "plain" };
 

@@ -3,7 +3,7 @@
 import { X } from "@phosphor-icons/react";
 import { Button, Select, Slider } from "@/components/common";
 import { defaultFilters } from "@/lib/mining/explore";
-import IconButton from "../IconButton";
+import IconButton from "@/components/workspace/IconButton";
 import DateRangePicker from "./DateRangePicker";
 import FrequencyFilter from "./FrequencyFilter";
 import type { Explore } from "./useExplore";

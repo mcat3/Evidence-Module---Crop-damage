@@ -79,6 +79,8 @@ export interface Evidence {
 }
 
 export interface Envelope {
+  /** The package's SHA-256 and signature. Missing from stand-in replies in tests. */
+  integrity?: { package_sha256: string };
   package: {
     canonical_aoi: Aoi;
     evidence: Evidence;
@@ -90,6 +92,7 @@ export interface Envelope {
       aoi_area_ha: number;
       source: string;
       request_fingerprint: string;
+      created_at?: string;
     };
   };
 }
@@ -146,6 +149,15 @@ export interface JobRow {
   aoi_area_ha: number;
   lat: number;
   lon: number;
+  /** The outline, rounded to 9 decimals. Missing from an API older than the parcels table. */
+  aoi?: Aoi;
+  /** The same for every job on exactly the same outline. */
+  aoi_key?: string;
+  created_at?: string;
+  completed_at?: string;
+  /** Only for the jobs the demos were seeded as. */
+  case_id?: string;
+  case_title?: string;
 }
 
 export interface DemoCase {
@@ -180,7 +192,8 @@ export const api = {
   assess: (request: AssessRequest) => call<AssessBody>("/assess", request),
   evidence: (jobId: string) => call<Envelope | PendingBody>(`/evidence/${id(jobId)}/json`),
   verify: (jobId: string) => call<VerifyBody>(`/evidence/${id(jobId)}/verify`),
-  jobs: () => call<JobRow[]>("/jobs?limit=25"),
+  jobs: () => call<JobRow[]>("/jobs?limit=500"),
+  job: (jobId: string) => call<JobRow & { error?: string }>(`/jobs/${id(jobId)}`),
   demoCases: () => call<DemoCase[]>("/demo/cases"),
 };
 

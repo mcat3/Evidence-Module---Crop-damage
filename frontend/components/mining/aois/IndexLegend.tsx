@@ -3,7 +3,7 @@
 import { X } from "@phosphor-icons/react";
 import { Spinner } from "@/components/common";
 import type { SpectralIndex } from "@/lib/mining/visualize";
-import IconButton from "../IconButton";
+import IconButton from "@/components/workspace/IconButton";
 import type { ImageStatus } from "./useIndices";
 
 /** What the colours on the map mean. It stays visible when the panel is closed. */

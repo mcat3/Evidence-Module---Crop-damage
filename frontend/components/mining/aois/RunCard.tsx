@@ -4,8 +4,8 @@ import { CalendarBlank, CircleNotch, ClockCounterClockwise, Columns, MapPin, Pla
 import { Spinner } from "@/components/common";
 import { satelliteName, showDay, statusOf } from "@/lib/mining/aois";
 import { artifactUrl, type JobSummary } from "@/lib/mining/api";
-import Fact from "../Fact";
-import ImageCard from "../ImageCard";
+import Fact from "@/components/workspace/Fact";
+import ImageCard from "@/components/workspace/ImageCard";
 
 export const runDates = ({ baseline_date, target_date }: Pick<JobSummary, "baseline_date" | "target_date">) =>
   (baseline_date ? `${showDay(baseline_date)} – ${showDay(target_date)}` : showDay(target_date));

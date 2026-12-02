@@ -171,3 +171,22 @@ def test_job_history_and_verify_endpoint(client):
     storage.put_bytes(job["evidence_json_uri"].split("/", 3)[3], raw, "application/json")
     v = client.get(f"/api/v1/evidence/{a}/verify")
     assert v.status_code == 409 and v.json()["verified"] is False
+
+
+def test_job_list_groups_jobs_by_exact_outline_and_names_demo_parcels(client):
+    from backend.seed_demo import seed
+
+    a = post(client).json()["job_id"]
+    # Same outline, other dates (beyond the ±5-day window): a new job on the same parcel.
+    b = post(client, baseline_date="2022-07-15", target_date="2022-09-15").json()["job_id"]
+    # Overlaps by more than 85%, so it only runs when forced, and is still a different parcel.
+    c = post(client, aoi=square(shift_east_m=15), force_recompute=True).json()["job_id"]
+    assert len({a, b, c}) == 3
+    seed()
+    jobs = {j["job_id"]: j for j in client.get("/api/v1/jobs?limit=500").json()}
+    assert jobs[a]["aoi_key"] == jobs[b]["aoi_key"] != jobs[c]["aoi_key"]
+    assert jobs[a]["aoi"]["type"] == "MultiPolygon" and "case_title" not in jobs[a]
+    demos = {j["case_id"]: j for j in jobs.values() if j["source"] == "demo_seed"}
+    assert {"beed_soybean_2023", "beed_town_negative_control"} <= demos.keys()
+    assert all(d["case_title"] for d in demos.values())
+    assert "request_fingerprint" not in jobs[a]
