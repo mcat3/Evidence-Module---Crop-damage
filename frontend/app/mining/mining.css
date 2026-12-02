@@ -7,17 +7,16 @@
   /* The results are black and white; red is the only colour, for what is bad. */
   --tone-bad: var(--destructive-ink);
   --rail-w: 56px;
-  --topbar-h: 49px;
   --sidebar-w: 303px;
   --results-w: 0px;
 
   font-size: 12px; line-height: 16px;
   .muted { color: var(--muted-foreground); }
 
-  /* ---------- app shell: icon strip | top bar over (sidebar | map) ---------- */
+  /* ---------- app shell: icon strip | sidebar | results | map ---------- */
   display: grid; height: 100dvh;
-  grid-template: var(--topbar-h) minmax(0, 1fr) / var(--rail-w) var(--sidebar-w) var(--results-w) minmax(0, 1fr);
-  grid-template-areas: "rail top top top" "rail side results map";
+  grid-template: minmax(0, 1fr) / var(--rail-w) var(--sidebar-w) var(--results-w) minmax(0, 1fr);
+  grid-template-areas: "rail side results map";
   &[data-sidebar="closed"] { --sidebar-w: 0px; }
   &[data-results="open"] { --results-w: 340px; }
   [hidden] { display: none !important; }
@@ -36,23 +35,10 @@
   .rail-item[aria-selected="true"] { background: var(--accent); color: var(--foreground); }
   .rail-item[aria-current="page"] { color: var(--primary); }
 
-  .topbar {
-    grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    min-width: 0; padding: 0 16px 0 24px; border-bottom: 1px solid var(--border);
-  }
-  .topbar h2 { font-size: 12px; line-height: 16px; font-weight: 500; }
-
-  .topbar-actions { display: flex; align-items: center; gap: 12px; }
   .aoi-search { display: flex; align-items: center; gap: 8px; width: 200px; height: 24px; padding: 0 8px; border: var(--hairline) solid var(--input); border-radius: 4px; color: var(--muted-foreground); }
   .aoi-search:focus-within { border-color: var(--ring); box-shadow: 0 0 0 1px var(--ring); }
   .aoi-search svg { flex: none; width: var(--icon); height: var(--icon); color: var(--icon-foreground); }
   .aoi-search input { flex: 1; min-width: 0; background: none; color: var(--foreground); font-size: 12px; line-height: 16px; outline: none; }
-  .breadcrumb { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .breadcrumb nav button { color: var(--muted-foreground); font-weight: 500; }
-  .breadcrumb nav button:hover { color: var(--foreground); }
-  .breadcrumb > svg { flex: none; width: var(--icon-sm); height: var(--icon-sm); color: var(--icon-foreground); }
-  .breadcrumb h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .breadcrumb .tool-button { flex: none; }
 
   .sidebar { grid-area: side; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
   .sidebar-head { flex: none; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border); }
@@ -88,7 +74,8 @@
 
   /* ---------- AOIs page ---------- */
   .aoi-page { position: absolute; inset: 0; overflow-y: auto; background: var(--background); }
-  .aoi-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 24px 8px 14px; border-bottom: var(--hairline) solid var(--border); }
+  .aoi-toolbar .actions { display: flex; align-items: center; gap: 8px; }
+  .aoi-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 24px; border-bottom: var(--hairline) solid var(--border); } /* the search box lines up with the table */
   .aoi-page .aoi-messages { display: grid; gap: 12px; max-width: 640px; margin: 16px 24px; }
   .aoi-page .aoi-messages:empty { display: none; }
   .aoi-row { position: relative; }
@@ -208,6 +195,9 @@
   .explore-area > span { display: grid; min-width: 0; }
   .explore-area > span > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .explore-area strong { font-weight: 500; }
+  .runs-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .runs-name h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; font-weight: 500; }
+  .runs-name .tool-button { flex: none; }
   .explore-area > span > span { color: var(--muted-foreground); }
   .explore-area > div { flex: none; display: flex; gap: 4px; }
   .runs-head { align-items: flex-start; } /* Run analysis lines up with the name (the user's choice) */
@@ -462,9 +452,8 @@
     &[data-results="open"] #mining-sidebar { display: none; }
   }
   @media (max-width: 860px) {
-    /* Phones: top bar, map, the sections as a row of icons, then the open section. */
+    /* Phones: map, the sections as a row of icons, then the open section. */
     &, &[data-sidebar="closed"] { display: flex; flex-direction: column; height: auto; min-height: 100dvh; }
-    .topbar { order: 1; flex: none; height: var(--topbar-h); padding: 0 12px; }
     .map-area { order: 2; flex: none; height: 55dvh; min-height: 360px; }
     .rail {
       order: 3; position: sticky; top: 0; z-index: 30; flex-direction: row; gap: 10px; padding: 8px 12px;
@@ -479,13 +468,12 @@
 
     /* AOI pages: icons, then the table, or the map with its tools and panel below. */
     &[data-view="aois"] .rail, &[data-view="aoi"] .rail { order: 1; }
-    &[data-view="aois"] .topbar, &[data-view="aoi"] .topbar { order: 0; }
     &[data-view="aois"] .map-area, &[data-view="aoi"] .map-area { flex: 1; height: auto; background: var(--background); }
     &[data-view="aois"] .map-stage { inset: 0 0 auto; height: 55dvh; min-height: 360px; } /* the same size as in an AOI */
-    .topbar-actions { gap: 6px; }
     .aoi-search { width: 130px; }
     .aoi-page { position: relative; inset: auto; min-height: 100%; }
     .aoi-toolbar { flex-wrap: wrap; padding: 8px 12px; }
+    .aoi-toolbar .actions { gap: 6px; }
     .aoi-table { min-width: 760px; }
     &[data-view="aoi"] .map-stage { position: relative; inset: auto; height: 55dvh; min-height: 360px; }
     .aoi-view { position: static; pointer-events: auto; }

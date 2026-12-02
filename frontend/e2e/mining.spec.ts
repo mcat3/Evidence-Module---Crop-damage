@@ -19,8 +19,7 @@ const rows = (page: Page) => page.locator(".aoi-row");
 async function loadGevra(page: Page) {
   await page.goto("/mining");
   await page.locator(".aoi-open", { hasText: "Gevra" }).click();
-  await expect(page.getByRole("heading", { level: 2, name: /Gevra/ })).toBeVisible();
-  await expect(panel(page).locator(".scene-row")).toHaveCount(2);
+  await expect(panel(page).locator(".scene-row")).toHaveCount(2); // its name is in the runs sidebar, which can start hidden
 }
 
 async function openTool(page: Page, name: string) {
@@ -130,7 +129,6 @@ test("every control can be found", async ({ page }) => {
   const sections = page.getByRole("tablist", { name: "Mining tools" }).getByRole("tab");
   expect(await sections.evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")))).toEqual(["Explore", "AOIs"]);
   await tab(page, "Explore").click();
-  await expect(page.locator(".topbar button")).toHaveCount(0); // its tools are in the sidebar
   for (const name of ["Rectangle", "Circle", "Point", "Polygon", "Upload"]) {
     await expect(sidebar(page).getByRole("button", { name, exact: true })).toBeVisible();
   }
@@ -160,7 +158,7 @@ test("integrity passes, its result is kept, and the report downloads", async ({ 
   await expect(passed).toBeHidden();
   await runCards(page).click();
   await expect(passed).toBeVisible();
-  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button", { name: "AOIs" }).click();
+  await tab(page, "AOIs").click();
   await expect(passed).toBeHidden();
   await page.goBack();
   await runCards(page).click();
@@ -248,19 +246,14 @@ test("an AOI's map fills the page, and the panel opens and closes over it withou
   expect(await gap()).toBeLessThan(2);
 });
 
-test("the top bar names the open section, or links back from an open AOI", async ({ page }) => {
+test("there's no top bar: an open AOI is named in its sidebar, with its menu, and the AOIs icon goes back", async ({ page }) => {
   await page.goto("/mining");
-  const title = page.locator(".topbar").getByRole("heading", { level: 2 });
-  await expect(title).toHaveText("AOIs");
-  await standInExplore(page);
-  for (const name of ["Explore", "AOIs"]) {
-    await tab(page, name).click();
-    await expect(title).toHaveText(name);
-  }
+  await expect(rows(page).first()).toBeVisible();
+  await expect(page.locator(".topbar")).toHaveCount(0);
   await loadGevra(page);
-  await expect(title).toHaveText(/Gevra/);
-  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button", { name: "AOIs" }).click();
-  await expect(title).toHaveText("AOIs");
+  await expect(runsPanel(page).getByRole("heading", { level: 2, name: /Gevra/ })).toBeVisible();
+  await expect(runsPanel(page).getByRole("button", { name: /^More for Gevra/ })).toBeVisible();
+  await tab(page, "AOIs").click();
   await expect(rows(page).first()).toBeVisible();
   await expect(page).toHaveURL(/\/mining$/);
 });
@@ -316,7 +309,6 @@ test("borders are light and thin, but switches and checkboxes are still easy to 
 
     await page.goto("/mining");
     await expect(rows(page).first()).toBeVisible();
-    expect(await border(".topbar")).toBe(`1px ${divider}`);
     expect(await border(".rail", "right")).toBe(`1px ${divider}`);
     expect(await border(".aoi-toolbar")).toBe(`0.5px ${divider}`);
     expect(await border(".aoi-row")).toBe(`0.5px ${divider}`);
@@ -573,8 +565,8 @@ test("the table shows each analysis's real details", async ({ page }) => {
     expect(summary.target_cloud_pct).toBe(scenes.target.aoi_cloud_pct);
     await expect(row.locator('[data-column="satellite"]')).toHaveText(/^Sentinel-2[A-Z]$/);
   }
-  const start = await page.locator(".topbar h2").evaluate((el) => el.getBoundingClientRect().left);
-  expect(await rows(page).first().locator(".aoi-status").evaluate((el) => el.getBoundingClientRect().left)).toBe(start); // lines up with the title
+  const start = await page.locator(".aoi-search").evaluate((el) => el.getBoundingClientRect().left);
+  expect(await rows(page).first().locator(".aoi-status").evaluate((el) => el.getBoundingClientRect().left)).toBe(start); // lines up with the search box
   expect((await rows(page).first().boundingBox())!.height).toBeGreaterThanOrEqual(56);
   for (const text of [page.locator(".aoi-table thead th").first(), page.locator(".aoi-name").first(), rows(page).first().locator('[data-column="kind"]')]) {
     await expect(text).toHaveCSS("font-size", "12px"); // the same as the page's title and search box
@@ -617,8 +609,8 @@ test("AOIs are sorted by clicking the column headings", async ({ page }) => {
 test("headings don't move when the sorting changes, and can be used on a phone", async ({ page }) => {
   await standInAois(page);
   const widths = () => page.locator(".aoi-table thead th").evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().width)));
-  const title = await page.locator(".topbar h2").evaluate((el) => el.getBoundingClientRect().left);
-  expect(await page.locator(".aoi-sort").first().evaluate((el) => el.getBoundingClientRect().left)).toBe(title);
+  const search = await page.locator(".aoi-search").evaluate((el) => el.getBoundingClientRect().left);
+  expect(await page.locator(".aoi-sort").first().evaluate((el) => el.getBoundingClientRect().left)).toBe(search);
   const before = await widths();
   for (const name of ["Name", "Dates", "Cloud cover", "Cloud cover"]) {
     await page.locator(".aoi-sort", { hasText: name }).click();
@@ -1480,7 +1472,7 @@ test("slow replies never show one run's or AOI's results as another's", async ({
   await page.route("**/api/mining/jobs/Failed", (route) => route.fulfill({ json: {
     ...newJob(), id: "Failed", site_name: "Failed", status: "FAILED", error: "stand-in failure",
   } }));
-  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button").click();
+  await tab(page, "AOIs").click();
   await page.locator(".aoi-open", { hasText: "Failed" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Failed" })).toBeVisible();
   releaseList();

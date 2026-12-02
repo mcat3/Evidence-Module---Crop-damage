@@ -102,8 +102,8 @@ test("Explore is the first button, and opening it searches the map view over the
   await expect(satellite(page)).toHaveText("Sentinel-2");
   await expect(rows(page)).toHaveCount(3);
 
-  // The top bar names the section. Like the AOI, the tabs come later.
-  await expect(page.locator(".topbar").getByRole("heading", { level: 2, name: "Explore" })).toBeVisible();
+  // There's no top bar. Like the AOI, the tabs come later.
+  await expect(page.locator(".topbar")).toHaveCount(0);
   const head = page.locator(".sidebar-head");
   await expect(head).not.toContainText(/Explore|Online/);
   await expect(head.getByRole("radio")).toHaveCount(0);
@@ -227,7 +227,6 @@ test("text and icon sizes follow the chosen scale", async ({ page }) => {
     return `${s.fontSize}/${s.lineHeight}/${s.fontWeight}`;
   });
   const icon = (selector: string) => page.locator(selector).first().evaluate((el) => (el as HTMLElement).getBoundingClientRect().width);
-  expect(await text(".topbar h2")).toBe("12px/16px/500");
   expect(await text("#explore-filters h2")).toBe("14px/20px/500");
   expect(await text("#explore-filters label")).toBe("12px/16px/500");
   expect(await text('#explore-filters [role="combobox"]')).toBe("12px/16px/500");
@@ -454,7 +453,6 @@ test("AOI info, download and discard work, and every action is only in the sideb
     await expect(page.getByRole("button", { name, exact: true })).toHaveCount(1);
     await expect(areaActions(page).getByRole("button", { name, exact: true })).toBeVisible();
   }
-  await expect(page.locator(".topbar button")).toHaveCount(0);
 
   await areaActions(page).getByRole("button", { name: "Info" }).click();
   const info = page.getByRole("dialog", { name: "AOI Info" });

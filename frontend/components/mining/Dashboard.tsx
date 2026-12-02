@@ -53,7 +53,6 @@ import type { DrawTool } from "./map/MapView";
 import Rail, { SECTIONS, type Section } from "./Rail";
 import SwipeHandle from "./map/SwipeHandle";
 import RunProgress from "./RunProgress";
-import TopBar from "./TopBar";
 
 const MapView = dynamic(() => import("./map/MapView"), {
   ssr: false,
@@ -705,11 +704,7 @@ export default function Dashboard() {
       data-view={listing ? "aois" : showing ? "aoi" : section}>
       <Rail section={section} open={sidebarShown} onSelect={goTo}
         onToggle={exploring || showing ? toggleSidebar : null} />
-      <TopBar title={title ?? SECTIONS.find((s) => s.id === section)!.label}
-        list={listing ? { search, onSearch: setSearch, onDraw: drawAoi, onUpload: uploadAoi } : null}
-        onBack={showing ? () => goTo("aois") : null}
-        menu={showing && openId && title && <AoiMenu kind={showing} id={openId} name={title}
-          isDemo={showing === "analysis" && !!job?.is_demo} actions={actions} />} />
+      <h1 className="sr-only">TerraProof</h1>
       <input ref={fileInput} type="file" accept=".geojson,.json,application/geo+json,application/json" hidden
         data-testid="aoi-file" onChange={(e) => {
           const file = e.target.files?.[0];
@@ -740,6 +735,8 @@ export default function Dashboard() {
           </div>
           {showing && title && (
             <RunsPanel name={title} model={model} list={runs}
+              menu={openId && <AoiMenu kind={showing} id={openId} name={title}
+                isDemo={showing === "analysis" && !!job?.is_demo} actions={actions} />}
               modelName={model?.name ?? (installed.models ? `${modelId} (not installed)` : installed.error ? modelId : "Loading the model…")} onMap={showing === "analysis" ? job!.id : null} chosen={chosenRun?.id ?? null}
               size={showing === "analysis" ? jobSize : openArea!.area.geometry.type === "Point" ? "Point" : areaSize(openArea!.area.geometry)}
               onChoose={chooseRun}
@@ -804,7 +801,7 @@ export default function Dashboard() {
           className={opened ? "aoi-view" : "aoi-page"}>
           {listing && (
             <>
-              <AoiToolbar filters={filters} onFilters={setFilters} />
+              <AoiToolbar filters={filters} onFilters={setFilters} search={search} onSearch={setSearch} onDraw={drawAoi} onUpload={uploadAoi} />
               <div className="aoi-messages">{messages}</div>
               <AoiTable rows={filterAois(rows, filters, search)} total={rows.length} sort={sort} onSort={setSort} actions={actions} />
             </>

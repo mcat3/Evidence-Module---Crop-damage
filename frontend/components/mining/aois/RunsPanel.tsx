@@ -3,12 +3,15 @@
 import { MagnifyingGlassPlus } from "@phosphor-icons/react";
 import { Button, Note, Spinner } from "@/components/common";
 import RunCard from "./RunCard";
+import type { ReactNode } from "react";
 import type { Model } from "@/lib/mining/models";
 import type { Runs } from "./useAoiResults";
 
 /** The first sidebar of an open AOI: a card for every analysis of exactly the same area. Results open in the second. */
-export default function RunsPanel({ name, size, model, modelName, list, onMap, chosen, onChoose, unavailable, onAnalyse }: {
+export default function RunsPanel({ name, menu, size, model, modelName, list, onMap, chosen, onChoose, unavailable, onAnalyse }: {
   name: string; size: string;
+  /** More actions for this AOI. */
+  menu: ReactNode;
   /** The model whose runs are listed, and which Run analysis runs. Chosen in the ML models window. Null while models load. */
   model: Model | null;
   /** Its name, or what to say instead: it's loading, or no longer installed. */
@@ -32,7 +35,7 @@ export default function RunsPanel({ name, size, model, modelName, list, onMap, c
       <p className="runs-model"><span className="sr-only">Model: </span>{modelName}</p>
       <div className="explore-area runs-head">
         <span>
-          <strong>{name}</strong>
+          <span className="runs-name"><h2>{name}</h2>{menu}</span>
           <span className="tabular-nums">{size}</span>
         </span>
         {!unavailable && model && (

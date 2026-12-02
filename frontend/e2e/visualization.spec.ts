@@ -145,7 +145,7 @@ test("choosing an index again removes it, and so does opening another AOI", asyn
   await expect(legend(page)).toHaveCount(0);
 
   await choose(page, "NDVI");
-  await page.getByRole("button", { name: "AOIs" }).first().click();
+  await page.getByRole("tab", { name: "AOIs", exact: true }).click();
   await page.locator(".aoi-open", { hasText: "Gevra" }).click();
   await expect(page.getByRole("heading", { level: 2, name: /Gevra/ })).toBeVisible();
   await expect(legend(page)).toHaveCount(0);

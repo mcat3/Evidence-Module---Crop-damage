@@ -1,6 +1,6 @@
 
 
-import { FunnelSimple, Question } from "@phosphor-icons/react";
+import { FunnelSimple, MagnifyingGlass, Question, SelectionPlus, UploadSimple } from "@phosphor-icons/react";
 import { Button, Select, Slider } from "@/components/common";
 import DatePicker from "@/components/DatePicker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -46,14 +46,28 @@ function Filter({ filters, onChange }: { filters: AoiFilters; onChange: (filters
   );
 }
 
-/** The row above the table. */
-export default function AoiToolbar({ filters, onFilters }: {
+/** The row above the table: search and filters, then the ways to add an AOI. */
+export default function AoiToolbar({ filters, onFilters, search, onSearch, onDraw, onUpload }: {
   filters: AoiFilters; onFilters: (filters: AoiFilters) => void;
+  search: string; onSearch: (search: string) => void; onDraw: () => void; onUpload: () => void;
 }) {
   return (
     <div className="aoi-toolbar">
-      <Filter filters={filters} onChange={onFilters} />
       <div className="actions">
+        <label className="aoi-search">
+          <MagnifyingGlass aria-hidden />
+          <span className="sr-only">Search AOIs</span>
+          <input type="search" placeholder="Search" value={search} onChange={(e) => onSearch(e.target.value)} />
+        </label>
+        <Filter filters={filters} onChange={onFilters} />
+      </div>
+      <div className="actions">
+        <Button variant="outline" size="sm" icon={<SelectionPlus aria-hidden />} onClick={onDraw}>
+          <span className="max-sm:sr-only">Draw AOI</span>
+        </Button>
+        <Button variant="outline" size="sm" icon={<UploadSimple aria-hidden />} onClick={onUpload}>
+          <span className="max-sm:sr-only">Upload AOI</span>
+        </Button>
         <Popover>
           <PopoverTrigger asChild>
             <Button variant="ghost" size="sm" icon={<Question aria-hidden />}>How it works</Button>
