@@ -909,6 +909,34 @@ test("the results have every detail, and none of it is cut off", async ({ page }
   }
 });
 
+test("Export A4 previews the page in a sheet from the right, then prints only that, on A4 pages named after the analysis", async ({ page }) => {
+  await loadReport(page);
+  await page.evaluate(() => { (window as unknown as { printed: number }).printed = 0; window.print = () => { (window as unknown as { printed: number }).printed++; }; });
+  const title = await page.title();
+  await resultsPanel(page).getByRole("button", { name: "Export A4 (PDF)" }).click();
+  const preview = page.getByRole("dialog", { name: "Export preview" });
+  await expect(preview).toHaveAttribute("data-slot", "sheet-content");
+  await expect(preview).toContainText(/A4 portrait · about \d+ pages?/);
+  await expect(preview.locator(".print-stamp")).toContainText("Exported");
+  await expect(preview.getByRole("heading", { level: 4, name: "Validation audit" })).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Verify Cryptographic Integrity" })).toBeHidden(); // nothing to click on paper
+  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(0); // only a preview so far
+
+  await preview.getByRole("button", { name: "Print / Save PDF" }).click();
+  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+  await expect(page).toHaveTitle(/^Gevra.* results, /); // the PDF's name
+  await page.emulateMedia({ media: "print" });
+  for (const hidden of [page.locator(".rail"), page.locator(".tp-map"), resultsPanel(page)]) await expect(hidden).toBeHidden();
+  await expect(preview.locator(".a4-sheet")).toBeVisible();
+  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  expect(pdf.toString("latin1")).toMatch(/\/MediaBox \[0 0 594\.9\d* 841\.9\d*\]/); // A4
+  await page.emulateMedia({ media: "screen" });
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(page).toHaveTitle(title);
+  await expect(preview).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.dataset.print)).toBeUndefined();
+});
+
 test("impossible values pass, fail or say that they weren't measured", async ({ page }) => {
   const demo = await (await page.request.get("/api/mining/demo")).json();
   for (const [values, pass, text] of [
@@ -1210,6 +1238,8 @@ test("a saved AOI has a card for each run, and each opens its own results beside
     await expect(resultsHeading(page)).toBeFocused();
     await expect(page.getByRole("tooltip")).toHaveCount(0);
   }
+  await page.keyboard.press("Tab");
+  await expect(results.getByRole("button", { name: "Export A4 (PDF)" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(closeResults(page)).toBeFocused();
   await page.keyboard.press("Enter");

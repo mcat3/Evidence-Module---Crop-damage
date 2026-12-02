@@ -518,3 +518,52 @@
 
 @keyframes image-pulse { 50% { opacity: 0.5; } }
 @keyframes timeline-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* ---------- Export A4: the page in the preview (ExportSheet), which is also what prints ----------
+   Outside the layer, so it wins over the app's layout. The sheet carries .mining-app for the report's styles, so its
+   own layout is undone here. 210 mm wide with 14 mm sides, like the printed page. */
+.mining-app.a4-sheet {
+  display: block; height: auto; min-height: 0; grid-template: none;
+  width: 210mm; margin: 0 auto; padding: 14mm; background: #fff; color: var(--foreground);
+  box-shadow: var(--shadow-panel);
+  print-color-adjust: exact; -webkit-print-color-adjust: exact; /* keep the bars' colours */
+
+  .print-stamp { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--foreground); color: var(--muted-foreground); font-size: 10px; line-height: 14px; }
+  .print-stamp span:first-child { color: var(--foreground); font-weight: 600; }
+  .print-stamp span:last-child { text-align: right; overflow-wrap: anywhere; }
+  .results-head { margin-bottom: 12px; }
+  .results-head h3 { font-size: 18px; line-height: 24px; font-weight: 500; }
+  /* Nothing to click on paper. */
+  button:not(.hash), .hash-copy, .download > svg:last-child { display: none !important; }
+  .hash { border: 0; padding: 0; min-height: 0; cursor: text; }
+  .downloads, .download + .download { border-color: var(--border); }
+  .report-section { margin: 0; padding: 14px 0; }
+}
+
+@media print {
+  @page results { size: A4 portrait; margin: 14mm 14mm 16mm; }
+  html[data-print="results"] {
+    background: #fff;
+    /* Everything that neither holds the sheet nor is in it is hidden; what holds it (the dialog) becomes a plain block. */
+    body *:not(:has(.a4-sheet)):not(.a4-sheet, .a4-sheet *) { display: none !important; }
+    body, body *:has(.a4-sheet) {
+      display: block !important; position: static !important; inset: auto !important;
+      /* Tailwind centres the dialog with `translate`, not `transform`. The minifier folds a plain `translate: none` into
+         `transform`, which leaves the centring in place, so Tailwind's own variables are reset instead. */
+      transform: none !important; --tw-translate-x: 0 !important; --tw-translate-y: 0 !important;
+      --tw-scale-x: 1 !important; --tw-scale-y: 1 !important; animation: none !important;
+      width: auto !important; max-width: none !important; height: auto !important; max-height: none !important;
+      min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: visible !important;
+      border: 0 !important; box-shadow: none !important; background: #fff !important;
+    }
+    .mining-app.a4-sheet { page: results; width: auto; margin: 0; padding: 0; box-shadow: none; }
+
+    /* Chrome splits grid containers badly across pages (rows overlap), so lists become blocks, with margins for their gaps. */
+    .a4-sheet :is(.report, .report-section, .report-rows, .cover-list, .risk-list, .check-list, .integrity, .verify-result, .downloads) { display: block; }
+    .a4-sheet :is(.report-section, .integrity, .verify-result) > * + * { margin-top: 12px; }
+    .a4-sheet .cover-list > li + li { margin-top: 10px; }
+    /* Keep each block on one page where it fits. */
+    .a4-sheet :is(.report-section > header, .report-summary, .kpi-grid, .risk, .report-rows > div, .cover-list li, .check-list li, .downloads, .fineprint) { break-inside: avoid; }
+    .a4-sheet .report-section > header { break-after: avoid; }
+  }
+}
