@@ -701,7 +701,7 @@ test("if some images can't be cropped, nothing is saved until they're removed, a
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(sidebar(page).getByText("Saved “North pit”.")).toBeVisible();
   expect(saves).toBe(1);
-  await expect(sidebar(page).getByText("Create an AOI")).toBeVisible(); // saved without the removed image, then cleared
+  await expect(sidebar(page).getByText("Create an AOI", { exact: true })).toBeVisible(); // saved without the removed image, then cleared
 });
 
 test("with an AOI, exporting saves the cropped image", async ({ page }) => {
@@ -785,7 +785,7 @@ test("an AOI is saved, Explore starts again, and the saved AOI can be updated", 
   });
 
   // Ready for the next AOI. Only the message is left, with a way to open this one.
-  await expect(sidebar(page).getByText("Create an AOI")).toBeVisible();
+  await expect(sidebar(page).getByText("Create an AOI", { exact: true })).toBeVisible();
   await expect(areaActions(page)).toHaveCount(0);
   await expect(switcher(page, /^Selected/)).toHaveCount(0);
   await expect.poll(() => areaLayers(page)).toBe(0);
@@ -803,7 +803,7 @@ test("an AOI is saved, Explore starts again, and the saved AOI can be updated", 
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1].url).toBe("/api/mining/explore/areas/area-1");
   expect(sent[1].body.images).toHaveLength(2);
-  await expect(sidebar(page).getByText("Create an AOI")).toBeVisible(); // it starts again after updating too
+  await expect(sidebar(page).getByText("Create an AOI", { exact: true })).toBeVisible(); // it starts again after updating too
 });
 
 test("a saved area reopens with its filters and images, and missing images are explained", async ({ page }) => {

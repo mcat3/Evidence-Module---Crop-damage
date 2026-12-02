@@ -1,5 +1,5 @@
 
-import { ClockCounterClockwise, Columns, DownloadSimple, type Icon as PhosphorIcon, Image as ImageIcon, Info, PresentationChart, Rectangle, SidebarSimple, SquareSplitHorizontal } from "@phosphor-icons/react";
+import { Brain, ClockCounterClockwise, Columns, DownloadSimple, type Icon as PhosphorIcon, Image as ImageIcon, Info, PresentationChart, Rectangle, SidebarSimple, SquareSplitHorizontal } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
 import { MENU_ITEM } from "@/components/common";
@@ -8,7 +8,7 @@ import { COMPARE_LABELS, TOOLS, type CompareMode, type Tool } from "@/lib/mining
 import IconButton, { MAP_BUTTON } from "../IconButton";
 
 const ICONS: Record<Tool, PhosphorIcon> = {
-  overview: Info, scenes: ImageIcon, visualization: PresentationChart,
+  overview: Info, scenes: ImageIcon, visualization: PresentationChart, models: Brain,
 };
 const MODE_ICONS: Record<CompareMode, PhosphorIcon> = {
   single: Rectangle, swipe: SquareSplitHorizontal, timeline: ClockCounterClockwise,

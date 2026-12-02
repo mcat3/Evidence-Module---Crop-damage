@@ -131,7 +131,7 @@ test("every control can be found", async ({ page }) => {
   }
 
   await loadGevra(page);
-  for (const name of ["Overview", "Scenes", "Visualization", "Compare"]) await expect(toolButton(page, name)).toBeVisible();
+  for (const name of ["Overview", "Scenes", "Visualization", "ML models", "Compare"]) await expect(toolButton(page, name)).toBeVisible();
   await openLayers(page);
   for (const name of ["Basemap", "Comparison", "Imagery"]) await expect(layersCard(page).getByRole("combobox", { name })).toBeVisible();
   await expect(layersCard(page).getByRole("checkbox")).toHaveCount(5);
@@ -686,7 +686,7 @@ test("an AOI saved in Explore opens with its images, and can be edited there", a
   await expect(panel(page)).toContainText("area-1");
 });
 
-const analysisForm = (page: Page) => page.getByRole("dialog", { name: "Run analysis" });
+const analysisForm = (page: Page) => page.getByRole("dialog", { name: /^Run / });
 const newJob = (body: object = {}) => ({
   id: "new-job", status: "PENDING", stage: null, error: null, is_demo: false, site_name: "North pit", target_date: "2026-11-30",
   baseline_date: "2025-11-30", evidence_sha256: null, aoi_geojson: AREA, aoi_area_ha: 11400, result: null, ...body,
@@ -713,7 +713,7 @@ test("Run analysis and reports are only in the sidebars, and the form says what 
   await page.locator(".aoi-open", { hasText: "North pit" }).click();
   const names = () => page.getByRole("group", { name: "AOI tools" }).getByRole("button")
     .evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")));
-  await expect.poll(names).toEqual(["Overview", "Scenes", "Visualization", "Compare"]);
+  await expect.poll(names).toEqual(["Overview", "Scenes", "Visualization", "ML models", "Compare"]);
   await expect(runButton(page)).toHaveText("Run analysis"); // a label, not just an icon
   // Red, green and blue, however the browser writes the colour.
   const [background, ink] = await runButton(page).evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color].map((colour) => {
@@ -752,7 +752,46 @@ test("Run analysis and reports are only in the sidebars, and the form says what 
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/mining?demo=1"); // the stand-in table doesn't have Gevra
-  await expect.poll(names).toEqual(["Overview", "Scenes", "Visualization", "Compare"]);
+  await expect.poll(names).toEqual(["Overview", "Scenes", "Visualization", "ML models", "Compare"]);
+});
+
+test("the ML models window lists what can run, like Visualization, and its runs open in the sidebar", async ({ page }) => {
+  await standInResults(page, [summary("Newest")], { Newest: 12.3 });
+  await page.locator(".aoi-open", { hasText: "North pit" }).click();
+  const buttons = page.getByRole("group", { name: "AOI tools" }).getByRole("button");
+  const names = () => buttons.evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")));
+  await expect.poll(names).toEqual(["Overview", "Scenes", "Visualization", "ML models", "Compare"]); // right after Visualization
+
+  await openTool(page, "ML models");
+  await expect(page).toHaveURL(/\?aoi=area-1&tool=models$/);
+  const models = panel(page).getByRole("list", { name: "Models" });
+  const modelCard = models.getByRole("button", { name: /^Mining activity, / });
+  await expect(modelCard).toContainText("Land cover, change and minerals");
+  await expect(modelCard).toHaveAttribute("aria-pressed", "true"); // the one the sidebar shows
+  // The same layout as Visualization's cards.
+  for (const part of [".index-open", ".index-preview", ".index-text"]) await expect(models.locator(part)).toHaveCount(1);
+  await panel(page).getByRole("searchbox", { name: "Search models" }).fill("nothing");
+  await expect(panel(page)).toContainText("No models match your search.");
+  await panel(page).getByRole("searchbox", { name: "Search models" }).fill("change");
+  await expect(modelCard).toBeVisible();
+  await panel(page).getByRole("button", { name: "About Mining activity" }).click();
+  const about = page.getByRole("dialog", { name: "About Mining activity" });
+  for (const text of ["Random Forest", "simulated hyperspectral data", "isn't a measure of accuracy"]) await expect(about).toContainText(text);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Hide sidebar" }).click();
+  await expect(runsPanel(page)).toBeHidden();
+  await modelCard.click(); // shows its runs, opening the sidebar
+  await expect(runsPanel(page)).toBeVisible();
+  await expect(runsPanel(page).locator(".runs-model")).toHaveText("Model: Mining activity");
+  await expect(runsPanel(page)).toContainText("1 Mining activity analysis of this area.");
+  await expect(runCards(page)).toHaveCount(1);
+  await runButton(page).click();
+  const form = analysisForm(page);
+  await expect(form.getByRole("heading", { name: "Run Mining activity" })).toBeVisible();
+  await expect(form).toContainText("Maps pits, stockpiles, vegetation, water and roads");
+  await form.getByText("What it does").click();
+  await expect(form).toContainText("with a Random Forest");
 });
 
 test("links to the old Report and Analysis tools still work", async ({ page }) => {
@@ -1085,7 +1124,7 @@ test("a saved AOI has a card for each run, and each opens its own results beside
   await page.route("**/api/mining/jobs/*/artifacts/target_landcover.png", (route) => route.fulfill({ body: PIXEL, contentType: "image/png" }));
   await page.locator(".aoi-open", { hasText: "North pit" }).click();
   const results = resultsPanel(page);
-  await expect(runsPanel(page)).toContainText("3 analyses of this area.");
+  await expect(runsPanel(page)).toContainText("3 Mining activity analyses of this area.");
   await expect(results).toHaveCount(0); // nothing until one is chosen
   await expect(runCards(page)).toHaveText([
     "Target date: 1 Mar 2024Baseline: vs 1 Mar 2021Status: FailedStarted (UTC): 30 Nov 2026, 10:00",
@@ -1165,7 +1204,7 @@ test("an area that hasn't been analysed says so, and errors never look like that
   await expect(runsPanel(page)).not.toContainText("hasn't been analysed");
   reply = "empty";
   await runsPanel(page).getByRole("button", { name: "Try again" }).click();
-  await expect(runsPanel(page)).toContainText("This exact area hasn't been analysed yet.");
+  await expect(runsPanel(page)).toContainText("This exact area hasn't been analysed with Mining activity yet.");
   await expect(runButton(page)).toBeVisible();
 
   reply = "one";

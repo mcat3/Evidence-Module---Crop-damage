@@ -16,6 +16,7 @@ import {
   type AoiKind, type CompareMode, type Frame, type Tool,
 } from "@/lib/mining/aois";
 import { suggestDates } from "@/lib/mining/analysis";
+import { DEFAULT_MODEL, modelById, modelOf, type Model } from "@/lib/mining/models";
 import { api, artifactUrl, type Job, type JobSummary, type Scene } from "@/lib/mining/api";
 import {
   IMAGE_SORTS, areaSize, exploreApi, exportImage, imageKey, saveFile, type ExploreImage, type ImageSort, type SavedArea,
@@ -36,6 +37,7 @@ import SceneDialog from "./aois/SceneDialog";
 import Scenes from "./aois/Scenes";
 import Timeline from "./aois/Timeline";
 import ResultsSidebar from "./aois/ResultsSidebar";
+import ModelsPanel from "./aois/ModelsPanel";
 import RunsPanel from "./aois/RunsPanel";
 import { useRuns } from "./aois/useAoiResults";
 import { useImageStatus, useIndices } from "./aois/useIndices";
@@ -84,8 +86,8 @@ function SortMenu<T extends string>({ value, options, onChange }: {
   );
 }
 
-const ANALYSIS_TOOLS: Tool[] = ["overview", "scenes", "visualization"];
-const SAVED_TOOLS: Tool[] = ["overview", "scenes", "visualization"];
+const ANALYSIS_TOOLS: Tool[] = ["overview", "scenes", "visualization", "models"];
+const SAVED_TOOLS: Tool[] = ["overview", "scenes", "visualization", "models"];
 /** Space the panel takes up on the right of the map, unless the screen is too narrow to keep the AOI beside it. */
 const PANEL_WIDTH = 500;
 const MIN_WIDTH_BESIDE_PANEL = 1100;
@@ -165,6 +167,9 @@ export default function Dashboard() {
   /** The run in the second sidebar. `byUser` is false if it opened with its page. */
   /** The layer settings, which open from the results of the analysis on the map. */
   const [layersOpen, setLayersOpen] = useState(false);
+  /** The model chosen in the ML models window. The runs sidebar only lists its runs. */
+  const [modelId, setModelId] = useState(DEFAULT_MODEL.id);
+  const model = modelById(modelId);
   const [chosenRun, setChosenRun] = useState<{ id: string; byUser: boolean } | null>(null);
   const resultsShown = runsOpen && !!chosenRun;
   /** Layers only applies to a finished analysis on the map, with its results open. */
@@ -561,6 +566,9 @@ export default function Dashboard() {
     setAnalyseButton(button);
     setAnalysing({ start, visit: visit.current });
   };
+  // `chooseModel` is defined further down, so it's only called later, from a click.
+  const modelsPanel = (picture: string | null) => <ModelsPanel picture={picture} chosen={model.id} onChoose={(next) => chooseModel(next)} />;
+
   const analysisPanels = job && {
     overview: (
       <Overview id={job.id} name={job.site_name} area={job.aoi_geojson} rows={[
@@ -583,6 +591,7 @@ export default function Dashboard() {
       })} />
     ) : unfinished("images"),
     visualization: result ? visualization(jobSource(job.id, roleShown), null) : unfinished("indices"),
+    models: modelsPanel(result?.layers.landcover?.target ? artifactUrl(job.id, result.layers.landcover.target) : null),
   };
 
   // ---------------------------------------------------------------- an open saved AOI
@@ -618,6 +627,7 @@ export default function Dashboard() {
     visualization: visualization(savedSource, savedSource ? null
       : openArea.area.geometry.type === "Point" ? "Indices need an area. This AOI is a point."
         : areaImage ? "Indices only work with Sentinel-2 images. Choose one in Scenes." : "This AOI has no images to show."),
+    models: modelsPanel(null),
   };
 
   /** Opens the new analysis. If the user has gone somewhere else, it only shows its progress there. */
@@ -629,7 +639,15 @@ export default function Dashboard() {
 
   const title = showing === "analysis" ? job?.site_name : showing === "saved" ? openArea?.area.name : null;
   const openId = showing === "saved" ? openArea?.area.id : job?.id;
-  const runs = useRuns(showing, openId, `${run?.id} ${run?.status}`);
+  const allRuns = useRuns(showing, openId, `${run?.id} ${run?.status}`);
+  const runs = useMemo(() => ({ ...allRuns, runs: allRuns.runs?.filter((each) => modelOf(each) === model.id) ?? null }), [allRuns, model.id]);
+  /** Shows a model's runs in the sidebar, opening it if it's hidden. Results from another model close. */
+  const chooseModel = (next: Model) => {
+    setModelId(next.id);
+    setRunsChoice(true);
+    const kept = allRuns.runs?.find(({ id }) => id === chosenRun?.id);
+    if (chosenRun && (!kept || modelOf(kept) !== next.id)) setChosenRun(null);
+  };
   /** Puts a run and its results on the page. On narrower screens, there's no room for a tool panel too. */
   const openRun = (id: string) => void openAoi("analysis", id, { results: true, tool: roomForBoth() ? tool : null });
   /** Opens a run's results, or closes them if they're open. */
@@ -710,20 +728,20 @@ export default function Dashboard() {
               onOpenAoi={(id) => void openSaved(id)} />
           </div>
           {showing && title && (
-            <RunsPanel name={title} list={runs} onMap={showing === "analysis" ? job!.id : null} chosen={chosenRun?.id ?? null}
+            <RunsPanel name={title} model={model} list={runs} onMap={showing === "analysis" ? job!.id : null} chosen={chosenRun?.id ?? null}
               size={showing === "analysis" ? jobSize : openArea!.area.geometry.type === "Point" ? "Point" : areaSize(openArea!.area.geometry)}
               onChoose={chooseRun}
               unavailable={!analysable?.area ? "This AOI has no outline, so it can't be analysed."
                 : analysable.area.type === "Point" ? "This AOI is a point, so it can't be analysed. Draw an area around it in Explore." : null}
               onAnalyse={(button) => {
-                if (analysable?.area?.type === "Polygon") analyse(button, { ...analysable, area: analysable.area });
+                if (analysable?.area?.type === "Polygon") analyse(button, { ...analysable, area: analysable.area, model });
               }} />
           )}
         </div>
       </div>
 
       {resultsShown && chosenRun && (
-        <ResultsSidebar key={chosenRun.id} id={chosenRun.id} status={runs.runs?.find(({ id }) => id === chosenRun.id)?.status}
+        <ResultsSidebar key={chosenRun.id} id={chosenRun.id} status={allRuns.runs?.find(({ id }) => id === chosenRun.id)?.status}
           job={showing === "analysis" ? job : null} takeFocus={chosenRun.byUser}
           layers={showing === "analysis" && chosenRun.id === job?.id && job.status === "SUCCESS"
             ? { open: layersOpen, onToggle: () => setLayersOpen(!layersOpen) } : null}

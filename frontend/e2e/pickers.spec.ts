@@ -85,7 +85,7 @@ test("dates can be chosen with the keyboard, and focus goes back to the field", 
   await page.keyboard.press("Escape");
   await expect(calendar(page, "target date")).toHaveCount(0);
   await expect(target).toHaveText("14 Nov 2026"); // looking at another month doesn't change the date
-  await expect(page.getByRole("dialog", { name: "Run analysis" })).toBeVisible(); // Escape only closed the calendar
+  await expect(page.getByRole("dialog", { name: /^Run / })).toBeVisible(); // Escape only closed the calendar
 });
 
 test("the page still loads without errors long after it was built, with today's date", async ({ page }) => {

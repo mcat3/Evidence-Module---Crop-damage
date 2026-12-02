@@ -154,7 +154,7 @@ test("refreshing asks first if it would clear an AOI in Explore, but not once it
     await expect(page.getByRole("dialog")).toHaveCount(0);
   };
   await save("Save");
-  await expect(page.getByText("Create an AOI")).toBeVisible(); // Explore starts again
+  await expect(page.getByText("Create an AOI", { exact: true })).toBeVisible(); // Explore starts again
   version.finish();
   await button(page, "Refresh").click();
   await expect.poll(() => isMarked(page).catch(() => true)).toBe(false);
