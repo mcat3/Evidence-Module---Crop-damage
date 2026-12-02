@@ -90,7 +90,7 @@ test("the results have the dossier's detail: land cover, images, audit and weath
   // The dossier's header, damage map, validation detail and package seal.
   await expect(evidence(page).locator(".dossier-head")).toContainText("agriproof.evidence_package.v1");
   await expect(evidence(page).locator(".dossier-head")).toContainText("VERIFIED");
-  await expect(section("Pixel-level damage").locator(".damage-map rect")).toHaveCount(400);
+  await expect(section("Pixel-level damage").locator(".damage-map svg > rect")).toHaveCount(400);
   await expect(section("Parcel & land cover").getByRole("link", { name: /OpenStreetMap/ })).toHaveAttribute("href", /openstreetmap\.org/);
   await section("Model validation").getByText(/^Metrics for every missingness pattern/).click();
   await expect(section("Model validation").getByRole("table", { name: "Metrics for every missingness pattern" }).locator("tbody tr")).toHaveCount(6);
