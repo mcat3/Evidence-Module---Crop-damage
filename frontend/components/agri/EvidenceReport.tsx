@@ -314,7 +314,7 @@ export default function EvidenceReport({ envelope, printed }: { envelope: Envelo
         <PredictionNotes evidence={evidence} />
       </Section>
       <Section title="Parcel & land cover" icon={MapTrifold}>
-        <ParcelDetails evidence={evidence} crop={job.crop_type} />
+        <ParcelDetails evidence={evidence} crop={job.crop_type} aoi={envelope.package.canonical_aoi} />
       </Section>
       <Section title="Pixel-level damage" icon={GridFour}>
         <DamageStats damage={evidence.pixel_level_damage} />

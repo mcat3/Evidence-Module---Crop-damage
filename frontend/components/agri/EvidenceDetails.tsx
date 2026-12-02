@@ -7,9 +7,10 @@ import { Rows } from "@/components/workspace/report";
 import Tag from "@/components/workspace/Tag";
 import { showDay } from "@/lib/dates";
 import {
-  isNotMeasured, type Acquisition, type Evidence, type NotMeasured, type PixelDamage, type WeatherDay,
+  isNotMeasured, type Acquisition, type Aoi, type Evidence, type NotMeasured, type PixelDamage, type WeatherDay,
 } from "@/lib/agri/api";
 import { DAMAGE_BINS, damageColor, fmt } from "@/lib/agri/format";
+import BasemapCrop from "./BasemapCrop";
 import { NotMeasuredBadge } from "./NotMeasured";
 
 /*
@@ -23,7 +24,7 @@ const words = (id: string) => id.replaceAll("_", " ");
 
 // ---------------------------------------------------------------- parcel and land cover
 
-export function ParcelDetails({ evidence, crop }: { evidence: Evidence; crop: string }) {
+export function ParcelDetails({ evidence, crop, aoi }: { evidence: Evidence; crop: string; aoi: Aoi }) {
   const centroid = evidence.request?.aoi_centroid;
   const grid = evidence.provenance?.pixel_groups;
   const landcover = evidence.landcover_check;
@@ -56,7 +57,12 @@ export function ParcelDetails({ evidence, crop }: { evidence: Evidence; crop: st
     )]);
   }
   rows.push(["Crop type", <span key="crop" className="grid gap-1">{crop}<span className="muted">Declared by the requester; land cover can&apos;t verify it.</span></span>]);
-  return <Rows rows={rows} />;
+  return (
+    <>
+      <BasemapCrop aoi={aoi} width={308} height={190} padding={14} caption />
+      <Rows rows={rows} />
+    </>
+  );
 }
 
 // ---------------------------------------------------------------- the damage grid's numbers

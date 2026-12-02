@@ -13,15 +13,22 @@ export const BASEMAP_PREVIEWS: Record<Basemap, string> = {
   streets: "/basemap-streets.png",
 };
 
+/** Esri's World Imagery credit, which must be shown wherever its imagery is. */
+export const ESRI_IMAGERY_CREDIT = "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community";
+/** The deepest zoom the map asks Esri for. */
+export const ESRI_MAX_ZOOM = 18;
+/** One World Imagery tile, in Web Mercator's tile numbering. */
+export const esriImageryTile = (z: number, x: number, y: number) => `${ESRI}/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+
 type Background = Pick<StyleSpecification, "sources" | "layers" | "glyphs" | "sprite">;
 
 const esri = (service: string, attribution?: string): SourceSpecification => ({
-  type: "raster", tiles: [`${ESRI}/${service}/MapServer/tile/{z}/{y}/{x}`], tileSize: 256, maxzoom: 18, attribution,
+  type: "raster", tiles: [`${ESRI}/${service}/MapServer/tile/{z}/{y}/{x}`], tileSize: 256, maxzoom: ESRI_MAX_ZOOM, attribution,
 });
 
 const SATELLITE: Background = {
   sources: {
-    "esri-imagery": esri("World_Imagery", "Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community"),
+    "esri-imagery": esri("World_Imagery", ESRI_IMAGERY_CREDIT.replace("©", "&copy;")),
     "esri-labels": esri("Reference/World_Boundaries_and_Places"),
   },
   layers: [

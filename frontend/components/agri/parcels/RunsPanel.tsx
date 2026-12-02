@@ -41,6 +41,7 @@ export default function RunsPanel({ parcel, menu, response, onMap, chosen, onCho
         {runs.length} {runs.length === 1 ? "assessment" : "assessments"} of this parcel. Choose one to see its evidence.
         Start times are in UTC.
       </p>
+      {parcel.aoi && <p className="fineprint">Pictures: the Satellite basemap (Esri, date unknown), not the images assessed.</p>}
       <ul className="image-list" aria-label="Assessments of this parcel">
         {runs.map((run) => (
           <RunCard key={run.job_id} run={run} aoi={parcel.aoi} onMap={run.job_id === onMap} chosen={run.job_id === chosen}

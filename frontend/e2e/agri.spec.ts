@@ -87,6 +87,13 @@ test("the results have the dossier's detail: land cover, images, audit and weath
   await expect(rain.locator("figcaption")).toContainText(/\d{4}: [\d.]+ mm/);
   await weather.getByText(/^Daily values/).click();
   await expect(weather.getByRole("table", { name: "Daily weather and soil values" }).locator("tbody tr")).toHaveCount(63);
+  // The parcel cut out of the Satellite basemap: Esri's tiles, clipped to the outline, credited, and never called evidence.
+  const crop = section("Parcel & land cover").locator(".basemap-crop-figure");
+  await expect(crop).toContainText("date unknown · not evidence");
+  await expect(crop).toContainText("Imagery © Esri");
+  await expect(crop.locator("image").first()).toHaveAttribute("href", /arcgisonline\.com\/ArcGIS\/rest\/services\/World_Imagery/);
+  expect(await crop.locator("svg [clip-path]").count()).toBe(1);
+  await expect(page.locator("#agri-sidebar .run-row svg.basemap-crop").first()).toBeVisible();
   // The dossier's header, damage map, validation detail and package seal.
   await expect(evidence(page).locator(".dossier-head")).toContainText("agriproof.evidence_package.v1");
   await expect(evidence(page).locator(".dossier-head")).toContainText("VERIFIED");
