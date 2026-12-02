@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
-import { boxOnMap, choose, chooseDate, drawRectangle, expect, layersOn, overflowsSideways, test } from "./helpers";
+import { boxOnMap, choose, chooseDate, drawRectangle, expect, layersOn, overflowsSideways, test, toasts } from "./helpers";
 
 const evidence = (page: Page) => page.getByTestId("evidence");
 const response = (page: Page) => page.getByTestId("response");
@@ -180,7 +180,7 @@ test("a job opens from its link and its card, and Back and Forward follow", asyn
   await page.goForward();
   await expect(table(page)).toBeVisible();
   await page.goto(`/agriculture?job=00000000-0000-4000-8000-00000000dead`);
-  await expect(page.locator(".agri-app").getByRole("alert")).toContainText("wasn't found");
+  await expect(toasts(page).getByRole("alert")).toContainText("wasn't found");
 });
 
 test("integrity, JSON and download work", async ({ page }) => {

@@ -22,6 +22,7 @@ import {
   IMAGE_SORTS, areaSize, exploreApi, exportImage, imageKey, saveFile, type ExploreImage, type ImageSort, type SavedArea,
 } from "@/lib/mining/explore";
 import { fixed } from "@/lib/mining/format";
+import { notify } from "@/lib/notify";
 import type { RasterLayer, Role, VectorLayer } from "@/lib/mining/layers";
 import { MAX_UPLOAD_BYTES, parseAoi } from "@/lib/mining/upload";
 import { areaSource, indexUrl, jobSource, type SpectralIndex } from "@/lib/mining/visualize";
@@ -140,7 +141,6 @@ export default function Dashboard() {
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const status = useServiceStatus("mining");
   const [loading, setLoading] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const [section, setSection] = useState<Section>("aois");
   /** The kind of AOI that is open. Null on the AOIs page. */
@@ -153,7 +153,6 @@ export default function Dashboard() {
   /** The form for analysing the open AOI, and the visit it was opened on. Null when closed. */
   const [analysing, setAnalysing] = useState<{ start: AnalysisStart; visit: number } | null>(null);
   const [analyseButton, setAnalyseButton] = useState<HTMLElement | null>(null);
-  const [notice, setNotice] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   /** Changes whenever the user goes somewhere, so slow replies about an earlier AOI are ignored. */
   const visit = useRef(0);
   /** The AOI that was opened last. Opening another one goes back to a single image. */
@@ -179,7 +178,7 @@ export default function Dashboard() {
     && hasFullView(modelOf(job));
   const exploring = section === "explore";
   const sidebarShown = exploring ? sidebarOpen : runsOpen;
-  const explore = useExplore(exploring, listing);
+  const explore = useExplore(exploring, listing, (id) => void openSaved(id));
   const { setFocus } = explore;
   /** Null until changed: open at first, except on phones, where it would cover the map. */
   const [imageFilters, setImageFilters] = useState<boolean | null>(null);
@@ -214,7 +213,6 @@ export default function Dashboard() {
   const goTo = useCallback((next: Section, push = true) => {
     visit.current += 1;
     setLoading(null);
-    setNotice(null);
     setAnalysing(null);
     setSection(next);
     setSidebarOpen(true);
@@ -230,8 +228,6 @@ export default function Dashboard() {
     visit.current += 1;
     const next = kind === "saved" && wanted && !SAVED_TOOLS.includes(wanted) ? "scenes" : wanted;
     setLoading(null);
-    setError(null);
-    setNotice(null);
     setAnalysing(null);
     setSection("aois");
     setOpened(kind);
@@ -257,11 +253,8 @@ export default function Dashboard() {
     if (next.status !== "SUCCESS") setRun(next);
   }, [enter]);
 
-  /** Errors are shown in the sidebar where there is one, so make sure it is open. */
-  const fail = useCallback((message: string) => {
-    setError(message);
-    setSidebarOpen(true);
-  }, []);
+  /** Errors are toasts, and are kept in the notifications log. */
+  const fail = useCallback((message: string) => { notify({ tone: "danger", text: message }); }, []);
 
   /** Loads something to open. If the user goes somewhere else first, the reply is ignored. */
   const load = useCallback(async <T,>(message: string, get: () => Promise<T>, done: (value: T) => void, failed = "") => {
@@ -378,9 +371,9 @@ export default function Dashboard() {
   const copyLink = async (kind: AoiKind, id: string) => {
     try {
       await navigator.clipboard.writeText(aoiUrl(kind, id, "scenes").href);
-      setNotice({ tone: "success", text: "Link copied." });
+      notify({ tone: "success", text: "Link copied." });
     } catch {
-      setNotice({ tone: "danger", text: "The browser didn't allow copying." });
+      notify({ tone: "danger", text: "The browser didn't allow copying." });
     }
   };
 
@@ -403,7 +396,7 @@ export default function Dashboard() {
       setRun((current) => (current?.id === id ? null : current));
     }
     if (showing === kind && openId === id) goTo("aois");
-    setNotice({ tone: "success", text: `Deleted “${name}”.` });
+    notify({ tone: "success", text: `Deleted “${name}”.` });
   };
 
   const [renaming, setRenaming] = useState<RenameTarget | null>(null);
@@ -413,7 +406,7 @@ export default function Dashboard() {
     setRenaming(null);
     explore.renamed(area);
     setOpenArea((current) => (current?.area.id === id ? { ...current, area: { ...current.area, name: area.name } } : current));
-    setNotice({ tone: "success", text: `Renamed to “${area.name}”.` });
+    notify({ tone: "success", text: `Renamed to “${area.name}”.` });
   };
 
   const actions: AoiActions = {
@@ -439,7 +432,6 @@ export default function Dashboard() {
     try {
       if (file.size > MAX_UPLOAD_BYTES) throw new Error("it is larger than 1 MB");
       const geometry = parseAoi(await file.text());
-      setError(null);
       setDrawTool("off");
       if (!exploring) goTo("explore");
       explore.createArea(geometry, true);
@@ -498,18 +490,6 @@ export default function Dashboard() {
           <strong>The mining app is offline.</strong>
           <p>Start it from the project folder, then wait a moment:</p>
           <p><code>docker compose --profile mining up -d mining-api mining-worker</code></p>
-        </Note>
-      )}
-      {error && (
-        <Note tone="danger" role="alert"
-          action={<Button variant="ghost" size="sm" onClick={() => setError(null)}>Dismiss</Button>}>
-          {error}
-        </Note>
-      )}
-      {notice && (
-        <Note tone={notice.tone} role={notice.tone === "danger" ? "alert" : "status"}
-          action={<Button variant="ghost" size="sm" onClick={() => setNotice(null)}>Dismiss</Button>}>
-          {notice.text}
         </Note>
       )}
       {run && (showing !== "analysis" || run.id !== job?.id || run.status !== "SUCCESS") && (
@@ -742,8 +722,7 @@ export default function Dashboard() {
           {exploring && messages}
 
           <div id="section-explore" role="tabpanel" aria-labelledby="tab-explore" hidden={!exploring} className="section">
-            <ExplorePanel explore={explore} tool={drawTool} onTool={setDrawTool} onUpload={chooseFile}
-              onOpenAoi={(id) => void openSaved(id)} />
+            <ExplorePanel explore={explore} tool={drawTool} onTool={setDrawTool} onUpload={chooseFile} />
           </div>
           {showing && title && (
             <RunsPanel name={title} model={model} list={runs}

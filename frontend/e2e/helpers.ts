@@ -34,6 +34,9 @@ export const test = base.extend<{ pageErrors: void; noOtherAnalyses: void }>({
 
 export { expect };
 
+/** The toasts at the bottom centre. Every one is also in the notifications log, opened from the icon strip's bell. */
+export const toasts = (page: Page) => page.getByRole("region", { name: "Notifications" });
+
 /** Clicks two opposite corners, as the rectangle tool expects. */
 export async function drawRectangle(page: Page, map: Locator, from: [number, number], to: [number, number]) {
   const box = (await map.boundingBox())!;

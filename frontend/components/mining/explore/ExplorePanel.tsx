@@ -4,6 +4,7 @@ import { UploadSimple } from "@phosphor-icons/react";
 import { useCallback, useMemo, useRef } from "react";
 
 import { Button, Note, Spinner } from "@/components/common";
+import { notify } from "@/lib/notify";
 import { areaSize, exportImage, imageKey, sortImages, type ExploreImage } from "@/lib/mining/explore";
 import IconButton from "@/components/workspace/IconButton";
 import type { DrawTool } from "../map/MapView";
@@ -12,12 +13,10 @@ import ImageRow, { type ImageAction } from "./ImageRow";
 import type { Explore } from "./useExplore";
 
 /** Explore's sidebar: the area, saved areas, and the images found or selected. */
-export default function ExplorePanel({ explore, tool, onTool, onUpload, onOpenAoi }: {
+export default function ExplorePanel({ explore, tool, onTool, onUpload }: {
   explore: Explore; tool: DrawTool; onTool: (tool: DrawTool) => void; onUpload: () => void;
-  /** Opens a saved AOI on its own page, where it can be analysed. */
-  onOpenAoi: (id: string) => void;
 }) {
-  const { area, saved, savedAreas, opening, images, truncated, checked, filters, pending, error, notice, selected, current, sort, tab } = explore;
+  const { area, saved, savedAreas, opening, images, truncated, checked, filters, pending, error, selected, current, sort, tab } = explore;
   const shown = useMemo(() => sortImages(tab === "all" ? images : selected, sort), [tab, images, selected, sort]);
   const selectedKeys = useMemo(() => new Set(selected.map(imageKey)), [selected]);
   const currentKey = current && imageKey(current);
@@ -34,10 +33,10 @@ export default function ExplorePanel({ explore, tool, onTool, onUpload, onOpenAo
       if (action === "export") await exportImage(image, area);
       else {
         await navigator.clipboard.writeText(image.id);
-        explore.setNotice({ tone: "success", text: "Image ID copied." });
+        notify({ tone: "success", text: "Image ID copied." });
       }
     } catch (e) {
-      explore.setNotice({
+      notify({
         tone: "danger",
         text: action === "export" ? (e as Error).message : "The browser didn't allow copying.",
       });
@@ -74,16 +73,6 @@ export default function ExplorePanel({ explore, tool, onTool, onUpload, onOpenAo
         </div>
       )}
       {hint && <p className="hint" role="status">{hint}</p>}
-
-      {notice && (
-        <Note tone={notice.tone} role={notice.tone === "danger" ? "alert" : "status"}
-          action={<Button variant="ghost" size="sm" onClick={() => explore.setNotice(null)}>Dismiss</Button>}>
-          <p>{notice.text}</p>
-          {notice.areaId && (
-            <Button variant="outline" size="sm" className="justify-self-start" onClick={() => onOpenAoi(notice.areaId!)}>Open AOI</Button>
-          )}
-        </Note>
-      )}
 
       {!area && savedAreas.length > 0 && (
         <details className="about">

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import type { Page } from "@playwright/test";
 
-import { boxOnMap, choose, drawRectangle, expect, imagesOn, layersOn, optionsIn, overflowsSideways, showMonth, test } from "./helpers";
+import { boxOnMap, choose, drawRectangle, expect, imagesOn, layersOn, optionsIn, overflowsSideways, showMonth, test, toasts } from "./helpers";
 
 /** Searches, saves, previews and map tiles are all answered by stand-ins, so nothing is sent to the catalogue or saved. */
 
@@ -512,7 +512,7 @@ test("images can be sorted, and each has a working menu", async ({ page, context
     await page.getByRole("menuitem", { name }).click();
   };
   await choose("Copy image ID");
-  await expect(sidebar(page).getByText("Image ID copied.")).toBeVisible();
+  await expect(toasts(page).getByText("Image ID copied.")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("CLEAR");
 
   const download = page.waitForEvent("download");
@@ -575,7 +575,7 @@ test("if an image can't be cropped, that's explained and the full image isn't sh
   }));
   await drawArea(page);
   await rows(page).first().click();
-  await expect(sidebar(page).getByRole("alert")).toContainText("This image has no data inside your AOI.");
+  await expect(toasts(page).getByRole("alert")).toContainText("This image has no data inside your AOI.");
   await expect(page.getByText("Cropping image…")).toHaveCount(0);
   expect(await layersOn(map(page))).not.toContain("explore-image");
 });
@@ -617,7 +617,7 @@ test("a point can't be cropped to, so its images are shown in full and saved wit
   await expect(dialog).toContainText("A point has no outline to crop to");
   await dialog.getByLabel("Name").fill("Point");
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(sidebar(page).getByText("Saved “Point”.")).toBeVisible();
+  await expect(toasts(page).getByText("Saved “Point”.")).toBeVisible();
   expect(crops).toEqual([]);
 });
 
@@ -656,7 +656,7 @@ test("saving crops every image first, and only then saves the AOI", async ({ pag
   expect(steps).toHaveLength(1);
   waiting[1]();
   waiting[2]();
-  await expect(sidebar(page).getByText("Saved “North pit”.")).toBeVisible();
+  await expect(toasts(page).getByText("Saved “North pit”.")).toBeVisible();
   expect(steps.slice(0, 3).sort()).toEqual(["crop CLEAR", "crop NEWEST", "crop OLDEST"]);
   expect(steps.slice(3)).toEqual(["save"]);
   for (const outline of outlines) expect(outline).toEqual(saved!.geometry);
@@ -697,7 +697,7 @@ test("if some images can't be cropped, nothing is saved until they're removed, a
   await dialog.getByRole("button", { name: "Remove it" }).click();
   await expect(dialog).toContainText("Crops 2 selected images");
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(sidebar(page).getByText("Saved “North pit”.")).toBeVisible();
+  await expect(toasts(page).getByText("Saved “North pit”.")).toBeVisible();
   expect(saves).toBe(1);
   await expect(sidebar(page).getByText("Create an AOI", { exact: true })).toBeVisible(); // saved without the removed image, then cleared
 });
@@ -740,10 +740,10 @@ test("a newly saved AOI can be opened straight away, then analysed", async ({ pa
   await expect(dialog).toContainText("open the saved AOI and choose Run analysis");
   await dialog.getByLabel("Name").fill("North pit");
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(sidebar(page).getByText("Saved “North pit”.")).toBeVisible();
+  await expect(toasts(page).getByText("Saved “North pit”.")).toBeVisible();
   expect(started).toEqual([]); // saving doesn't start one
 
-  await sidebar(page).getByRole("button", { name: "Open AOI" }).click();
+  await toasts(page).getByRole("button", { name: "Open AOI" }).click();
   await expect(page).toHaveURL(/\?aoi=area-1&tool=scenes$/);
   await page.getByRole("button", { name: "Run analysis", exact: true }).click();
   await dialog.getByRole("button", { name: "Run analysis" }).click();
@@ -775,7 +775,7 @@ test("an AOI is saved, Explore starts again, and the saved AOI can be updated", 
   fail = false;
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(sidebar(page).getByText("Saved “North pit”.")).toBeVisible();
+  await expect(toasts(page).getByText("Saved “North pit”.")).toBeVisible();
   expect(sent[0].url).toBe("/api/mining/explore/areas");
   expect(sent[0].body).toMatchObject({
     name: "North pit", satellite: "sentinel-2", max_cloud: 100, frequency: "all", frequency_days: null, geometry: { type: "Polygon" },
@@ -787,7 +787,7 @@ test("an AOI is saved, Explore starts again, and the saved AOI can be updated", 
   await expect(areaActions(page)).toHaveCount(0);
   await expect(switcher(page, /^Selected/)).toHaveCount(0);
   await expect.poll(() => areaLayers(page)).toBe(0);
-  await expect(sidebar(page).getByRole("button", { name: "Open AOI" })).toBeVisible();
+  await expect(toasts(page).getByRole("button", { name: "Open AOI" })).toBeVisible();
 
   await page.route("**/api/mining/explore/images", (route) => route.fulfill({ json: { images: [FOUND[0]], missing: [] } }));
   await sidebar(page).getByText("Saved areas (1)").click();
@@ -816,7 +816,7 @@ test("a saved area reopens with its filters and images, and missing images are e
   await sidebar(page).getByText("Saved areas (1)").click();
   await sidebar(page).getByRole("button", { name: /North pit/ }).click();
   await expect(switcher(page, /^Selected \(1\)$/)).toBeChecked();
-  await expect(sidebar(page).getByText("No longer in the catalogue: GONE")).toBeVisible();
+  await expect(toasts(page).getByText("No longer in the catalogue: GONE")).toBeVisible();
   await expect.poll(() => searches.at(-1)).toEqual({
     geometry: FOOTPRINT, satellite: "landsat-8-9", start_date: "2025-01-01", end_date: "2025-06-30", max_cloud: 30,
     frequency: "custom", frequency_days: 21,

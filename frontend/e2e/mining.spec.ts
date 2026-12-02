@@ -1,7 +1,7 @@
 import { chromium, type Page } from "@playwright/test";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
-import { boxOnMap, choose, chooseDate, dateButton, drawRectangle, expect, imagesOn, layersOn, optionsIn, overflowsSideways, test } from "./helpers";
+import { boxOnMap, choose, chooseDate, dateButton, drawRectangle, expect, imagesOn, layersOn, optionsIn, overflowsSideways, test, toasts } from "./helpers";
 
 const map = (page: Page) => page.locator(".tp-map.maplibregl-map");
 /** The map on the left of the swipe, which covers the main one. */
@@ -475,7 +475,7 @@ test("errors are shown, and a slow reply is ignored after going somewhere else",
   await page.waitForTimeout(1000);
   await expect(tab(page, "Explore")).toHaveAttribute("aria-selected", "true");
   await page.goto("/mining?job=00000000-0000-0000-0000-000000000000");
-  await expect(page.locator(".mining-app").getByRole("alert")).toBeVisible();
+  await expect(toasts(page).getByRole("alert")).toBeVisible();
   await expect(rows(page).first()).toBeVisible(); // a bad link still shows the AOIs
 });
 
@@ -1817,6 +1817,34 @@ test("an AOI's link can be copied", async ({ page, context }) => {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/mining\?job=Clear&tool=scenes$/);
 });
 
+test("notifications are toasts, and are kept in a log opened from the icon strip", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await standInAois(page);
+  const bell = page.getByRole("button", { name: /^Notifications/ });
+  await expect(bell).toHaveAccessibleName("Notifications");
+  await page.getByRole("button", { name: "More for Clear" }).click();
+  await page.getByRole("menuitem", { name: "Copy link" }).click();
+  const toast = toasts(page).getByRole("status");
+  await expect(toast).toHaveText("Link copied.");
+  await expect(bell).toHaveAccessibleName("Notifications, 1 new");
+  await expect(toast).toHaveCount(0, { timeout: 8000 }); // it closes by itself
+
+  await bell.click();
+  const log = page.getByRole("dialog", { name: "Notifications" });
+  await expect(log.getByRole("listitem")).toHaveCount(1);
+  await expect(log.getByRole("listitem")).toContainText("Link copied.");
+  await page.keyboard.press("Escape");
+  await expect(bell).toBeFocused();
+  await expect(bell).toHaveAccessibleName("Notifications"); // opening it counted it as seen
+  await page.reload(); // the log is kept
+  await bell.click();
+  await expect(log.getByRole("listitem")).toContainText("Link copied.");
+  await log.getByRole("button", { name: "Dismiss", exact: true }).click();
+  await expect(log).toContainText("No notifications.");
+  await log.getByRole("button", { name: "Close notifications" }).click();
+  await expect(bell).toBeFocused();
+});
+
 test("a saved AOI can be renamed from the table or its sidebar, and an analysis can't", async ({ page }) => {
   await standInAois(page);
   const renames: { id: string; name: string }[] = [];
@@ -1920,9 +1948,9 @@ test("Draw AOI and Upload AOI never replace an unsaved AOI, and Draw AOI starts 
   for (const name of ["Draw AOI", "Upload AOI"]) {
     await tab(page, "AOIs").click();
     await page.getByRole("button", { name }).click();
-    await expect(sidebar(page).getByText("This AOI isn't saved. Save or discard it before creating another."), name).toBeVisible();
+    await expect(toasts(page).getByText("This AOI isn't saved. Save or discard it before creating another."), name).toBeVisible();
     await expect(exploreSize(page), name).toHaveText(size);
-    await sidebar(page).getByRole("button", { name: "Dismiss" }).click();
+    await toasts(page).getByRole("button", { name: "Close" }).click();
   }
   expect(choosers).toBe(0);
 
@@ -1941,7 +1969,7 @@ test("Draw AOI starts a new AOI if the one in Explore is saved", async ({ page }
   await page.getByRole("button", { name: "Draw AOI" }).click();
   await expect(sidebar(page).getByRole("button", { name: "Rectangle", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(exploreSize(page)).toHaveCount(0);
-  await expect(sidebar(page).getByText("This AOI isn't saved")).toHaveCount(0);
+  await expect(toasts(page).getByText("This AOI isn't saved")).toHaveCount(0);
   await tab(page, "AOIs").click();
   await expect(rows(page).filter({ hasText: "North pit" })).toBeVisible(); // it's still saved
 });
@@ -1950,11 +1978,11 @@ test("files that can't be used are explained, and the current area is kept", asy
   await standInExplore(page);
   await page.goto("/mining");
   await uploadFile(page, "hello", "first.json");
-  await expect(page.locator("#section-aois").getByRole("alert")).toContainText("first.json can't be used because it is not valid JSON");
+  await expect(toasts(page).getByRole("alert")).toContainText("first.json can't be used because it is not valid JSON");
   await expect(tab(page, "AOIs")).toHaveAttribute("aria-selected", "true"); // nothing to show in Explore
   await uploadFile(page, JSON.stringify(polygon()));
   await expect(exploreSize(page)).toHaveText(/^18\.\d+ km²$/);
-  await expect(page.getByText("first.json")).toHaveCount(0);
+  await expect(sidebar(page).getByText("first.json")).toHaveCount(0);
   const size = (await exploreSize(page).textContent())!;
   const many = { type: "FeatureCollection", features: [feature(polygon()), feature(polygon())] };
   const cases: [string, string, string][] = [
@@ -1974,11 +2002,11 @@ test("files that can't be used are explained, and the current area is kept", asy
   ];
   for (const [name, content, reason] of cases) {
     await uploadFile(page, content, `${name}.json`);
-    await expect(sidebar(page).getByRole("alert"), name).toContainText(`${name}.json can't be used because ${reason}`);
+    await expect(toasts(page).getByRole("alert").filter({ hasText: `${name}.json can't be used because ${reason}` }), name).toBeVisible();
     await expect(exploreSize(page), name).toHaveText(size);
   }
   await uploadFile(page, JSON.stringify(polygon(square(82, 22, 1))), "big.json");
-  await expect(sidebar(page).getByRole("alert")).toHaveCount(0);
+  await expect(toasts(page).getByText("big.json")).toHaveCount(0);
   await expect(exploreSize(page)).not.toHaveText(size); // Explore has no size limit
 });
 

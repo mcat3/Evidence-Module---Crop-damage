@@ -8,6 +8,7 @@ import {
   type Area, type ExploreFilters, type ExploreImage, type ImageSort, type MapExtent, type SavedArea, type Satellite,
   type SearchRequest,
 } from "@/lib/mining/explore";
+import { notify } from "@/lib/notify";
 import { useUnsavedWork } from "@/lib/unsaved";
 
 export type ExploreTab = "all" | "selected";
@@ -43,15 +44,16 @@ const SEARCH_DELAY_MS = 500;
  * Everything Explore remembers. It doesn't search until it's opened (`active`). `listing` is the AOIs page, which also needs
  * the saved areas and satellite names. Those come from our own API.
  */
-export function useExplore(active: boolean, listing: boolean) {
+export function useExplore(active: boolean, listing: boolean, onOpenAoi: (id: string) => void) {
+  /** For the Open AOI button on the "Saved" toast, which can be clicked long after this render. */
+  const openAoi = useRef(onOpenAoi);
+  useEffect(() => { openAoi.current = onOpenAoi; });
   const [satellites, setSatellites] = useState<Satellite[]>([]);
   const [savedAreas, setSavedAreas] = useState<SavedArea[]>([]);
   const [filters, setFilters] = useState<ExploreFilters>(defaultFilters);
   const [sort, setSort] = useState<ImageSort>("date");
   const [tab, setTab] = useState<ExploreTab>("all");
   const [dialog, setDialog] = useState<ExploreDialog>(null);
-  /** `areaId` adds a button that opens that saved AOI. */
-  const [notice, setNotice] = useState<{ tone: "success" | "warning" | "danger"; text: string; areaId?: string } | null>(null);
 
   const [area, setArea] = useState<Area | null>(null);
   /** The saved area being edited. Saving again updates it. */
@@ -118,7 +120,7 @@ export function useExplore(active: boolean, listing: boolean) {
       (e: Error) => {
         if (controller.signal.aborted) return;
         setCrop({ image: current, area, url: null });
-        setNotice({ tone: "danger", text: e.message });
+        notify({ tone: "danger", text: e.message });
       },
     );
     return () => controller.abort();
@@ -139,7 +141,6 @@ export function useExplore(active: boolean, listing: boolean) {
     setCurrent(null);
     setTab("all");
     setDialog(null);
-    setNotice(null);
   };
 
   const createArea = (next: Area, move = false) => {
@@ -155,7 +156,7 @@ export function useExplore(active: boolean, listing: boolean) {
   /** Clears the current AOI so another can be created. If it isn't saved, it's kept, and this explains why and returns false. */
   const makeRoom = () => {
     if (!unsaved) discard();
-    else setNotice({ tone: "warning", text: "This AOI isn't saved. Save or discard it before creating another." });
+    else notify({ tone: "warning", text: "This AOI isn't saved. Save or discard it before creating another." });
     return !unsaved;
   };
 
@@ -227,7 +228,7 @@ export function useExplore(active: boolean, listing: boolean) {
     replaceArea(null);
     setFilters(defaultFilters());
     setSearchedView(view);
-    setNotice({ tone: "success", text: `Saved “${reply.name}”.`, areaId: reply.id });
+    notify({ tone: "success", text: `Saved “${reply.name}”.`, action: { label: "Open AOI", run: () => openAoi.current(reply.id) } });
   };
 
   const [opening, setOpening] = useState<string | null>(null);
@@ -235,7 +236,6 @@ export function useExplore(active: boolean, listing: boolean) {
     version.current += 1;
     const started = version.current;
     setOpening(target.id);
-    setNotice(null);
     try {
       const { images, missing } = await exploreApi.images(target.images);
       if (version.current !== started) return;
@@ -250,13 +250,13 @@ export function useExplore(active: boolean, listing: boolean) {
       setCurrent(images.at(-1) ?? null);
       setTab("selected");
       if (missing.length) {
-        setNotice({
+        notify({
           tone: "warning",
           text: `No longer in the catalogue: ${missing.join(", ")}. Saving again will remove ${missing.length === 1 ? "it" : "them"}.`,
         });
       }
     } catch (e) {
-      if (version.current === started) setNotice({ tone: "danger", text: `“${target.name}” couldn't be opened. ${(e as Error).message}` });
+      if (version.current === started) notify({ tone: "danger", text: `“${target.name}” couldn't be opened. ${(e as Error).message}` });
     } finally {
       setOpening((id) => (id === target.id ? null : id));
     }
@@ -275,7 +275,7 @@ export function useExplore(active: boolean, listing: boolean) {
   };
 
   return {
-    satellites, savedAreas, forget, renamed, filters, changeFilters, sort, setSort, tab, setTab, dialog, setDialog, notice, setNotice,
+    satellites, savedAreas, forget, renamed, filters, changeFilters, sort, setSort, tab, setTab, dialog, setDialog,
     area, createArea, discard, makeRoom, unsaved, saved, save, open, opening, selected, choose, remove, current, setCurrent, mapImage, cropping, croppable,
     focus, setFocus,
     images: found?.images ?? [], truncated: found?.truncated ?? false, checked: found?.checked ?? 0, error: found?.error ?? null, pending,

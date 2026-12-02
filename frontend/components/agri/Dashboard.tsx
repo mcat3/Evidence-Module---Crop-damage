@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useServiceStatus } from "@/components/AppStatus";
-import { Button, Note, Spinner, type Tone } from "@/components/common";
+import { Button, Note, Spinner } from "@/components/common";
 import Rail, { type RailSection } from "@/components/workspace/Rail";
 import {
   api, errorMessage, type Aoi, type AssessRequest, type DemoCase, type JobRow, type PendingBody,
@@ -15,6 +15,7 @@ import {
   DEFAULT_SORT, newestFinished, parcelsOf, searchParcels, submittable, type Parcel, type Sort,
 } from "@/lib/agri/parcels";
 import type { Basemap } from "@/lib/map/basemaps";
+import { notify } from "@/lib/notify";
 import { useUnsavedWork } from "@/lib/unsaved";
 import type { Overlay } from "./AgriMap";
 import AssessDialog, { type AssessStart } from "./parcels/AssessDialog";
@@ -85,7 +86,6 @@ export default function Dashboard() {
   const [duplicateAoi, setDuplicateAoi] = useState<Aoi | null>(null);
   const [response, setResponse] = useState<AssessResponse | null>(null);
   const [assess, setAssess] = useState<{ start: AssessStart; button: HTMLElement | null } | null>(null);
-  const [notice, setNotice] = useState<{ tone: Tone; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
@@ -243,7 +243,7 @@ export default function Dashboard() {
       if (token !== visit.current) return;
       if (status !== 200) {
         setBusy(null);
-        setNotice({ tone: "danger", text: `The demo could not be loaded: ${errorMessage(body as PendingBody)}` });
+        notify({ tone: "danger", text: `The demo could not be loaded: ${errorMessage(body as PendingBody)}` });
         return;
       }
       demoCases.current = body;
@@ -252,7 +252,7 @@ export default function Dashboard() {
     const found = demoCases.current.find((c) => c.case_id === caseId);
     if (!found) {
       setBusy(null);
-      setNotice({ tone: "danger", text: `Demo case ${caseId} was not found.` });
+      notify({ tone: "danger", text: `Demo case ${caseId} was not found.` });
       return;
     }
     const geometry = found.request.aoi;
@@ -276,7 +276,6 @@ export default function Dashboard() {
     const demo = params.get("demo");
     const jobId = params.get("job");
     const key = params.get("parcel");
-    setNotice(null);
     if (demo === "beed" || demo === "town") {
       await loadDemo(demo, params.get("dup") === "1", false);
     } else if (jobId) {
@@ -288,7 +287,7 @@ export default function Dashboard() {
       if (found) openParcel(found, { jobId, push });
       else {
         goTable(false);
-        setNotice({ tone: "danger", text: `Assessment ${jobId} wasn't found.` });
+        notify({ tone: "danger", text: `Assessment ${jobId} wasn't found.` });
       }
     } else if (key) {
       const list = latestJobs.current ?? await refreshJobs();
@@ -323,9 +322,9 @@ export default function Dashboard() {
     onCopyLink: async (next) => {
       try {
         await navigator.clipboard.writeText(new URL(`/agriculture${addressOf("parcel", next, null)}`, window.location.href).href);
-        setNotice({ tone: "success", text: "Link copied." });
+        notify({ tone: "success", text: "Link copied." });
       } catch {
-        setNotice({ tone: "danger", text: "The browser didn't allow copying." });
+        notify({ tone: "danger", text: "The browser didn't allow copying." });
       }
     },
     onEditCopy: (next) => next.aoi && startDraw(submittable(next.aoi)),
@@ -374,12 +373,6 @@ export default function Dashboard() {
           <strong>The agriculture app is offline.</strong>
           <p>Start it from the project folder, then wait a moment:</p>
           <p><code>docker compose up -d agri-api agri-worker</code></p>
-        </Note>
-      )}
-      {notice && (
-        <Note tone={notice.tone} role={notice.tone === "danger" ? "alert" : "status"}
-          action={<Button variant="ghost" size="sm" onClick={() => setNotice(null)}>Dismiss</Button>}>
-          {notice.text}
         </Note>
       )}
     </>

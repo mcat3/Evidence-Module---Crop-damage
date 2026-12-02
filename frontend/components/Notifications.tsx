@@ -40,7 +40,7 @@ function Toast({ notice }: { notice: Notice }) {
 
   return (
     <li role={notice.tone === "danger" ? "alert" : "status"} data-tone={notice.tone}
-      className="pointer-events-auto flex w-full items-start gap-2.5 rounded-md border bg-popover py-2.5 pr-2 pl-3 text-xs text-popover-foreground shadow-[var(--shadow-panel)] animate-in fade-in-0 slide-in-from-bottom-2"
+      className="pointer-events-auto flex w-full items-start gap-2.5 rounded-md border bg-popover py-2.5 pr-2 pl-3 text-xs text-popover-foreground shadow-(--shadow-panel) animate-in fade-in-0 slide-in-from-bottom-2"
       onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
       <ToneIcon tone={notice.tone} />
@@ -60,7 +60,7 @@ function Toast({ notice }: { notice: Notice }) {
   );
 }
 
-/** Toasts, at the bottom right of every page. Each one is also kept in the notifications log. */
+/** Toasts, at the bottom centre of every page, clear of the map's buttons. Each one is also kept in the notifications log. */
 export function Toaster() {
   const toasts = useNotices().filter((n) => n.toast);
   useEffect(() => {
@@ -68,7 +68,7 @@ export function Toaster() {
   }, [toasts]);
   return (
     <section aria-label="Notifications" aria-live="polite"
-      className="pointer-events-none fixed right-4 bottom-4 z-[60] w-[360px] max-w-[calc(100vw-32px)]">
+      className="pointer-events-none fixed bottom-4 left-1/2 z-60 w-90 max-w-[calc(100vw-32px)] -translate-x-1/2">
       <ol className="flex flex-col-reverse gap-2">
         {toasts.slice(0, MAX_TOASTS).map((n) => <Toast key={n.id} notice={n} />)}
       </ol>
@@ -126,7 +126,7 @@ export function NotificationsButton() {
             <Bell aria-hidden />
             {unread > 0 && (
               <span aria-hidden data-testid="notification-count"
-                className="absolute top-0.5 right-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-destructive px-[3px] text-[9px]/none font-medium text-white tabular-nums">
+                className="absolute top-0.5 right-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-destructive px-0.75 text-[9px]/none font-medium text-white tabular-nums">
                 {unread > 9 ? "9+" : unread}
               </span>
             )}
@@ -135,7 +135,7 @@ export function NotificationsButton() {
         <TooltipContent side="right" sideOffset={6}>Notifications</TooltipContent>
       </Tooltip>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" showCloseButton={false} className="w-full gap-0 border-l p-0 shadow-none sm:max-w-[380px]"
+        <SheetContent side="right" showCloseButton={false} className="w-full gap-0 border-l p-0 shadow-none sm:max-w-95"
           onCloseAutoFocus={(e) => { e.preventDefault(); button.current?.focus(); }}>
           <header className="flex h-12 flex-none items-center gap-3 border-b pr-3 pl-4">
             <SheetTitle className="text-sm/5 font-medium tracking-[-0.084px]">Notifications</SheetTitle>
