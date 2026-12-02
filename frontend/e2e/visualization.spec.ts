@@ -96,7 +96,7 @@ test("indices can be searched by name, title or description, and explained", asy
   const search = panel(page).getByRole("searchbox", { name: "Search indices" });
   for (const [text, found] of [["ndvi", ["NDVI"]], [" IRON ", ["IOI"]], ["water in", ["NDMI"]], ["normalized", ["NDVI", "NDMI"]]] as const) {
     await search.fill(text);
-    await expect(rows(page).locator("strong")).toHaveText([...found]);
+    await expect(rows(page).locator(".job-fact:first-child > span:last-child")).toHaveText([...found]); // the name is the first row
   }
   expect(await rows(page).first().locator(".index-preview").evaluate((el) => (el as HTMLElement).style.backgroundPosition)).toBe("100% 0%"); // still its own picture
   await search.fill("nothing");

@@ -4,6 +4,7 @@ import { type Icon as PhosphorIcon, Plant, Shovel, SidebarSimple } from "@phosph
 import Link from "next/link";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
+import { NotificationsButton } from "@/components/Notifications";
 import SputnikLogo from "@/components/SputnikLogo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -27,7 +28,7 @@ function Tip({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * Icon strip, shared by both apps: the app's sections, then links to the apps, then the sidebar toggle.
+ * Icon strip, shared by both apps: the app's sections, then links to the apps, notifications, then the sidebar toggle.
  * Arrow keys move between sections; Enter opens one. Each section's tab controls `section-<id>`.
  */
 export default function Rail<T extends string>({ app, label, sections, current, selected, open, sidebarId, onSelect, onToggle }: {
@@ -82,6 +83,7 @@ export default function Rail<T extends string>({ app, label, sections, current, 
           </Tip>
         ))}
       </nav>
+      <NotificationsButton />
       {onToggle && <Tip label={toggleLabel}>
         <button type="button" className="rail-item" aria-label={toggleLabel} aria-expanded={open}
           aria-controls={sidebarId} onClick={onToggle}>
