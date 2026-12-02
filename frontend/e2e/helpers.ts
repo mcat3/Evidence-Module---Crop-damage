@@ -3,12 +3,25 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 
 /**
  * Fails a test if the page throws an uncaught error. Open AOIs have no other analyses unless a test adds some, so results
- * don't depend on what's saved.
+ * don't depend on what's saved. A saved analysis is its own only run.
  */
 export const test = base.extend<{ pageErrors: void; noOtherAnalyses: void }>({
   noOtherAnalyses: [async ({ page }, use) => {
     await page.route("**/api/mining/explore/areas/*/analyses", (route) => route.fulfill({ json: [] }));
-    await page.route("**/api/mining/jobs/*/same-area", (route) => route.fulfill({ json: [] }));
+    await page.route("**/api/mining/jobs/*/same-area", async (route) => {
+      const id = new URL(route.request().url()).pathname.split("/").at(-2);
+      try {
+        const reply = await page.request.get(`/api/mining/jobs/${id}`);
+        const job = reply.ok() ? await reply.json() : null;
+        await route.fulfill({ json: job ? [{
+          id: job.id, status: job.status, stage: job.stage, is_demo: job.is_demo, site_name: job.site_name, target_date: job.target_date,
+          baseline_date: job.baseline_date, created_at: "2026-11-29T00:00:00Z", target_scene_id: job.result?.scenes.target.scene_id ?? null,
+          target_cloud_pct: job.result?.scenes.target.aoi_cloud_pct ?? null,
+        }] : [] });
+      } catch {
+        // The test finished while this was being answered.
+      }
+    });
     await use();
   }, { auto: true }],
   pageErrors: [async ({ page }, use) => {

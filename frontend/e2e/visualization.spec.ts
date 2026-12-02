@@ -241,11 +241,16 @@ test("choosing imagery in Layers replaces the index", async ({ page }) => {
   await standIn(page);
   await openGevra(page);
   await choose(page, "NDVI");
-  await toolButton(page, "Layers").click();
-  await expect(panel(page)).toContainText("showing NDVI instead");
-  const rgb = panel(page).getByRole("switch", { name: /True-color RGB/ });
-  await expect(rgb).not.toBeChecked();
-  await rgb.click();
+  await page.locator("[data-run]").click(); // its results
+  await page.getByRole("region", { name: "Results", exact: true }).getByRole("button", { name: "Layers", exact: true }).click();
+  const layers = page.getByRole("region", { name: "Layers", exact: true });
+  const imagery = layers.getByRole("combobox", { name: "Imagery" });
+  await expect(imagery).toHaveText("NDVI (Visualization)");
+  await expect(layers).toContainText("Choosing imagery here replaces it.");
+  await expect(legend(page)).toBeVisible();
+  await imagery.click();
+  await page.getByRole("option", { name: "True-color RGB", exact: true }).click();
+  await expect(imagery).toHaveText("True-color RGB");
   await expect(legend(page)).toHaveCount(0);
   await expect.poll(() => layersOn(map(page))).toContain("image-target_rgb.png");
   await expect.poll(() => indexImages(map(page))).toEqual([]);

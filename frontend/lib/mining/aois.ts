@@ -129,9 +129,9 @@ export interface Frame {
 
 // ---------------------------------------------------------------- links
 
-export type Tool = "overview" | "scenes" | "visualization" | "layers";
+export type Tool = "overview" | "scenes" | "visualization";
 export const TOOLS: Record<Tool, string> = {
-  overview: "Overview", scenes: "Scenes", visualization: "Visualization", layers: "Layers",
+  overview: "Overview", scenes: "Scenes", visualization: "Visualization",
 };
 export const isTool = (value: string | null): value is Tool => value !== null && value in TOOLS;
 

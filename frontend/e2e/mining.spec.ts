@@ -1,7 +1,7 @@
 import { chromium, type Page } from "@playwright/test";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
-import { boxOnMap, choose, chooseDate, dateButton, drawRectangle, expect, imagesOn, layersOn, overflowsSideways, test } from "./helpers";
+import { boxOnMap, choose, chooseDate, dateButton, drawRectangle, expect, imagesOn, layersOn, optionsIn, overflowsSideways, test } from "./helpers";
 
 const map = (page: Page) => page.locator(".tp-map.maplibregl-map");
 /** The map on the left of the swipe, which covers the main one. */
@@ -27,6 +27,18 @@ async function openTool(page: Page, name: string) {
   await toolButton(page, name).click();
   await expect(panel(page).getByRole("heading", { level: 3, name, exact: true })).toBeVisible();
 }
+
+const layersCard = (page: Page) => page.getByRole("region", { name: "Layers", exact: true });
+
+/** Opens the results of the analysis on the map, then its layer settings. */
+async function openLayers(page: Page) {
+  if (!(await resultsPanel(page).count())) await page.locator("[data-run][aria-current]").click();
+  await resultsPanel(page).getByRole("button", { name: "Layers", exact: true }).click();
+  await expect(layersCard(page)).toBeVisible();
+}
+
+/** Turns an overlay on or off. */
+const overlay = (page: Page, name: string) => layersCard(page).getByRole("checkbox", { name }).click();
 
 const runButton = (page: Page) => runsPanel(page).getByRole("button", { name: "Run analysis", exact: true });
 
@@ -119,15 +131,13 @@ test("every control can be found", async ({ page }) => {
   }
 
   await loadGevra(page);
-  for (const name of ["Overview", "Scenes", "Visualization", "Layers", "Compare"]) await expect(toolButton(page, name)).toBeVisible();
-  await openTool(page, "Layers");
-  for (const name of ["Satellite (Esri)", "Streets (OpenFreeMap)", "Split-screen swipe", "Single date", "Timeline"]) {
-    await expect(panel(page).getByRole("radio", { name })).toBeVisible();
-  }
-  await expect(panel(page).locator(".toggle-row")).toHaveCount(9);
-  await expect(panel(page).getByRole("slider", { name: "Opacity" })).toBeVisible();
+  for (const name of ["Overview", "Scenes", "Visualization", "Compare"]) await expect(toolButton(page, name)).toBeVisible();
+  await openLayers(page);
+  for (const name of ["Basemap", "Comparison", "Imagery"]) await expect(layersCard(page).getByRole("combobox", { name })).toBeVisible();
+  await expect(layersCard(page).getByRole("checkbox")).toHaveCount(5);
+  await expect(layersCard(page).getByRole("slider", { name: "Opacity" })).toBeVisible();
 
-  for (const name of ["Report", "Analysis", "Run analysis"]) await expect(toolButton(page, name)).toHaveCount(0); // now in the sidebars
+  for (const name of ["Report", "Analysis", "Run analysis", "Layers"]) await expect(toolButton(page, name)).toHaveCount(0); // now in the sidebars
   await expect(runButton(page)).toBeVisible();
   await loadReport(page);
   await expect(resultsPanel(page).getByRole("button", { name: "Verify Cryptographic Integrity" })).toBeVisible();
@@ -141,7 +151,7 @@ test("integrity passes, its result is kept, and the report downloads", async ({ 
   await page.getByRole("button", { name: "Verify Cryptographic Integrity" }).click();
   const passed = page.getByText("SHA-256 Verified (23/23 Files Intact)");
   await expect(passed).toBeVisible();
-  await openTool(page, "Layers"); // closes the results
+  await openTool(page, "Overview"); // closes the results
   await expect(passed).toBeHidden();
   await runCards(page).click();
   await expect(passed).toBeVisible();
@@ -177,21 +187,22 @@ test("swipe and layers change the map", async ({ page }) => {
   await page.mouse.move(bar.x - 200, bar.y + 120, { steps: 8 });
   await page.mouse.up();
   expect(await clip()).not.toBe(before);
-  await openTool(page, "Layers");
-  await page.locator(".toggle-row", { hasText: "NDVI" }).first().click();
+  await openLayers(page);
+  await expect(layersCard(page).getByRole("combobox", { name: "Comparison" })).toHaveText("Split-screen swipe");
+  await choose(page, layersCard(page).getByRole("combobox", { name: "Imagery" }), "NDVI heatmap");
   await expect.poll(() => layersOn(map(page))).toContain("image-target_ndvi.png");
   await expect.poll(() => layersOn(baseline(page))).toContain("image-baseline_ndvi.png");
-  await expect(panel(page).getByText("0.8 dense veg.")).toBeVisible();
-  await page.locator(".toggle-row", { hasText: "Hyperspectral mineral tags" }).click();
-  await expect(panel(page).getByText("Dominant mineral (SAM)")).toBeVisible();
-  await page.getByRole("radio", { name: "Single date" }).click();
+  await expect(layersCard(page).getByText("0.8 dense veg.")).toBeVisible();
+  await overlay(page, "Hyperspectral mineral tags");
+  await expect(layersCard(page).getByText("Dominant mineral (SAM)")).toBeVisible();
+  await choose(page, layersCard(page).getByRole("combobox", { name: "Comparison" }), "Single date");
   await expect(page.locator(".swipe-bar")).toHaveCount(0);
   await expect(baseline(page)).toHaveCount(0);
   expect((await layersOn(map(page))).filter((id) => id.startsWith("image-"))).toEqual(["image-target_ndvi.png"]);
-  await page.getByRole("radio", { name: "Satellite (Esri)" }).click();
+  await choose(page, layersCard(page).getByRole("combobox", { name: "Basemap" }), "Satellite (Esri)");
   await expect.poll(() => layersOn(map(page))).toContain("satellite:imagery");
   expect((await layersOn(map(page))).filter((id) => id.startsWith("streets:"))).toEqual([]);
-  await page.getByRole("radio", { name: "Streets (OpenFreeMap)" }).click();
+  await choose(page, layersCard(page).getByRole("combobox", { name: "Basemap" }), "Streets (OpenFreeMap)");
   await expect.poll(() => layersOn(map(page))).toContain("streets:water");
   expect(await layersOn(map(page))).not.toContain("satellite:imagery");
   expect(await layersOn(map(page))).toContain("image-target_ndvi.png"); // changing the background keeps the rest
@@ -218,8 +229,8 @@ test("an AOI's map fills the page, and the panel opens and closes over it withou
   await toolButton(page, "Scenes").click(); // choosing the open tool closes it
   await expect(panel(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\?job=[^&]+$/);
-  await openTool(page, "Layers");
-  await expect(page).toHaveURL(/&tool=layers$/);
+  await openTool(page, "Overview");
+  await expect(page).toHaveURL(/&tool=overview$/);
   await panel(page).getByRole("button", { name: "Close panel" }).click();
   await expect(panel(page)).toHaveCount(0);
   expect(await map(page).boundingBox()).toEqual(before);
@@ -256,10 +267,13 @@ test("icons are small, their buttons stay easy to click, and the icon strip has 
   await tab(page, "Explore").click();
   await check("Explore");
   await loadGevra(page);
-  for (const name of ["Overview", "Layers", "Scenes"]) {
+  for (const name of ["Overview", "Scenes"]) {
     await openTool(page, name);
     await check(name);
   }
+  await openGevraRuns(page);
+  await openLayers(page);
+  await check("Layers");
   expect((await tab(page, "AOIs").boundingBox())!.width).toBe(32);
   expect((await toolButton(page, "Scenes").boundingBox())!.width).toBe(32);
   expect((await page.getByRole("button", { name: "Zoom in" }).boundingBox())!.width).toBe(32);
@@ -311,9 +325,9 @@ test("borders are light and thin, but switches and checkboxes are still easy to 
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    await openTool(page, "Layers");
-    expect(await border('[data-slot="toggle-group-item"]')).toBe(`0.5px ${field}`);
-    expect(await style('.aoi-panel [data-slot="switch"][data-state="unchecked"]', "background-color")).toBe(control);
+    await openLayers(page);
+    expect(await border('#layer-settings [data-slot="select-trigger"]:not(:focus)')).toBe(`0.5px ${field}`);
+    expect(await style('#layer-settings [data-slot="checkbox"][data-state="unchecked"]', "border-top-color")).toBe(control);
   } finally {
     await browser.close();
   }
@@ -473,7 +487,7 @@ test("on a phone, the table, the sections and an AOI's tools all fit", async ({ 
     expect(await overflowsSideways(page), name).toBe(false);
   }
   await loadGevra(page);
-  for (const name of ["Overview", "Layers", "Scenes"]) {
+  for (const name of ["Overview", "Scenes"]) {
     await openTool(page, name);
     expect(await overflowsSideways(page), name).toBe(false);
   }
@@ -652,7 +666,7 @@ test("an AOI saved in Explore opens with its images, and can be edited there", a
   const scenes = panel(page).locator(".scene-row");
   await expect(scenes).toHaveCount(2);
   await expect(panel(page)).toContainText("No longer in the catalogue: GONE.");
-  await expect(toolButton(page, "Layers")).toHaveCount(0); // only for analyses
+  await expect(resultsPanel(page)).toHaveCount(0); // no layers either
   await expect.poll(async () => (await imagesOn(map(page))).join()).toContain("item=NEW");
   await scenes.nth(1).getByRole("button", { name: /^Show/ }).click();
   await expect.poll(async () => (await imagesOn(map(page))).join()).toContain("item=OLD");
@@ -718,7 +732,7 @@ test("Run analysis and reports are only in the sidebars, and the form says what 
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/mining?demo=1"); // the stand-in table doesn't have Gevra
-  await expect.poll(names).toEqual(["Overview", "Scenes", "Visualization", "Layers", "Compare"]);
+  await expect.poll(names).toEqual(["Overview", "Scenes", "Visualization", "Compare"]);
 });
 
 test("links to the old Report and Analysis tools still work", async ({ page }) => {
@@ -1171,6 +1185,83 @@ test("runs and Explore's images use the same card", async ({ page }) => {
   expect(await look(image)).toEqual(run);
 });
 
+test("the layer settings open from the results, like Explore's filters, and have every setting", async ({ page }) => {
+  await openGevraRuns(page);
+  await expect(resultsPanel(page).getByRole("button", { name: "Layers", exact: true })).toHaveCount(0); // the results are closed
+  await runCards(page).click();
+  const button = resultsPanel(page).getByRole("button", { name: "Layers", exact: true });
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  const card = layersCard(page);
+  const [box, results] = [(await card.boundingBox())!, (await resultsPanel(page).boundingBox())!];
+  expect(box.x).toBe(results.x + results.width + 8); // beside the results, like Explore's filters beside its sidebar
+  expect(box.width).toBe(296);
+
+  await expect(card.getByRole("combobox", { name: "Imagery" })).toHaveText("True-color RGB");
+  await expect(card.getByText("B04 · B03 · B02")).toBeVisible();
+  expect(await optionsIn(page, card.getByRole("combobox", { name: "Imagery" })))
+    .toEqual(["True-color RGB", "False-color SWIR", "NDVI heatmap", "ML classification raster", "None (basemap only)"]);
+  await choose(page, card.getByRole("combobox", { name: "Imagery" }), "ML classification raster");
+  await expect(card.getByText("Land classification", { exact: true })).toBeVisible();
+  const swatches = await card.locator(".legend-row .swatch").evaluateAll((all) => all.map((el) => el.getBoundingClientRect().width));
+  expect(swatches.length).toBe(5);
+  expect(swatches.every((width) => width === 10)).toBe(true); // every colour can be seen
+  await expect.poll(() => layersOn(map(page))).toContain("image-target_landcover.png");
+  await expect(card.getByRole("combobox", { name: "Date shown" })).toHaveText("Target");
+  await choose(page, card.getByRole("combobox", { name: "Date shown" }), "Baseline");
+  await expect.poll(() => layersOn(map(page))).toContain("image-baseline_landcover.png");
+  await card.getByRole("slider", { name: "Opacity" }).focus();
+  await page.keyboard.press("Home");
+  await expect(card).toContainText("0%");
+  await choose(page, card.getByRole("combobox", { name: "Imagery" }), "None (basemap only)");
+  await expect(card.getByRole("slider", { name: "Opacity" })).toHaveAttribute("data-disabled");
+  await expect(card.getByRole("checkbox", { name: "New stockpiles" })).toBeChecked();
+  await overlay(page, "New stockpiles");
+  await expect.poll(() => layersOn(map(page))).not.toContain("stockpiles-0");
+  await overlay(page, "Low-confidence zones");
+  await expect.poll(() => layersOn(map(page))).toContain("low-confidence-0");
+
+  await card.getByRole("button", { name: "Reset layers" }).click();
+  await expect(card.getByRole("combobox", { name: "Imagery" })).toHaveText("True-color RGB");
+  await expect(card.getByRole("checkbox", { name: "New stockpiles" })).toBeChecked();
+  await expect(card.getByRole("checkbox", { name: "Low-confidence zones" })).not.toBeChecked();
+  await expect(card).toContainText("100%");
+
+  await card.getByRole("button", { name: "Close layers" }).click();
+  await expect(card).toHaveCount(0);
+  await button.click();
+  await closeResults(page).click(); // closing the results closes it too
+  await expect(card).toHaveCount(0);
+});
+
+test("there are no layer settings for runs that aren't on the map, and old Layers links open them", async ({ page }) => {
+  await standInResults(page, [summary("Newest"), summary("Broken", { status: "FAILED" })]);
+  await page.locator(".aoi-open", { hasText: "North pit" }).click();
+  await runCard(page, "Newest").click();
+  await expect(resultsHeading(page)).toBeVisible();
+  await expect(resultsPanel(page).getByRole("button", { name: "Layers", exact: true })).toHaveCount(0); // a saved AOI's map
+  await page.goto("/mining?job=Broken");
+  await runCard(page, "Broken").click();
+  await expect(resultsPanel(page)).toContainText("This analysis failed");
+  await expect(resultsPanel(page).getByRole("button", { name: "Layers", exact: true })).toHaveCount(0);
+
+  for (const width of [1440, 1180, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/mining?job=Newest&tool=layers");
+    await expect(layersCard(page)).toBeVisible();
+  }
+});
+
+test("messages on the map move beside the layer settings", async ({ page }) => {
+  await openGevraRuns(page);
+  await openLayers(page);
+  const card = (await layersCard(page).boundingBox())!;
+  await page.evaluate(() => document.querySelector(".aoi-view .aoi-messages")!.append(Object.assign(document.createElement("div"), { className: "probe", textContent: "probe" })));
+  const message = (await page.locator(".aoi-view .aoi-messages .probe").boundingBox())!;
+  expect(message.x).toBeGreaterThanOrEqual(card.x + card.width);
+});
+
 test("a running analysis's card and results update when it finishes", async ({ page }) => {
   const job = summary("Live", { status: "RUNNING" });
   await standInResults(page, [job]);
@@ -1233,14 +1324,14 @@ test("the results share their space with the tool panel, unless there's room for
   await expect(resultsPanel(page)).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\?job=[^&]+$/);
-  await openTool(page, "Layers");
+  await openTool(page, "Overview");
   await expect(resultsPanel(page)).toHaveCount(0);
 
   await page.setViewportSize({ width: 1800, height: 900 });
   await loadGevra(page);
   await expect(resultsPanel(page)).toBeVisible(); // it opens with the page
   await expect(resultsHeading(page)).not.toBeFocused(); // but doesn't take focus
-  await openTool(page, "Layers");
+  await openTool(page, "Overview");
   await expect(resultsPanel(page)).toBeVisible();
   await page.waitForTimeout(1500);
   const [image, left, right] = [(await boxOnMap(map(page), "image-target_rgb.png"))!, (await map(page).boundingBox())!, (await panel(page).boundingBox())!];
@@ -1407,9 +1498,9 @@ test("an analysis's timeline moves between its dates, and only shows later findi
   await toolButton(page, "Compare").click();
   await page.getByRole("menuitemradio", { name: "Timeline" }).click(); // choosing it again changes nothing
   await expect(heading(page)).toHaveText("29 Feb 2024");
-  await openTool(page, "Layers");
-  await expect(panel(page).getByRole("radio", { name: "Timeline" })).toBeChecked();
-  await page.locator(".toggle-row", { hasText: "NDVI" }).first().click();
+  await openLayers(page);
+  await expect(layersCard(page).getByRole("combobox", { name: "Comparison" })).toHaveText("Timeline");
+  await choose(page, layersCard(page).getByRole("combobox", { name: "Imagery" }), "NDVI heatmap");
   await expect.poll(() => visibleImages(page)).toEqual(["image-target_ndvi.png"]);
   await slider(page).press("Home");
   await expect.poll(() => visibleImages(page)).toEqual(["image-baseline_ndvi.png"]);
@@ -1706,8 +1797,8 @@ test("the map buttons work and never draw on the map", async ({ page }) => {
   await expect.poll(() => layersOn(map(page))).toContain("satellite:imagery");
   await expect.poll(() => layersOn(baseline(page))).toContain("satellite:imagery"); // both sides change
   await page.keyboard.press("Escape");
-  await openTool(page, "Layers");
-  await expect(page.getByRole("radio", { name: "Satellite (Esri)" })).toBeChecked(); // same setting as Layers
+  await openLayers(page);
+  await expect(layersCard(page).getByRole("combobox", { name: "Basemap" })).toHaveText("Satellite (Esri)"); // the same setting
 
   await standInExplore(page);
   await tab(page, "Explore").click();
@@ -1756,8 +1847,9 @@ test("the baseline side hides the target image, and both sides stay aligned", as
 test("clicking a shape shows its details for the date on that side", async ({ page }) => {
   await loadGevra(page);
   await compare(page);
-  await openTool(page, "Layers");
-  await page.locator(".toggle-row", { hasText: "ML land classification polygons" }).click();
+  await openLayers(page);
+  await overlay(page, "ML land classification polygons");
+  await layersCard(page).getByRole("button", { name: "Close layers" }).click(); // it covers the left of the map
   await expect.poll(() => layersOn(baseline(page))).toContain("landcover-baseline-0");
   await expect.poll(() => layersOn(map(page))).toContain("landcover-target-0");
   await page.waitForTimeout(2500);

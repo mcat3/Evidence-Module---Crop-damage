@@ -1,6 +1,7 @@
 import { ScanSearch } from "lucide-react";
 
 import { Button, Note, Spinner } from "@/components/common";
+import IconButton from "../IconButton";
 import RunCard from "./RunCard";
 import type { Runs } from "./useAoiResults";
 
@@ -27,9 +28,11 @@ export default function RunsPanel({ name, size, list, onMap, chosen, onChoose, u
           <span className="tabular-nums">{size}</span>
         </span>
         {!unavailable && (
-          <Button size="sm" icon={<ScanSearch aria-hidden />} aria-haspopup="dialog" onClick={(e) => onAnalyse(e.currentTarget)}>
-            Run analysis
-          </Button>
+          <div role="group" aria-label="AOI actions">
+            <IconButton label="Run analysis" aria-haspopup="dialog" onClick={(e) => onAnalyse(e.currentTarget)}>
+              <ScanSearch aria-hidden />
+            </IconButton>
+          </div>
         )}
       </div>
       {unavailable && <p className="muted">{unavailable}</p>}

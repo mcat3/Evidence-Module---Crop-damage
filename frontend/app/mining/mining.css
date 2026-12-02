@@ -79,6 +79,9 @@
   .filters header { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 8px 16px; border-bottom: 1px solid var(--border); }
   .filters h2 { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.084px; }
   .filters-body { display: grid; gap: 26px; padding: 18px 16px 20px; }
+  /* Layers uses the same box. Messages on the map move beside it. */
+  &[data-layers="open"] .aoi-view .aoi-messages { left: 316px; width: min(340px, calc(100% - 328px)); }
+  .layer-legend { display: grid; gap: 6px; }
 
   /* ---------- AOIs page ---------- */
   .aoi-page { position: absolute; inset: 0; overflow-y: auto; background: var(--background); }
@@ -307,22 +310,10 @@
   .swipe-label span { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
   .swipe-label svg { width: var(--icon-sm); height: var(--icon-sm); margin: 0 -2px; color: var(--muted-foreground); }
 
-  /* layers */
-  .layers { display: flex; flex-direction: column; gap: 18px; }
-  .lp-section { display: flex; flex-direction: column; gap: 6px; }
-  .lp-note { text-transform: none; letter-spacing: 0; font-weight: 400; }
-
-  .toggle-row { display: flex; align-items: center; gap: 10px; padding: 5px 2px; border-radius: 4px; cursor: pointer; }
-  .toggle-row:hover { background: var(--secondary); }
-  .toggle-row.disabled { opacity: 0.4; cursor: not-allowed; }
-  .toggle-text { display: flex; flex-direction: column; line-height: 1.25; font-size: 12px; }
-  .toggle-text small { color: var(--muted-foreground); font-size: 11px; }
-  .opacity-row { display: grid; grid-template-columns: auto 1fr 40px; align-items: center; gap: 12px; padding: 4px 0; font-size: 12px; }
-  .opacity-row .mono { text-align: right; }
-
-  .legend { border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+  /* layer legends */
   .legend-row { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); }
-  .swatch { flex: none; display: inline-block; width: 11px; height: 11px; border-radius: 3px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15) inset; }
+  /* A colour beside its name. Used by legends and the land-cover change. */
+  .swatch { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 2px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15) inset; }
   .ndvi-ramp { height: 10px; border-radius: 3px; background: linear-gradient(90deg, #a50026, #f46d43, #fee08b, #d9ef8b, #66bd63, #006837); }
   .ramp-labels { display: flex; justify-content: space-between; color: var(--muted-foreground); font-size: 11px; }
 

@@ -45,7 +45,7 @@ import ExplorePanel from "./explore/ExplorePanel";
 import ImageTabs from "./explore/ImageTabs";
 import { useExplore } from "./explore/useExplore";
 import IconButton from "./IconButton";
-import LayerPanel from "./LayerPanel";
+import LayerPanel, { DEFAULT_VECTORS } from "./LayerPanel";
 import type { DrawTool } from "./map/MapView";
 import Rail, { SECTIONS, type Section } from "./Rail";
 import SwipeHandle from "./map/SwipeHandle";
@@ -57,7 +57,6 @@ const MapView = dynamic(() => import("./map/MapView"), {
   loading: () => <div className="tp-map map-loading">Loading map…</div>,
 });
 
-const DEFAULT_VECTORS: VectorLayer[] = ["aoi", "new_stockpiles"];
 const RASTER_NAMES: Record<RasterLayer, string> = {
   rgb: "True-color RGB", false_color: "False-color SWIR", ndvi: "NDVI", landcover: "ML classification", none: "",
 };
@@ -84,7 +83,7 @@ function SortMenu<T extends string>({ value, options, onChange }: {
   );
 }
 
-const ANALYSIS_TOOLS: Tool[] = ["overview", "scenes", "visualization", "layers"];
+const ANALYSIS_TOOLS: Tool[] = ["overview", "scenes", "visualization"];
 const SAVED_TOOLS: Tool[] = ["overview", "scenes", "visualization"];
 /** Space the panel takes up on the right of the map, unless the screen is too narrow to keep the AOI beside it. */
 const PANEL_WIDTH = 500;
@@ -117,6 +116,8 @@ interface Visit {
   push?: boolean;
   /** Opens an analysis's results too, because the user chose it from the runs. */
   results?: boolean;
+  /** Opens its layer settings too, for older links to the Layers tool. */
+  layers?: boolean;
 }
 
 function aoiUrl(kind: AoiKind | null, id?: string, tool?: Tool | null) {
@@ -161,8 +162,12 @@ export default function Dashboard() {
   const [runsChoice, setRunsChoice] = useState<boolean | null>(null);
   const runsOpen = !!showing && (runsChoice ?? (window.innerWidth >= RUNS_WIDTH || window.innerWidth <= PHONE_WIDTH));
   /** The run in the second sidebar. `byUser` is false if it opened with its page. */
+  /** The layer settings, which open from the results of the analysis on the map. */
+  const [layersOpen, setLayersOpen] = useState(false);
   const [chosenRun, setChosenRun] = useState<{ id: string; byUser: boolean } | null>(null);
   const resultsShown = runsOpen && !!chosenRun;
+  /** Layers only applies to a finished analysis on the map, with its results open. */
+  const layersShown = resultsShown && layersOpen && showing === "analysis" && chosenRun?.id === job?.id && job?.status === "SUCCESS";
   const exploring = section === "explore";
   const sidebarShown = exploring ? sidebarOpen : runsOpen;
   const explore = useExplore(exploring, listing);
@@ -237,6 +242,7 @@ export default function Dashboard() {
     openedId.current = next.id;
     setJob(next);
     enter("analysis", next.id, options);
+    if (options.layers) setLayersOpen(true);
     if (options.results) setRunsChoice((open) => (open === false || window.innerWidth < RUNS_WIDTH ? true : open)); // they're in its sidebars
     if (next.status !== "SUCCESS") setRun(next);
   }, [enter]);
@@ -299,7 +305,8 @@ export default function Dashboard() {
     const params = new URLSearchParams(window.location.search);
     const [id, areaId, wanted] = [params.get("job"), params.get("aoi"), params.get("tool")];
     // Older links can open an analysis's Report, which is now in the results. Saved AOIs never had one.
-    const options: Visit = wanted === "report" && (id || !areaId) ? { results: true, tool: roomForBoth() ? "scenes" : null, push: false }
+    const options: Visit = (wanted === "report" || wanted === "layers") && (id || !areaId)
+      ? { results: true, layers: wanted === "layers", tool: roomForBoth() ? "scenes" : null, push: false }
       : { tool: isTool(wanted) ? wanted : "scenes", push: false };
     if (id) void openAoi("analysis", id, options);
     else if (areaId) void openAoi("saved", areaId, options);
@@ -558,12 +565,6 @@ export default function Dashboard() {
       })} />
     ) : unfinished("images"),
     visualization: result ? visualization(jobSource(job.id, roleShown), null) : unfinished("indices"),
-    layers: (
-      <LayerPanel result={result} basemap={basemap} onBasemap={setBasemap} raster={raster} index={index?.name ?? null}
-        onRaster={(next) => { setIndex(null); setRaster(next); }}
-        vectors={vectors} onToggleVector={toggleVector} opacity={opacity} onOpacity={setOpacity}
-        canCompare={!!scenes?.baseline} mode={mode} onMode={chooseMode} singleRole={singleRole} onSingleRole={setSingleRole} />
-    ),
   };
 
   // ---------------------------------------------------------------- an open saved AOI
@@ -653,7 +654,7 @@ export default function Dashboard() {
   const coveredBelow = timeline && window.innerWidth > PHONE_WIDTH ? TIMELINE_HEIGHT : 0;
 
   return (
-    <main className="mining-app" data-sidebar={sidebarShown ? "open" : "closed"} data-results={resultsShown ? "open" : "closed"}
+    <main className="mining-app" data-sidebar={sidebarShown ? "open" : "closed"} data-results={resultsShown ? "open" : "closed"} data-layers={layersShown ? "open" : undefined}
       data-view={listing ? "aois" : showing ? "aoi" : section}>
       <Rail section={section} open={sidebarShown} onSelect={goTo}
         onToggle={exploring || showing ? toggleSidebar : null} />
@@ -705,6 +706,8 @@ export default function Dashboard() {
       {resultsShown && chosenRun && (
         <ResultsSidebar key={chosenRun.id} id={chosenRun.id} status={runs.runs?.find(({ id }) => id === chosenRun.id)?.status}
           job={showing === "analysis" ? job : null} takeFocus={chosenRun.byUser}
+          layers={showing === "analysis" && chosenRun.id === job?.id && job.status === "SUCCESS"
+            ? { open: layersOpen, onToggle: () => setLayersOpen(!layersOpen) } : null}
           onOpen={() => openRun(chosenRun.id)} onClose={closeResults} />
       )}
 
@@ -721,6 +724,14 @@ export default function Dashboard() {
             <div className="map-search">
               <Button variant="outline" className="text-xs tracking-normal" icon={<Search className="size-(--icon-lg)" aria-hidden />} onClick={explore.searchView}>Search this area</Button>
             </div>
+          )}
+          {layersShown && result && (
+            <LayerPanel result={result} basemap={basemap} onBasemap={setBasemap} raster={raster} index={index?.name ?? null}
+              onRaster={(next) => { setIndex(null); setRaster(next); }}
+              vectors={vectors} onToggleVector={toggleVector} opacity={opacity} onOpacity={setOpacity}
+              canCompare={!!scenes?.baseline} mode={mode} onMode={chooseMode} singleRole={singleRole} onSingleRole={setSingleRole}
+              onReset={() => { setIndex(null); setRaster("rgb"); setVectors(new Set(DEFAULT_VECTORS)); setOpacity(1); }}
+              onClose={() => setLayersOpen(false)} style={{ maxHeight: `calc(100% - 16px - ${coveredBelow}px)` }} />
           )}
           {imageFiltersOpen && sidebarOpen && (
             <ExploreFiltersPanel explore={explore} onClose={() => setImageFilters(false)} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Layers, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { Button, Note, Spinner } from "@/components/common";
@@ -34,7 +34,7 @@ function Results({ run, onMap, onOpen }: { run: Job; onMap: boolean; onOpen: () 
 }
 
 /** The second sidebar of an open AOI: one run's results, beside the cards. Use the run's ID as the key. */
-export default function ResultsSidebar({ id, status, job, takeFocus, onOpen, onClose }: {
+export default function ResultsSidebar({ id, status, job, takeFocus, layers, onOpen, onClose }: {
   id: string;
   /** From the list of runs, so the results load when it finishes. */
   status: JobState | undefined;
@@ -42,6 +42,8 @@ export default function ResultsSidebar({ id, status, job, takeFocus, onOpen, onC
   job: Job | null;
   /** True if the user chose this run, so focus should move here. */
   takeFocus: boolean;
+  /** Opens or closes the layer settings. Null when there are none, because the run isn't on the map or isn't finished. */
+  layers: { open: boolean; onToggle: () => void } | null;
   /** Shows the run on the map. */
   onOpen: () => void;
   onClose: () => void;
@@ -60,6 +62,11 @@ export default function ResultsSidebar({ id, status, job, takeFocus, onOpen, onC
       <header className="sidebar-head">
         <h3 ref={heading} tabIndex={-1} className="outline-none">Results</h3>
         <div className="sidebar-tools">
+          {layers && (
+            <IconButton className="tool-button" label="Layers" aria-expanded={layers.open} aria-controls="layer-settings" onClick={layers.onToggle}>
+              <Layers className="size-(--icon-lg)" aria-hidden />
+            </IconButton>
+          )}
           <IconButton label="Close results" onClick={onClose}><X aria-hidden /></IconButton>
         </div>
       </header>

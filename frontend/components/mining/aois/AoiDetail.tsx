@@ -1,5 +1,5 @@
 import {
-  Columns2, Download, Image as ImageIcon, History, Info, Layers, Palette, PanelRightClose, RectangleHorizontal, SquareSplitHorizontal, type LucideIcon,
+  Columns2, Download, Image as ImageIcon, History, Info, Palette, PanelRightClose, RectangleHorizontal, SquareSplitHorizontal, type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -9,7 +9,7 @@ import { COMPARE_LABELS, TOOLS, type CompareMode, type Tool } from "@/lib/mining
 import IconButton, { MAP_BUTTON } from "../IconButton";
 
 const ICONS: Record<Tool, LucideIcon> = {
-  overview: Info, scenes: ImageIcon, visualization: Palette, layers: Layers,
+  overview: Info, scenes: ImageIcon, visualization: Palette,
 };
 const MODE_ICONS: Record<CompareMode, LucideIcon> = {
   single: RectangleHorizontal, swipe: SquareSplitHorizontal, timeline: History,
