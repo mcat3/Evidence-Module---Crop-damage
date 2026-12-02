@@ -282,6 +282,21 @@ test("the tick and remove badges are circles", async ({ page }) => {
   await drawArea(page);
   await rows(page).first().click();
   await switcher(page, /^Selected \(1\)$/).click();
+  // Selected in grey with no outline, and a blue tick (the user's choice). Colours as red, green and blue, however they're written.
+  const rgb = (selector: string, property: string) => sidebar(page).locator(selector).first().evaluate((el, name) => {
+    const context = document.createElement("canvas").getContext("2d")!;
+    context.fillStyle = getComputedStyle(el).getPropertyValue(name);
+    context.fillRect(0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data];
+  }, property);
+  await page.mouse.move(900, 600); // not hovering it
+  const [fill, outline, tick, remove] = [await rgb(".image-item", "background-color"), await rgb(".image-item", "border-top-color"),
+    await rgb(".image-tick", "background-color"), await rgb(".image-remove", "background-color")];
+  expect(Math.max(...fill.slice(0, 3)) - Math.min(...fill.slice(0, 3))).toBeLessThan(6); // grey
+  expect(fill[0]).toBeLessThan(245);
+  expect(outline[3]).toBe(0);
+  expect(tick[2]).toBeGreaterThan(tick[0] + 60); // blue
+  expect(remove[0]).toBeGreaterThan(remove[2] + 60); // red
   for (const badge of [".image-tick", ".image-remove"]) {
     const found = sidebar(page).locator(badge);
     await expect(found).toBeVisible();

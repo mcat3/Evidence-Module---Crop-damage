@@ -1682,7 +1682,7 @@ test("an AOI's link can be copied", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await standInAois(page);
   await page.getByRole("button", { name: "More for Clear" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Open", "Copy link"]); // an analysis can't be edited
+  await expect(page.getByRole("menuitem")).toHaveText(["Open", "Copy link", "Delete…"]); // an analysis can't be edited
   await page.getByRole("menuitem", { name: "Copy link" }).click();
   await expect(page.getByText("Link copied.")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/mining\?job=Clear&tool=scenes$/);

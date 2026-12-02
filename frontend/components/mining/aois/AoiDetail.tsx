@@ -1,5 +1,5 @@
 import {
-  Columns2, Download, Image as ImageIcon, History, Info, Palette, PanelRightClose, RectangleHorizontal, SquareSplitHorizontal, type LucideIcon,
+  Columns2, Download, Image as ImageIcon, History, Info, PanelRightClose, RectangleHorizontal, SquareSplitHorizontal, type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -7,9 +7,10 @@ import { MENU_ITEM } from "@/components/common";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { COMPARE_LABELS, TOOLS, type CompareMode, type Tool } from "@/lib/mining/aois";
 import IconButton, { MAP_BUTTON } from "../IconButton";
+import { PresentationChartLine } from "../icons";
 
 const ICONS: Record<Tool, LucideIcon> = {
-  overview: Info, scenes: ImageIcon, visualization: Palette,
+  overview: Info, scenes: ImageIcon, visualization: PresentationChartLine,
 };
 const MODE_ICONS: Record<CompareMode, LucideIcon> = {
   single: RectangleHorizontal, swipe: SquareSplitHorizontal, timeline: History,

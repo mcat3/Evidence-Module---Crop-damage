@@ -222,10 +222,10 @@
   }
   .image-item:focus-visible { outline-offset: -2px; }
   .image-row:hover .image-item { background: var(--secondary); }
-  .image-item[aria-pressed="true"] { border-color: var(--primary); }
+  /* Selected in grey, with no outline, like the icon strip. The tick stays blue (the user's choice). */
+  .image-item[aria-pressed="true"] { background: var(--accent); }
   .image-item .job-text { padding-right: 30px; }
   /* Runs are selected in grey, like the icon strip, and the one on the map has a label instead of an outline. */
-  .run-row .image-item[aria-pressed="true"] { border-color: transparent; background: var(--accent); }
   .run-badge {
     position: absolute; top: 6px; left: 6px; padding: 1px 6px; border-radius: 9px;
     background: var(--popover); box-shadow: var(--shadow-control); color: var(--foreground); font-size: 11px; line-height: 16px; font-weight: 500;
