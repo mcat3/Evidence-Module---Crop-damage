@@ -7,6 +7,7 @@ import { Button, Note, Spinner } from "@/components/common";
 import type { Job, JobState } from "@/lib/mining/api";
 import IconButton from "@/components/workspace/IconButton";
 import RunReport from "../report/RunReport";
+import { RunTelemetry } from "../RunTrace";
 import ExportSheet from "./ExportSheet";
 import { runDates } from "./RunCard";
 import { useRun } from "./useAoiResults";
@@ -30,6 +31,7 @@ function Results({ run, onMap, onOpen }: { run: Job; onMap: boolean; onOpen: () 
           {run.error && !onMap && <Note tone="danger">{run.error}</Note>}
         </>
       ) : <p className="muted">The results will appear here when the analysis finishes.</p>}
+      {run.telemetry && (run.status === "SUCCESS" || run.status === "FAILED") && <RunTelemetry run={run} />}
     </>
   );
 }

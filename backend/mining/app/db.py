@@ -35,6 +35,8 @@ ALTER TABLE analysis_jobs ADD COLUMN IF NOT EXISTS error TEXT;
 -- The model that made the run (core/plugins). Runs from before models could be added are all Mining activity.
 ALTER TABLE analysis_jobs ADD COLUMN IF NOT EXISTS model_id TEXT NOT NULL DEFAULT 'mining-activity';
 ALTER TABLE analysis_jobs ADD COLUMN IF NOT EXISTS model_version TEXT;
+-- How long each stage took and what it found (app/telemetry.py). Null for runs from before it was recorded.
+ALTER TABLE analysis_jobs ADD COLUMN IF NOT EXISTS telemetry JSONB;
 CREATE INDEX IF NOT EXISTS analysis_jobs_aoi_idx ON analysis_jobs (aoi_id);
 CREATE TABLE IF NOT EXISTS explore_areas (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -57,7 +59,7 @@ AREA_COLUMNS = ("id, name, ST_AsGeoJSON(geom, 15)::json AS geometry, satellite, 
 
 JOB_COLUMNS = """
     j.id, j.status, j.stage, j.error, j.is_demo, j.model_id, j.model_version, j.target_date, j.baseline_date,
-    j.evidence_sha256, j.result, j.created_at, j.updated_at, a.name AS site_name,
+    j.evidence_sha256, j.result, j.telemetry, j.created_at, j.updated_at, now() AS server_time, a.name AS site_name,
     ST_AsGeoJSON(a.geom)::json AS aoi_geojson, ST_Area(a.geom::geography) / 10000 AS aoi_area_ha
 """
 
@@ -111,15 +113,16 @@ def create_job(name: str, aoi_geojson: dict, target_date: str, baseline_date: st
 
 
 def update_job(job_id, *, status: str | None = None, stage: str | None = None, error: str | None = None,
-               result: dict | None = None, evidence_sha256: str | None = None) -> None:
+               result: dict | None = None, evidence_sha256: str | None = None, telemetry: dict | None = None) -> None:
     sets, params = ["updated_at = now()"], []
     for col, val in (("status", status), ("stage", stage), ("error", error), ("evidence_sha256", evidence_sha256)):
         if val is not None:
             sets.append(f"{col} = %s")
             params.append(val)
-    if result is not None:
-        sets.append("result = %s")
-        params.append(Jsonb(result))
+    for col, val in (("result", result), ("telemetry", telemetry)):
+        if val is not None:
+            sets.append(f"{col} = %s")
+            params.append(Jsonb(val))
     with connect() as conn:
         conn.execute(f"UPDATE analysis_jobs SET {', '.join(sets)} WHERE id = %s", (*params, job_id))
 
@@ -128,6 +131,17 @@ def get_job(job_id) -> dict | None:
     with connect() as conn:
         return conn.execute(f"SELECT {JOB_COLUMNS} FROM analysis_jobs j JOIN aois a ON a.id = j.aoi_id "
                             "WHERE j.id = %s", (job_id,)).fetchone()
+
+
+def run_history(model_id: str, limit: int = 20) -> list[dict]:
+    """Earlier successful runs of a model, newest first, for projecting how long a new one will take. Demos are left out,
+    because they're loaded, not run."""
+    with connect() as conn:
+        return conn.execute(
+            "SELECT telemetry, baseline_date IS NOT NULL AS has_baseline, "
+            "EXTRACT(EPOCH FROM updated_at - created_at)::float AS total_s FROM analysis_jobs "
+            "WHERE status = 'SUCCESS' AND NOT is_demo AND model_id = %s ORDER BY created_at DESC LIMIT %s",
+            (model_id, limit)).fetchall()
 
 
 def list_jobs(limit: int = 50) -> list[dict]:

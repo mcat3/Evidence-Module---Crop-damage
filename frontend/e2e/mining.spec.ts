@@ -66,6 +66,10 @@ async function standInExplore(page: Page) {
   return searches;
 }
 
+
+/** The title of the stage that's running, in the run's progress card (shadcn's Trace). */
+const runningStage = (page: Page) => page.locator('[data-run-step][data-state="running"]:visible [data-slot="trace-title"]');
+
 test("the Gevra demo opens on its scenes, and shows its report and map images", async ({ page }) => {
   await loadGevra(page);
   await expect(page).toHaveURL(/\/mining\?job=[^&]+&tool=scenes$/);
@@ -444,12 +448,100 @@ test("failed and running jobs show their progress", async ({ page }) => {
   await tab(page, "AOIs").click();
   await page.getByRole("button", { name: /In progress: Running site/ }).click();
   await expect(panel(page)).toContainText("The images will appear here when the analysis finishes.");
-  await expect(page.locator(".stages li.active")).toHaveText("Spectral indices & composites");
+  await expect(runningStage(page)).toHaveText("Spectral indices & composites");
   await standInExplore(page);
   for (const name of ["AOIs", "Explore"]) {
     await tab(page, name).click();
-    await expect(page.locator(".stages li.active:visible")).toHaveText("Spectral indices & composites");
+    await expect(runningStage(page)).toHaveText("Spectral indices & composites");
   }
+});
+
+test("a running analysis shows each stage's time, findings and log, and how long is left", async ({ page }) => {
+  const now = "2026-12-03T10:01:00Z";
+  const step = (name: string, start: string, end: string | null, extra = {}) => ({
+    name, started_at: start, ended_at: end, status: end ? "done" : "running", warnings: 0, log: [], details: {},
+    duration_s: end ? (Date.parse(end) - Date.parse(start)) / 1000 : null, ...extra,
+  });
+  const telemetry = {
+    version: 1, status: "running", started_at: "2026-12-03T10:00:02Z", finished_at: null,
+    worker: { host: "stand-in-worker", pid: 7, python: "3.12.0", cpus: 4, model: "mining-activity@1.0.0" },
+    steps: [
+      step("Queued", "2026-12-03T10:00:00Z", "2026-12-03T10:00:02Z"),
+      step("Stage 1: ingestion", "2026-12-03T10:00:02Z", "2026-12-03T10:00:40Z", {
+        cpu_s: 9.5, peak_rss_mb: 812, warnings: 1,
+        details: { aoi_area_ha: 657.3, grid: [250, 410], scenes: { target: { scene_id: "S2B_STAND_IN", aoi_cloud_pct: 0.4, usable_pct: 99.1 } } },
+        log: [{ t: 3.2, level: "warning", msg: "target: skipped one stand-in image" }, { t: 30.1, level: "info", msg: "target: chose S2B_STAND_IN" }],
+      }),
+      step("Stage 2: spectral indices and composites", "2026-12-03T10:00:40Z", null),
+    ],
+  };
+  const estimate = {
+    runs: 4, timed_runs: 3, total_s: 90, total_range_s: [60, 120],
+    steps: {
+      "Stage 1: ingestion": 35, "Stage 2: spectral indices and composites": 30, "Stage 3: Random Forest classification": 12,
+      "Stage 3: change detection and risk patterns": 3, "Stage 3: SAM hyperspectral mineral tagging": 4,
+      "Stage 4: validation and uncertainty audit": 2, "Stage 5: evidence packaging (SHA-256 + PDF)": 3,
+      "Uploading artifacts to object storage": 1,
+    },
+  };
+  const running = {
+    id: "traced-job", site_name: "Traced site", status: "RUNNING", stage: "Stage 2: spectral indices and composites", error: null,
+    is_demo: false, target_date: "2024-03-01", baseline_date: "2021-03-01", created_at: "2026-12-03T10:00:00Z",
+    evidence_sha256: null, aoi_geojson: null, aoi_area_ha: 657.3, result: null, server_time: now, telemetry, estimate,
+  };
+  await page.route("**/api/mining/jobs", (route) => route.fulfill({ json: [running] }));
+  await page.route("**/api/mining/explore/areas", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/mining/jobs/traced-job", (route) => route.fulfill({ json: running }));
+  await page.goto("/mining");
+  await page.getByRole("button", { name: /In progress: Traced site/ }).click();
+
+  const card = page.getByRole("region", { name: "Analysis: Traced site" });
+  await expect(runningStage(page)).toHaveText("Spectral indices & composites");
+  // 20 s into a 30 s stage, then 12 + 3 + 4 + 2 + 3 + 1 s to come: about 35 s.
+  await expect(card.locator("[data-run-headline]")).toHaveText(/About 3\d s left/);
+  await expect(card.getByText("Each stage's time is the middle of 3 earlier runs.")).toBeVisible();
+  await expect(card.locator('[data-run-step="Random Forest classification"]')).toHaveAttribute("data-state", "pending");
+  await expect(card.locator('[data-run-step="Random Forest classification"]')).toContainText("~12 s");
+  const bar = card.getByRole("progressbar", { name: "Progress" });
+  expect(Number(await bar.getAttribute("aria-valuenow"))).toBeGreaterThan(50);
+
+  const ingestion = card.locator('[data-run-step="STAC search & ingestion"]');
+  await expect(ingestion).toContainText("38 s · 1 warning");
+  await expect(card.getByText("S2B_STAND_IN", { exact: true })).toHaveCount(0); // finished stages start closed
+  await ingestion.click();
+  await expect(card.getByText("S2B_STAND_IN", { exact: true })).toBeVisible();
+  await expect(card.getByText("410 × 250 pixels")).toBeVisible();
+  await expect(card.getByText("target: skipped one stand-in image")).toBeVisible();
+  await expect(card.getByText("CPU 9.5 s · peak 812 MB")).toBeVisible();
+
+  await card.locator('[data-run-step="Worker"]').click();
+  await expect(card.getByText("mining-activity@1.0.0")).toBeVisible();
+});
+
+test("a failed analysis marks the stage it failed in", async ({ page }) => {
+  const failed = {
+    id: "failed-traced", site_name: "Failed trace", status: "FAILED", stage: "Failed", error: "RuntimeError: no usable image",
+    is_demo: false, target_date: "2024-03-01", baseline_date: null, created_at: "2026-12-03T10:00:00Z",
+    evidence_sha256: null, aoi_geojson: null, aoi_area_ha: 10, result: null, server_time: "2026-12-03T10:05:00Z",
+    telemetry: {
+      version: 1, status: "failed", started_at: "2026-12-03T10:00:01Z", finished_at: "2026-12-03T10:00:31Z", duration_s: 30,
+      worker: { host: "w", pid: 1, python: "3.12.0", cpus: 2, model: "mining-activity@1.0.0" },
+      steps: [{
+        name: "Stage 1: ingestion", status: "failed", started_at: "2026-12-03T10:00:01Z", ended_at: "2026-12-03T10:00:31Z",
+        duration_s: 30, warnings: 0, log: [], details: {}, error: "RuntimeError: no usable image",
+      }],
+    },
+  };
+  await page.route("**/api/mining/jobs", (route) => route.fulfill({ json: [failed] }));
+  await page.route("**/api/mining/explore/areas", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/mining/jobs/failed-traced", (route) => route.fulfill({ json: failed }));
+  await page.goto("/mining");
+  await page.getByRole("button", { name: /Failed: Failed trace/ }).click();
+  const card = page.getByRole("region", { name: "Analysis: Failed trace" });
+  await expect(card.locator("[data-run-headline]")).toHaveText("Failed after 31 s");
+  await expect(card.locator('[data-run-step="STAC search & ingestion"]')).toHaveAttribute("data-state", "failed");
+  await expect(card.locator('[data-run-step="Spectral indices & composites"]')).toHaveCount(0); // nothing after a failure
+  await expect(card.locator('[data-run-step="Change detection & risk patterns"]')).toHaveCount(0);
 });
 
 test("errors are shown, and a slow reply is ignored after going somewhere else", async ({ page }) => {
@@ -1004,7 +1096,7 @@ test("Analysis can analyse a saved AOI without drawing it again", async ({ page 
   await form.getByRole("button", { name: "Run analysis" }).click();
   await expect(page).toHaveURL(/\?job=new-job/);
   await expect(form).toHaveCount(0);
-  await expect(page.locator(".stages li.active:visible")).toHaveText("Queued for worker");
+  await expect(runningStage(page)).toHaveText("Queued for worker");
   expect(sent).toHaveLength(2);
   expect(sent[1]).toEqual({
     aoi_geojson: AREA, site_name: "North pit", baseline_date: "2024-11-20", target_date: "2026-11-30", model_id: "mining-activity",
@@ -1050,7 +1142,7 @@ test("an analysis is only sent once, and its reply doesn't move the user if they
   await expect(form).toHaveCount(0);
   await expect(rows(page)).toHaveCount(6);
   release();
-  await expect(page.locator(".stages li.active:visible")).toHaveText("Queued for worker");
+  await expect(runningStage(page)).toHaveText("Queued for worker");
   await expect(page).toHaveURL(/\/mining$/);
   expect(sent).toHaveLength(2); // the first one failed
 });

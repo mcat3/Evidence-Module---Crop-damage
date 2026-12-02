@@ -7,7 +7,7 @@ import logging
 import time
 import uuid
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Literal
 
 import redis
@@ -22,7 +22,7 @@ from core.plugins import registry
 from backend.mining.services import demo_loader
 from backend.mining.services.evidence_builder import PACKAGE_NAME, verify_package
 
-from . import db, explore, storage, visualize
+from . import db, explore, storage, telemetry, visualize
 from .celery_app import celery_app
 from .config import settings
 
@@ -114,6 +114,13 @@ class JobStatus(BaseModel):
     aoi_geojson: dict | None = None
     aoi_area_ha: float | None = None
     result: dict | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+    # The database's clock when this was read, so the page can time a running stage without trusting its own clock.
+    server_time: datetime | None = None
+    telemetry: dict | None = None
+    # How long earlier runs of the same model took (`telemetry.estimate`). Only while this one is waiting or running.
+    estimate: dict | None = None
 
 
 def _job_or_404(job_id: uuid.UUID) -> dict:
@@ -125,7 +132,13 @@ def _job_or_404(job_id: uuid.UUID) -> dict:
 
 def _job_response(job: dict) -> JobStatus:
     fields = {k: job.get(k) for k in JobStatus.model_fields}
-    return JobStatus(**{**fields, "model_id": fields["model_id"] or registry.DEFAULT_MODEL})
+    model_id = fields["model_id"] or registry.DEFAULT_MODEL
+    if job.get("status") in ("PENDING", "RUNNING"):
+        try:
+            fields["estimate"] = telemetry.estimate(db.run_history(model_id), has_baseline=job.get("baseline_date") is not None)
+        except Exception:  # a projection is a nicety; the run's own status must still load
+            log.exception("couldn't project run %s", job.get("id"))
+    return JobStatus(**{**fields, "model_id": model_id})
 
 
 @app.get("/api/health")

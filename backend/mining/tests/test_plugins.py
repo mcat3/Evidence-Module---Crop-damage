@@ -164,7 +164,11 @@ def test_the_worker_runs_the_job_s_own_model(monkeypatch, worker, echo, tmp_path
     assert finished["package_sha256"] == done["evidence_sha256"]
     assert done["result"]["kpis"] == {"corners": 4}
     assert set(done["result"]["artifacts"]) == {"echo.geojson", EVIDENCE_PACKAGE}  # files it didn't write are skipped
-    assert {"stage": "Echoing"} in worker
+    assert any(u.get("stage") == "Echoing" for u in worker)
+    steps = [step["name"] for step in done["telemetry"]["steps"]]
+    assert steps == ["Echoing", "Stage 5: evidence packaging (SHA-256 + PDF)", "Uploading artifacts to object storage"]
+    assert done["telemetry"]["status"] == "done"
+    assert done["telemetry"]["steps"][-1]["details"]["files_uploaded"] == 2
     assert not (tmp_path / job_id).exists()  # the work folder is cleaned up
 
 

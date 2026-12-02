@@ -50,14 +50,30 @@ def _image_bounds_wgs84(transform, shape: tuple[int, int], crs: str) -> list[lis
     return [[round(min(lats), 7), round(min(lons), 7)], [round(max(lats), 7), round(max(lons), 7)]]
 
 
+def _scene_brief(meta: dict, valid: np.ndarray, aoi_mask: np.ndarray) -> dict:
+    """The parts of an image's metadata worth watching while a run goes: which image, from where, and how clear."""
+    keep = ("scene_id", "catalog", "acquired", "platform", "mgrs_tile", "processing_baseline", "scene_cloud_pct",
+            "aoi_cloud_pct", "candidates_considered", "meets_aoi_cloud_threshold", "requested_date", "reflectance_offset")
+    brief = {k: meta[k] for k in keep if k in meta}
+    brief["offset_decided_by"] = (meta.get("offset_check") or {}).get("decided_by")
+    inside = int(aoi_mask.sum())
+    brief["usable_pct"] = round(100 * int((valid & aoi_mask).sum()) / inside, 1) if inside else None
+    return brief
+
+
 def run_pipeline(aoi_geojson: dict, target_date: str, baseline_date: str | None, out_dir: str | Path, *,
                  site_name: str = "Custom AOI", seed: int = 42, progress=None) -> dict:
     t0 = time.time()
 
     def stage(name: str) -> None:
-        log.info(name)
         if progress:
-            progress(name)
+            progress(name)  # first, so this stage's own log line is kept with it
+        log.info(name)
+
+    def found(name: str, **details) -> None:
+        """What a stage found, for the page to show while the run goes on. Plain JSON values only."""
+        if progress:
+            progress(name, details)
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -68,10 +84,14 @@ def run_pipeline(aoi_geojson: dict, target_date: str, baseline_date: str | None,
     files["ingestion"] = {**ingestion_meta["outputs"], "metadata": str(out / "ingestion_metadata.json")}
     target = scenes["target"]
     pixel_ha, transform, crs = target.pixel_area_ha, target.transform, target.crs
+    found("Stage 1: ingestion", aoi_area_ha=ingestion_meta["aoi_area_ha"], crs=crs, resolution_m=target.resolution,
+          grid=ingestion_meta["grid_shape"], pixels_in_aoi=int(target.aoi_mask.sum()),
+          scenes={label: _scene_brief(s.metadata, s.valid, s.aoi_mask) for label, s in scenes.items()})
 
     stage("Stage 2: spectral indices and composites")
     indices, files["spectral"] = spectral.process_spectral(scenes, out)
     index_stats = {label: spectral.index_summary(indices[label], s.valid) for label, s in scenes.items()}
+    found("Stage 2: spectral indices and composites", indices=sorted(indices["target"]), stats=index_stats)
 
     stage("Stage 3: Random Forest classification")
     clf, model_info, classification = models.run_classification(scenes, indices, seed=seed)
@@ -89,6 +109,12 @@ def run_pipeline(aoi_geojson: dict, target_date: str, baseline_date: str | None,
                                                models.class_polygons(res["class_map"], transform, crs)),
         }
 
+    found("Stage 3: Random Forest classification",
+          training_samples=model_info.get("training_samples"), holdout_samples=model_info.get("holdout_samples"),
+          holdout_agreement=model_info.get("pseudo_label_holdout_agreement"), params=model_info.get("params"),
+          top_features=sorted(model_info.get("feature_importance", {}).items(), key=lambda kv: -kv[1])[:5],
+          area_ha={label: res["area_ha"] for label, res in classification.items()})
+
     change, risk_flags, risk_metrics = None, [], {}
     new_stockpiles = np.zeros(target.valid.shape, dtype=np.int32)
     if "baseline" in scenes:
@@ -97,6 +123,10 @@ def run_pipeline(aoi_geojson: dict, target_date: str, baseline_date: str | None,
         base_map, tgt_map = classification["baseline"]["class_map"], classification["target"]["class_map"]
         change = models.change_detection(base_map, tgt_map, both, pixel_ha)
         risk_flags, new_stockpiles, risk_metrics = models.detect_risks(base_map, tgt_map, both, pixel_ha, target.resolution)
+        found("Stage 3: change detection and risk patterns", comparable_pixels=int(both.sum()),
+              change_ha={k: v["change_ha"] for k, v in change["per_class"].items()},
+              vegetation_lost_to_mining_ha=change["vegetation_lost_to_mining_ha"],
+              risk_flags=[{"code": f["code"], "severity": f["severity"]} for f in risk_flags], **risk_metrics)
 
     stage("Stage 3: SAM hyperspectral mineral tagging")
     tgt_map = classification["target"]["class_map"]
@@ -108,6 +138,10 @@ def run_pipeline(aoi_geojson: dict, target_date: str, baseline_date: str | None,
                                           descriptions=["SAM mineral tag: 0 unclassified, 1 coal, 2 hematite, "
                                                         "3 kaolinite, 4 sandstone/shale"]),
     }
+
+    found("Stage 3: SAM hyperspectral mineral tagging", source="simulated", pixels_analysed=mineral_summary.get("pixels_analysed"),
+          tagged_pct=mineral_summary.get("tagged_pct"), mean_min_angle_rad=mineral_summary.get("mean_min_angle_rad"),
+          composition={k: v.get("area_ha") for k, v in (mineral_summary.get("composition") or {}).items()})
 
     components, id_to_class = _mining_components(tgt_map, target.valid)
     tags = hyperspectral.stockpile_mineral_tags(components, mineral_map, pixel_ha, min_area_ha=1.0)
@@ -129,6 +163,12 @@ def run_pipeline(aoi_geojson: dict, target_date: str, baseline_date: str | None,
         out / "target_low_confidence.geojson",
         models.polygonize(low_conf["target"].astype(np.uint8), transform, crs, mask=low_conf["target"], min_area_ha=0.25,
                           properties=lambda v: {"flag": "Low Confidence", "threshold": validation.LOW_CONFIDENCE_THRESHOLD}))
+
+    target_audit = audit["per_date"]["target"]
+    found("Stage 4: validation and uncertainty audit", grade=audit["evidence_reliability_grade"],
+          grade_reasons=audit.get("grade_reasons"), mean_confidence=target_audit.get("mean_confidence"),
+          low_confidence_pct=target_audit.get("low_confidence_pct"), cloud_free_aoi_pct=target_audit.get("cloud_free_aoi_pct"),
+          coregistration_shift_m=(audit.get("qa_checks", {}).get("coregistration") or {}).get("shift_m"))
 
     kpis = {"evidence_reliability_grade": audit["evidence_reliability_grade"],
             "mean_confidence_pct": round(100 * audit["per_date"]["target"]["mean_confidence"], 1)}

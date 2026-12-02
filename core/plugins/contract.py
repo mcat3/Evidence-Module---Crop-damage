@@ -59,7 +59,10 @@ class Manifest:
         return asdict(self)
 
 
-Progress = Callable[[str], None]
+# `progress(stage)` starts a stage and ends the one before it. `progress(stage, details)` with the same name adds details
+# to it (plain JSON values, such as scene IDs, counts and areas), which the page shows while the run goes on. Models that
+# only ever pass a name still work.
+Progress = Callable[..., None]
 
 
 @runtime_checkable

@@ -198,11 +198,16 @@ def acquire_scene(label: str, aoi, center: date, geobox: GeoBox, aoi_mask: np.nd
         try:
             candidates = search_candidates(catalog, aoi, center, window_days, max_cloud)
         except Exception as exc:
+            log.warning("%s: %s search failed (%s)", label, catalog, type(exc).__name__)
             errors.append(f"{catalog}: search failed ({exc})")
             continue
         if not candidates:
+            log.warning("%s: %s has no scenes under %s%% cloud within ±%s days of %s", label, catalog, max_cloud,
+                        window_days, center)
             errors.append(f"{catalog}: no scenes < {max_cloud}% cloud within ±{window_days} days of {center}")
             continue
+        log.info("%s: %s found %d scenes within ±%d days of %s; trying up to %d", label, catalog, len(candidates),
+                 window_days, center, max_attempts)
         best = None
         for item in candidates[:max_attempts]:
             try:
@@ -212,6 +217,7 @@ def acquire_scene(label: str, aoi, center: date, geobox: GeoBox, aoi_mask: np.nd
                 errors.append(f"{catalog}/{item.id}: skipped, because {exc}")
                 continue
             except Exception as exc:
+                log.warning("%s: couldn't load %s/%s (%s)", label, catalog, item.id, type(exc).__name__)
                 errors.append(f"{catalog}/{item.id}: load failed ({exc})")
                 continue
             log.info("%s candidate %s: AOI cloud %.2f%%", label, item.id, scene.metadata["aoi_cloud_pct"])
@@ -220,6 +226,7 @@ def acquire_scene(label: str, aoi, center: date, geobox: GeoBox, aoi_mask: np.nd
             if scene.metadata["aoi_cloud_pct"] <= max_aoi_cloud_pct:
                 break
         if best is not None:
+            log.info("%s: chose %s (AOI cloud %.2f%%)", label, best.metadata["scene_id"], best.metadata["aoi_cloud_pct"])
             best.metadata["candidates_considered"] = len(candidates)
             best.metadata["meets_aoi_cloud_threshold"] = bool(best.metadata["aoi_cloud_pct"] <= max_aoi_cloud_pct)
             return best
@@ -251,6 +258,7 @@ def ingest(aoi_geojson: dict, target_date: str, baseline_date: str | None, out_d
     out_dir.mkdir(parents=True, exist_ok=True)
     aoi = parse_aoi(aoi_geojson)
     geobox, aoi_utm, aoi_mask, epsg = build_grid(aoi, resolution)
+    log.info("Grid: EPSG:%s at %g m, %d x %d pixels", epsg, resolution, aoi_mask.shape[1], aoi_mask.shape[0])
     odc.stac.configure_rio(cloud_defaults=True)
 
     scenes: dict[str, Scene] = {}
