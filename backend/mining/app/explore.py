@@ -162,9 +162,16 @@ class SearchRequest(AreaFilters):
     limit: int = Field(default=MAX_IMAGES, ge=1, le=MAX_IMAGES)
 
 
+AreaName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
 class AreaRequest(AreaFilters):
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    name: AreaName
     images: list[ImageRef] = Field(min_length=1, max_length=MAX_IMAGES)
+
+
+class RenameRequest(BaseModel):
+    name: AreaName
 
 
 class ImagesRequest(BaseModel):
@@ -500,6 +507,15 @@ def update_area(area_id: uuid.UUID, req: AreaRequest) -> dict:
     if saved is None:
         raise HTTPException(404, "saved area not found")
     return saved
+
+
+@router.patch("/areas/{area_id}")
+def rename_area(area_id: uuid.UUID, req: RenameRequest) -> dict:
+    """Renames a saved AOI. Only its name changes, so nothing is cropped again. Analyses can't be renamed: see `db.py`."""
+    renamed = db.rename_area(area_id, req.name)
+    if renamed is None:
+        raise HTTPException(404, "saved area not found")
+    return renamed
 
 
 @router.delete("/areas/{area_id}", status_code=204)

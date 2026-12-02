@@ -451,6 +451,27 @@ def test_updating_an_unknown_area_is_a_404(monkeypatch, crops):
     assert client.post(f"/api/explore/areas/{uuid.uuid4()}", json=AREA).status_code == 404
 
 
+def test_renaming_an_area_changes_only_its_name(monkeypatch):
+    calls = []
+    monkeypatch.setattr(db, "rename_area", lambda area_id, name: calls.append((area_id, name)) or {"id": str(area_id), "name": name})
+    monkeypatch.setattr(db, "save_area", lambda *_: pytest.fail("renaming shouldn't save the whole area"))
+    area_id = uuid.uuid4()
+    reply = client.patch(f"/api/explore/areas/{area_id}", json={"name": "  South pit  "})
+    assert reply.status_code == 200 and reply.json()["name"] == "South pit"
+    assert calls == [(area_id, "South pit")]
+
+
+@pytest.mark.parametrize("name", ["", "   ", "x" * 201])
+def test_areas_cant_be_renamed_to_nothing_or_something_too_long(monkeypatch, name):
+    monkeypatch.setattr(db, "rename_area", lambda *_: pytest.fail("should not be renamed"))
+    assert client.patch(f"/api/explore/areas/{uuid.uuid4()}", json={"name": name}).status_code == 422
+
+
+def test_renaming_an_unknown_area_is_a_404(monkeypatch):
+    monkeypatch.setattr(db, "rename_area", lambda *_: None)
+    assert client.patch(f"/api/explore/areas/{uuid.uuid4()}", json={"name": "South pit"}).status_code == 404
+
+
 @pytest.mark.parametrize("change", [
     {"name": "   "}, {"images": []}, {"images": [{"satellite": "sentinel-2", "id": "a&item=b"}]},
 ])

@@ -517,6 +517,12 @@ const savedImage = (id: string, date: string) => ({
 const listed = (page: Page) => page.locator(".aoi-name").allTextContents();
 
 /** Three finished jobs, one running and one failed, and one AOI saved in Explore. */
+const savedNorthPit = () => ({
+  id: "area-1", name: "North pit", geometry: AREA, satellite: "sentinel-2", start_date: "2025-11-30", end_date: "2026-11-30",
+  max_cloud: 100, frequency: "all", frequency_days: null, created_at: "2026-11-29T08:00:00Z", updated_at: "2026-11-30T08:00:00Z",
+  images: ["NEW", "OLD", "GONE"].map((id) => ({ satellite: "sentinel-2", id })),
+});
+
 async function standInAois(page: Page) {
   const job = (id: string, status: string, target_date: string, hour: string, cloud: number | null, scene: string | null) => ({
     id, status, site_name: id, stage: null, is_demo: false, baseline_date: "2021-03-01", target_date,
@@ -534,13 +540,7 @@ async function standInAois(page: Page) {
       job("Failed", "FAILED", "2022-01-01", "09", null, null),
     ],
   }));
-  await page.route("**/api/mining/explore/areas", (route) => route.fulfill({
-    json: [{
-      id: "area-1", name: "North pit", geometry: AREA, satellite: "sentinel-2", start_date: "2025-11-30", end_date: "2026-11-30",
-      max_cloud: 100, frequency: "all", frequency_days: null, created_at: "2026-11-29T08:00:00Z", updated_at: "2026-11-30T08:00:00Z",
-      images: ["NEW", "OLD", "GONE"].map((id) => ({ satellite: "sentinel-2", id })),
-    }],
-  }));
+  await page.route("**/api/mining/explore/areas", (route) => route.fulfill({ json: [savedNorthPit()] }));
   await page.route("**/api/mining/explore/search", (route) => route.fulfill({ json: { images: [], truncated: false, checked: 0 } }));
   await page.route("**/api/mining/explore/crops/preview", (route) => route.fulfill({ body: PIXEL, contentType: "image/png" }));
   await page.route("**/api/mining/explore/images", (route) => route.fulfill({
@@ -1815,6 +1815,51 @@ test("an AOI's link can be copied", async ({ page, context }) => {
   await page.getByRole("menuitem", { name: "Copy link" }).click();
   await expect(page.getByText("Link copied.")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/mining\?job=Clear&tool=scenes$/);
+});
+
+test("a saved AOI can be renamed from the table or its sidebar, and an analysis can't", async ({ page }) => {
+  await standInAois(page);
+  const renames: { id: string; name: string }[] = [];
+  let fail = true;
+  const current = () => ({ ...savedNorthPit(), name: renames.at(-1)?.name ?? "North pit" });
+  await page.route("**/api/mining/explore/areas", (route) => route.fulfill({ json: [current()] })); // the list has the new name
+  await page.route("**/api/mining/explore/areas/*", (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    if (fail) return route.fulfill({ status: 503, json: { detail: "stand-in failure" } });
+    const { name } = route.request().postDataJSON();
+    renames.push({ id: route.request().url().split("/").at(-1)!, name });
+    return route.fulfill({ json: current() });
+  });
+  await page.getByRole("button", { name: "More for Clear" }).click();
+  await expect(page.getByRole("menuitem", { name: "Rename…" })).toHaveCount(0); // sealed evidence includes the name
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "More for North pit" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Open", "Rename…", "Edit in Explore", "Copy link", "Delete…"]);
+  await page.getByRole("menuitem", { name: "Rename…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename AOI" });
+  const name = dialog.getByRole("textbox", { name: "Name" });
+  await expect(name).toHaveValue("North pit");
+  await name.fill("   ");
+  await expect(dialog.getByRole("button", { name: "Rename" })).toBeDisabled();
+  await name.fill("  South pit ");
+  await name.press("Enter");
+  await expect(dialog.getByRole("alert")).toContainText("stand-in failure"); // it stays open, so the problem is seen
+  fail = false;
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await expect(dialog).toBeHidden();
+  expect(renames).toEqual([{ id: "area-1", name: "South pit" }]);
+  await expect(page.getByText("Renamed to “South pit”.")).toBeVisible();
+  expect(await listed(page)).toContain("South pit");
+
+  await page.locator(".aoi-open", { hasText: "South pit" }).click();
+  await expect(runsPanel(page).getByRole("heading", { level: 2, name: "South pit" })).toBeVisible();
+  await runsPanel(page).getByRole("button", { name: "More for South pit" }).click();
+  await page.getByRole("menuitem", { name: "Rename…" }).click();
+  await name.fill("East pit");
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await expect(runsPanel(page).getByRole("heading", { level: 2, name: "East pit" })).toBeVisible();
+  expect(renames.at(-1)).toEqual({ id: "area-1", name: "East pit" });
 });
 
 // ---------------------------------------------------------------- uploads, shortcuts and map buttons

@@ -1,6 +1,6 @@
 
 
-import { Compass, DotsThree, DotsThreeVertical, FolderOpen, Link as LinkIcon, Trash } from "@phosphor-icons/react";
+import { Compass, DotsThree, DotsThreeVertical, FolderOpen, Link as LinkIcon, PencilSimple, Trash } from "@phosphor-icons/react";
 import { MENU_ITEM } from "@/components/common";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -12,6 +12,8 @@ export interface AoiActions {
   onCopyLink: (kind: AoiKind, id: string) => void;
   /** Only for AOIs saved in Explore. */
   onEdit: (id: string) => void;
+  /** Only for AOIs saved in Explore. Asks for the new name. */
+  onRename: (id: string, name: string) => void;
   /** Asks first. Not for the demo. */
   onDelete: (kind: AoiKind, id: string, name: string) => void;
 }
@@ -32,7 +34,10 @@ export default function AoiMenu({ kind, id, name, isDemo, inTable, actions }: {
           <DropdownMenuItem className={MENU_ITEM} onSelect={() => actions.onOpen(kind, id)}><FolderOpen aria-hidden /> Open</DropdownMenuItem>
         )}
         {kind === "saved" && (
-          <DropdownMenuItem className={MENU_ITEM} onSelect={() => actions.onEdit(id)}><Compass aria-hidden /> Edit in Explore</DropdownMenuItem>
+          <>
+            <DropdownMenuItem className={MENU_ITEM} onSelect={() => actions.onRename(id, name)}><PencilSimple aria-hidden /> Rename…</DropdownMenuItem>
+            <DropdownMenuItem className={MENU_ITEM} onSelect={() => actions.onEdit(id)}><Compass aria-hidden /> Edit in Explore</DropdownMenuItem>
+          </>
         )}
         <DropdownMenuItem className={MENU_ITEM} onSelect={() => actions.onCopyLink(kind, id)}><LinkIcon aria-hidden /> Copy link</DropdownMenuItem>
         {!isDemo && (

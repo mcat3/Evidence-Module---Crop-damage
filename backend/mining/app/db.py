@@ -175,6 +175,13 @@ def get_area(area_id: uuid.UUID) -> dict | None:
         return conn.execute(f"SELECT {AREA_COLUMNS} FROM explore_areas WHERE id = %s", (area_id,)).fetchone()
 
 
+def rename_area(area_id: uuid.UUID, name: str) -> dict | None:
+    """Changes only the name. Returns None if there's no area with this ID."""
+    with connect() as conn:
+        return conn.execute(f"UPDATE explore_areas SET name = %s, updated_at = now() WHERE id = %s RETURNING {AREA_COLUMNS}",
+                            (name, area_id)).fetchone()
+
+
 def save_area(area_id: uuid.UUID | None, area: dict) -> dict | None:
     """Create an area, or update the one with this ID. Returns None if that ID doesn't exist."""
     values = (area["name"], json.dumps(area["geometry"]), area["satellite"], area["start_date"], area["end_date"],

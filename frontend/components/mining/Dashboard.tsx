@@ -29,6 +29,7 @@ import AnalysisDialog, { type AnalysisStart } from "./aois/AnalysisDialog";
 import AoiDetail from "./aois/AoiDetail";
 import AoiMenu, { type AoiActions } from "./aois/AoiMenu";
 import DeleteAoiDialog, { type DeleteTarget } from "./aois/DeleteAoiDialog";
+import RenameAoiDialog, { type RenameTarget } from "./aois/RenameAoiDialog";
 import AoiTable from "./aois/AoiTable";
 import AoiToolbar from "./aois/AoiToolbar";
 import IndexLegend from "./aois/IndexLegend";
@@ -405,8 +406,19 @@ export default function Dashboard() {
     setNotice({ tone: "success", text: `Deleted “${name}”.` });
   };
 
+  const [renaming, setRenaming] = useState<RenameTarget | null>(null);
+  /** Throws if it wasn't renamed, so the dialog can say why. */
+  const renameAoi = async ({ id }: RenameTarget, name: string) => {
+    const area = await exploreApi.renameArea(id, name);
+    setRenaming(null);
+    explore.renamed(area);
+    setOpenArea((current) => (current?.area.id === id ? { ...current, area: { ...current.area, name: area.name } } : current));
+    setNotice({ tone: "success", text: `Renamed to “${area.name}”.` });
+  };
+
   const actions: AoiActions = {
-    onOpen: openAoi, onCopyLink: copyLink, onEdit: editSaved, onDelete: (kind, id, name) => setDeleting({ kind, id, name }),
+    onOpen: openAoi, onCopyLink: copyLink, onEdit: editSaved, onRename: (id, name) => setRenaming({ id, name }),
+    onDelete: (kind, id, name) => setDeleting({ kind, id, name }),
   };
 
   const chooseFile = () => fileInput.current?.click();
@@ -835,6 +847,7 @@ export default function Dashboard() {
       <ExploreDialogs explore={explore} />
       <AnalysisDialog start={analysing?.start ?? null} button={analyseButton} onClose={() => setAnalysing(null)} onSubmitted={analysisStarted} />
       <DeleteAoiDialog target={deleting} onClose={() => setDeleting(null)} onDelete={deleteAoi} />
+      <RenameAoiDialog target={renaming} onClose={() => setRenaming(null)} onRename={renameAoi} />
       <SceneDialog scene={sceneInfo && scenes?.[sceneInfo]} onClose={() => setSceneInfo(null)} />
     </main>
   );

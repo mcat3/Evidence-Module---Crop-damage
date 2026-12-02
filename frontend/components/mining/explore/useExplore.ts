@@ -268,8 +268,14 @@ export function useExplore(active: boolean, listing: boolean) {
     setSaved((current) => (current?.id === id ? null : current));
   };
 
+  /** After a saved AOI is renamed. If Explore has it open, saving again keeps the new name. */
+  const renamed = (area: SavedArea) => {
+    setSavedAreas((all) => all.map((other) => (other.id === area.id ? area : other)));
+    setSaved((current) => (current?.id === area.id ? { ...current, name: area.name } : current));
+  };
+
   return {
-    satellites, savedAreas, forget, filters, changeFilters, sort, setSort, tab, setTab, dialog, setDialog, notice, setNotice,
+    satellites, savedAreas, forget, renamed, filters, changeFilters, sort, setSort, tab, setTab, dialog, setDialog, notice, setNotice,
     area, createArea, discard, makeRoom, unsaved, saved, save, open, opening, selected, choose, remove, current, setCurrent, mapImage, cropping, croppable,
     focus, setFocus,
     images: found?.images ?? [], truncated: found?.truncated ?? false, checked: found?.checked ?? 0, error: found?.error ?? null, pending,
