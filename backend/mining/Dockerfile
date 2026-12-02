@@ -19,6 +19,7 @@ RUN pip install -r requirements-pipeline.txt -r requirements-backend.txt
 COPY core/__init__.py core/
 COPY core/models/__init__.py core/models/
 COPY core/models/mining core/models/mining
+COPY core/plugins core/plugins
 COPY backend/__init__.py backend/
 COPY backend/mining backend/mining
 COPY scripts/mining scripts/mining

@@ -4,8 +4,9 @@ import { Brain, Info, MagnifyingGlass } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { MAX_KM2, WINDOW_DAYS } from "@/lib/mining/analysis";
-import { MODELS, searchModels, type Model } from "@/lib/mining/models";
+import { Button, Note, Spinner } from "@/components/common";
+import { MAX_KM2 } from "@/lib/mining/analysis";
+import { hasFullView, modelInputs, searchModels, type Model } from "@/lib/mining/models";
 
 /** What a model does, step by step. Also used in the Run analysis form. */
 export function ModelSteps({ model }: { model: Model }) {
@@ -15,9 +16,7 @@ export function ModelSteps({ model }: { model: Model }) {
         {model.steps.map(([name, about]) => <li key={name}><span className="font-medium text-foreground">{name}</span> {about}</li>)}
       </ul>
       {model.notes.map((note) => <p key={note} className="text-muted-foreground">{note}</p>)}
-      <p className="text-muted-foreground">
-        It uses Sentinel-2 images from up to {WINDOW_DAYS} days before or after each date, for areas up to {MAX_KM2} km².
-      </p>
+      <p className="text-muted-foreground">{modelInputs(model, MAX_KM2)}</p>
     </>
   );
 }
@@ -52,11 +51,20 @@ function ModelRow({ model, picture, chosen, onChoose }: { model: Model; picture:
  * The ML models window, laid out like Visualization. Choosing a model shows its runs in the left sidebar, where it can be run.
  * `picture` is the land cover of the analysis on the map, if there is one.
  */
-export default function ModelsPanel({ picture, chosen, onChoose }: {
+export default function ModelsPanel({ models, error, onRetry, picture, chosen, onChoose }: {
+  /** The installed models (`useModels`). Null while they load, or after an error. */
+  models: readonly Model[] | null; error: string | null; onRetry: () => void;
   picture: string | null; chosen: string; onChoose: (model: Model) => void;
 }) {
   const [search, setSearch] = useState("");
-  const found = searchModels(MODELS, search);
+  if (!models) {
+    return error ? (
+      <Note tone="danger" role="alert" action={<Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>}>
+        The models couldn&apos;t be loaded. {error}
+      </Note>
+    ) : <p className="muted index-busy" role="status"><Spinner /> Loading models…</p>;
+  }
+  const found = searchModels(models, search);
   return (
     <>
       <label className="index-search">
@@ -64,12 +72,12 @@ export default function ModelsPanel({ picture, chosen, onChoose }: {
         <input type="search" aria-label="Search models" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </label>
       <p className="muted">
-        {search.trim() ? `${found.length} of ${MODELS.length}` : MODELS.length} {MODELS.length === 1 ? "model" : "models"} that can run on
+        {search.trim() ? `${found.length} of ${models.length}` : models.length} {models.length === 1 ? "model" : "models"} that can run on
         this AOI. Choose one to see its runs in the sidebar, and to run it.
       </p>
       <ul className="index-list" aria-label="Models">
         {found.map((model) => (
-          <ModelRow key={model.id} model={model} picture={picture} chosen={model.id === chosen} onChoose={() => onChoose(model)} />
+          <ModelRow key={model.id} model={model} picture={hasFullView(model.id) ? picture : null} chosen={model.id === chosen} onChoose={() => onChoose(model)} />
         ))}
       </ul>
       {!found.length && <p className="muted">No models match your search.</p>}

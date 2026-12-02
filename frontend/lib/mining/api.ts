@@ -106,6 +106,9 @@ export interface Job {
   stage: string | null;
   error: string | null;
   is_demo: boolean;
+  /** The model that made it (`lib/mining/models.ts`). Missing from an API older than models. */
+  model_id?: string;
+  model_version?: string | null;
   site_name: string;
   target_date: string;
   baseline_date: string | null;
@@ -120,6 +123,7 @@ export interface JobSummary {
   status: JobState;
   stage: string | null;
   is_demo: boolean;
+  model_id?: string;
   site_name: string;
   target_date: string;
   baseline_date: string | null;
@@ -172,7 +176,7 @@ export const api = {
   verify: (id: string) => request<VerifyReport>(`/jobs/${id}/verify`),
   /** Deletes the analysis and its evidence files. The demo and running analyses can't be deleted. */
   deleteJob: (id: string) => request<null>(`/jobs/${id}`, { method: "DELETE" }),
-  createJob: (payload: { aoi_geojson: Polygon; target_date: string; baseline_date: string | null; site_name: string }) =>
+  createJob: (payload: { aoi_geojson: Polygon; target_date: string; baseline_date: string | null; site_name: string; model_id: string }) =>
     request<Job>("/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),
 };
 

@@ -5,14 +5,18 @@ import { useEffect, useRef } from "react";
 
 import { Button, Note, Spinner } from "@/components/common";
 import type { Job, JobState } from "@/lib/mining/api";
+import { hasFullView, modelOf, useModels } from "@/lib/mining/models";
 import IconButton from "../IconButton";
 import JobReport from "../report/JobReport";
+import ModelResults from "../report/ModelResults";
 import { runDates } from "./RunCard";
 import { useRun } from "./useAoiResults";
 
 /** One run's name, dates and full report. */
 function Results({ run, onMap, onOpen }: { run: Job; onMap: boolean; onOpen: () => void }) {
   const result = run.status === "SUCCESS" ? run.result : null;
+  const model = modelOf(run);
+  const { models } = useModels();
   return (
     <>
       <div className="results-head">
@@ -22,7 +26,8 @@ function Results({ run, onMap, onOpen }: { run: Job; onMap: boolean; onOpen: () 
         </div>
         {!onMap && <Button variant="outline" size="sm" onClick={onOpen}>Show on map</Button>}
       </div>
-      {result ? <JobReport job={run} result={result} />
+      {result ? hasFullView(model) ? <JobReport job={run} result={result} />
+        : <ModelResults job={run} model={models?.find(({ id }) => id === model) ?? null} />
         : run.status === "FAILED" ? (
         <>
           <p className="muted">This analysis failed, so it has no results.</p>

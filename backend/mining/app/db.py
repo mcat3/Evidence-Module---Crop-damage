@@ -32,6 +32,9 @@ CREATE TABLE IF NOT EXISTS analysis_jobs (
 );
 ALTER TABLE analysis_jobs ADD COLUMN IF NOT EXISTS stage TEXT;
 ALTER TABLE analysis_jobs ADD COLUMN IF NOT EXISTS error TEXT;
+-- The model that made the run (core/plugins). Runs from before models could be added are all Mining activity.
+ALTER TABLE analysis_jobs ADD COLUMN IF NOT EXISTS model_id TEXT NOT NULL DEFAULT 'mining-activity';
+ALTER TABLE analysis_jobs ADD COLUMN IF NOT EXISTS model_version TEXT;
 CREATE INDEX IF NOT EXISTS analysis_jobs_aoi_idx ON analysis_jobs (aoi_id);
 CREATE TABLE IF NOT EXISTS explore_areas (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -53,14 +56,14 @@ AREA_COLUMNS = ("id, name, ST_AsGeoJSON(geom, 15)::json AS geometry, satellite, 
                 "frequency, frequency_days, images, created_at, updated_at")
 
 JOB_COLUMNS = """
-    j.id, j.status, j.stage, j.error, j.is_demo, j.target_date, j.baseline_date, j.evidence_sha256,
-    j.result, j.created_at, j.updated_at, a.name AS site_name,
+    j.id, j.status, j.stage, j.error, j.is_demo, j.model_id, j.model_version, j.target_date, j.baseline_date,
+    j.evidence_sha256, j.result, j.created_at, j.updated_at, a.name AS site_name,
     ST_AsGeoJSON(a.geom)::json AS aoi_geojson, ST_Area(a.geom::geography) / 10000 AS aoi_area_ha
 """
 
 # Shown in lists of jobs. The target image's details are null until a job has finished.
 JOB_SUMMARY = """
-    j.id, j.status, j.stage, j.is_demo, j.target_date, j.baseline_date, j.evidence_sha256, j.created_at, j.updated_at,
+    j.id, j.status, j.stage, j.is_demo, j.model_id, j.target_date, j.baseline_date, j.evidence_sha256, j.created_at, j.updated_at,
     a.name AS site_name, j.result->'scenes'->'target'->>'scene_id' AS target_scene_id,
     j.result->'scenes'->'target'->'aoi_cloud_pct' AS target_cloud_pct
 """
@@ -93,16 +96,17 @@ def aoi_area_km2(aoi_geojson: dict) -> tuple[float, bool]:
 
 
 def create_job(name: str, aoi_geojson: dict, target_date: str, baseline_date: str | None, *,
-               job_id: uuid.UUID | None = None, is_demo: bool = False) -> uuid.UUID:
+               job_id: uuid.UUID | None = None, is_demo: bool = False, model_id: str = "mining-activity",
+               model_version: str | None = None) -> uuid.UUID:
     job_id = job_id or uuid.uuid4()
     with connect() as conn:
         aoi_id = conn.execute(
             "INSERT INTO aois (name, geom) VALUES (%s, ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326)) RETURNING id",
             (name, json.dumps(aoi_geojson))).fetchone()["id"]
         conn.execute(
-            "INSERT INTO analysis_jobs (id, aoi_id, target_date, baseline_date, status, is_demo) "
-            "VALUES (%s, %s, %s, %s, 'PENDING', %s)",
-            (job_id, aoi_id, target_date, baseline_date, is_demo))
+            "INSERT INTO analysis_jobs (id, aoi_id, target_date, baseline_date, status, is_demo, model_id, model_version) "
+            "VALUES (%s, %s, %s, %s, 'PENDING', %s, %s, %s)",
+            (job_id, aoi_id, target_date, baseline_date, is_demo, model_id, model_version))
     return job_id
 
 

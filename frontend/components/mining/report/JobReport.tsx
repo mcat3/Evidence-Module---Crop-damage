@@ -11,7 +11,7 @@ import LandCoverChange from "./LandCoverChange";
 import RiskAlerts from "./RiskAlerts";
 import ShareBars from "./ShareBars";
 
-function Section({ title, aside, children }: { title: string; aside?: string; children: ReactNode }) {
+export function Section({ title, aside, children }: { title: string; aside?: string; children: ReactNode }) {
   return (
     <section className="report-section" aria-label={title}>
       <header>
@@ -26,7 +26,7 @@ function Section({ title, aside, children }: { title: string; aside?: string; ch
 type Check = "pass" | "fail" | null;
 
 /** Names and values. Checks also have a tick or cross, so colour isn't the only signal. */
-function Rows({ rows }: { rows: [name: string, value: ReactNode, check?: Check][] }) {
+export function Rows({ rows }: { rows: [name: string, value: ReactNode, check?: Check][] }) {
   return (
     <dl className="report-rows">
       {rows.map(([name, value, check]) => (

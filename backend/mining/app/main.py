@@ -14,8 +14,10 @@ import redis
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from shapely.geometry import shape
+
+from core.plugins import registry
 
 from backend.mining.services import demo_loader
 from backend.mining.services.evidence_builder import PACKAGE_NAME, verify_package
@@ -61,10 +63,13 @@ app.include_router(visualize.router)
 
 
 class JobRequest(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())  # allows `model_id`
     aoi_geojson: dict[str, Any] = Field(description="GeoJSON Polygon (or Feature wrapping one) in WGS84")
     target_date: date
     baseline_date: date | None = None
     site_name: str = Field(default="Custom AOI", max_length=200)
+    # Older pages don't send it, and they only know Mining activity.
+    model_id: str = Field(default=registry.DEFAULT_MODEL, max_length=100, description="An ID from GET /api/models")
 
     @field_validator("aoi_geojson")
     @classmethod
@@ -94,11 +99,14 @@ class JobRequest(BaseModel):
 
 
 class JobStatus(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
     id: uuid.UUID
     status: Literal["PENDING", "RUNNING", "SUCCESS", "FAILED"]
     stage: str | None = None
     error: str | None = None
     is_demo: bool
+    model_id: str = registry.DEFAULT_MODEL
+    model_version: str | None = None
     site_name: str
     target_date: date
     baseline_date: date | None
@@ -116,7 +124,8 @@ def _job_or_404(job_id: uuid.UUID) -> dict:
 
 
 def _job_response(job: dict) -> JobStatus:
-    return JobStatus(**{k: job.get(k) for k in JobStatus.model_fields})
+    fields = {k: job.get(k) for k in JobStatus.model_fields}
+    return JobStatus(**{**fields, "model_id": fields["model_id"] or registry.DEFAULT_MODEL})
 
 
 @app.get("/api/health")
@@ -139,15 +148,31 @@ def health() -> dict:
     return {"status": "ok" if ok else "degraded", "services": checks, "demo_available": demo_loader.demo_available()}
 
 
+@app.get("/api/models")
+def list_models() -> list[dict]:
+    """The models that can run here, with what each one needs and reports. Only installed models are listed."""
+    return [model.manifest.to_json() for model in registry.installed().values()]
+
+
 @app.post("/api/jobs", status_code=202, response_model=JobStatus)
 def create_job(req: JobRequest) -> JobStatus:
+    model = registry.get(req.model_id)
+    if model is None:
+        raise HTTPException(422, f"The model {req.model_id!r} isn't installed.")
+    manifest = model.manifest
+    if manifest.baseline == "required" and not req.baseline_date:
+        raise HTTPException(422, f"{manifest.name} needs a baseline date.")
+    if manifest.baseline == "none" and req.baseline_date:
+        raise HTTPException(422, f"{manifest.name} doesn't use a baseline date.")
     km2, valid = db.aoi_area_km2(req.aoi_geojson)
     if not valid:
         raise HTTPException(422, "AOI polygon is not valid (self-intersecting?)")
-    if km2 > settings.max_aoi_km2:
-        raise HTTPException(422, f"AOI is {km2:.1f} km2; the limit is {settings.max_aoi_km2:.0f} km2")
+    limit = min(settings.max_aoi_km2, manifest.max_area_km2 or settings.max_aoi_km2)
+    if km2 > limit:
+        raise HTTPException(422, f"AOI is {km2:.1f} km2; the limit is {limit:.0f} km2")
     job_id = db.create_job(req.site_name, req.aoi_geojson, req.target_date.isoformat(),
-                           req.baseline_date.isoformat() if req.baseline_date else None)
+                           req.baseline_date.isoformat() if req.baseline_date else None,
+                           model_id=manifest.id, model_version=manifest.version)
     celery_app.send_task("terraproof.run_analysis", args=[str(job_id)])
     return _job_response(db.get_job(job_id))
 

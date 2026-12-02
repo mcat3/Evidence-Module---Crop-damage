@@ -4,7 +4,6 @@ import type { Polygon } from "geojson";
 import { useState } from "react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { WINDOW_DAYS } from "@/lib/mining/analysis";
 import type { Job } from "@/lib/mining/api";
 import type { Model } from "@/lib/mining/models";
 import AnalysisForm from "../AnalysisForm";
@@ -40,11 +39,14 @@ export default function AnalysisDialog({ start, button, onClose, onSubmitted }: 
         {start && (
           <>
             <DialogDescription className="text-xs">
-              {start.model.about} The result is saved as a new analysis, and this AOI won&apos;t change. For each date,
-              it picks a Sentinel-2 image with little cloud from up to {WINDOW_DAYS} days before or after, so it may not use the images in Scenes.
-              It usually takes a few minutes.
+              {start.model.about} The result is saved as a new analysis, and this AOI won&apos;t change.
+              {start.model.satellite && start.model.window_days && <>
+                {" "}For each date, it picks a {start.model.satellite} image with little cloud from up to {start.model.window_days} days
+                before or after, so it may not use the images in Scenes.
+              </>}
+              {" "}It usually takes a few minutes.
             </DialogDescription>
-            <AnalysisForm aoi={start.area} name={start.name} target={start.target} baseline={start.baseline}
+            <AnalysisForm model={start.model} aoi={start.area} name={start.name} target={start.target} baseline={start.baseline}
               onBusy={setBusy} onSubmitted={onSubmitted} />
             <details className="text-xs text-muted-foreground">
               <summary className="w-fit rounded-sm font-medium text-foreground">What it does</summary>

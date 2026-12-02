@@ -794,6 +794,57 @@ test("the ML models window lists what can run, like Visualization, and its runs 
   await expect(form).toContainText("with a Random Forest");
 });
 
+/** A second installed model, as the API would describe it. It needs a baseline, and only takes areas up to 10 km². */
+const ECHO = {
+  id: "echo", version: "0.1.0", name: "Echo", title: "Writes the AOI back", about: "Only for tests.",
+  steps: [["Echo", "writes the AOI's outline to a file."]], notes: [], contract_version: 1, baseline: "required",
+  max_area_km2: 10, satellite: null, window_days: null, kpis: [{ id: "corners", label: "Corners", unit: "" }],
+};
+
+test("an installed model has its own card, runs, rules and results", async ({ page }) => {
+  const installed = await (await page.request.get("/api/mining/models")).json();
+  expect(installed.map(({ id }: { id: string }) => id)).toEqual(["mining-activity"]); // only what can run
+  await page.route("**/api/mining/models", (route) => route.fulfill({ json: [...installed, ECHO] }));
+  const echoed = summary("Echoed", { model_id: "echo" });
+  await standInResults(page, [summary("Newest", { model_id: "mining-activity" }), echoed]);
+  await page.route("**/api/mining/jobs/Echoed", (route) => route.fulfill({ json: {
+    ...echoed, error: null, model_version: "0.1.0", evidence_sha256: "ab".repeat(32), aoi_geojson: AREA, aoi_area_ha: 11400,
+    result: { kpis: { corners: 4 }, artifacts: { "echo.geojson": { sha256: "cd".repeat(32), bytes: 2048, content_type: "application/geo+json" } } },
+  } }));
+  await page.locator(".aoi-open", { hasText: "North pit" }).click();
+  await expect(runsPanel(page)).toContainText("1 Mining activity analysis of this area."); // not Echo's
+
+  await openTool(page, "ML models");
+  const models = panel(page).getByRole("list", { name: "Models" });
+  await expect(models.locator(".index-open")).toHaveCount(2);
+  await models.getByRole("button", { name: /^Echo, / }).click();
+  await expect(runsPanel(page).locator(".runs-model")).toHaveText("Model: Echo");
+  await expect(runsPanel(page)).toContainText("1 Echo analysis of this area.");
+
+  await runButton(page).click();
+  const form = analysisForm(page);
+  await expect(form.getByRole("heading", { name: "Run Echo" })).toBeVisible();
+  await expect(form.getByLabel("Compare with a baseline date")).toHaveCount(0); // it always needs one
+  await expect(form).not.toContainText("may not use the images in Scenes"); // that's about Sentinel-2
+  await expect(form).toContainText("the limit is 10 km²");
+  await expect(form.getByRole("button", { name: "Run analysis" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  await runCards(page).first().click();
+  const results = resultsPanel(page);
+  await expect(results).toContainText("Echo 0.1.0");
+  await expect(results.getByRole("region", { name: "Key metrics" })).toContainText("Corners4");
+  await expect(results.getByRole("link", { name: /echo\.geojson/ })).toHaveAttribute("href", /\/jobs\/Echoed\/artifacts\/echo\.geojson\?download=true$/);
+  await expect(results.getByRole("button", { name: "Layers" })).toHaveCount(0);
+  await results.getByRole("button", { name: "Show on map" }).click();
+  await expect(page).toHaveURL(/\?job=Echoed/);
+  await expect(runsPanel(page).locator(".runs-model")).toHaveText("Model: Echo"); // its own model's runs
+  await expect(resultsPanel(page)).toContainText("Corners4");
+  await expect(resultsPanel(page).getByRole("button", { name: "Layers" })).toHaveCount(0); // nothing to draw
+  await openTool(page, "Scenes");
+  await expect(panel(page)).toContainText("This model's results have no images.");
+});
+
 test("links to the old Report and Analysis tools still work", async ({ page }) => {
   for (const width of [1440, 1180, 1000, 390]) { // the sidebars start hidden on some of these
     await page.setViewportSize({ width, height: 900 });
@@ -924,7 +975,9 @@ test("Analysis can analyse a saved AOI without drawing it again", async ({ page 
   await expect(form).toHaveCount(0);
   await expect(page.locator(".stages li.active:visible")).toHaveText("Queued for worker");
   expect(sent).toHaveLength(2);
-  expect(sent[1]).toEqual({ aoi_geojson: AREA, site_name: "North pit", baseline_date: "2024-11-20", target_date: "2026-11-30" });
+  expect(sent[1]).toEqual({
+    aoi_geojson: AREA, site_name: "North pit", baseline_date: "2024-11-20", target_date: "2026-11-30", model_id: "mining-activity",
+  });
   await page.goBack();
   await expect(page.getByRole("heading", { level: 2, name: "North pit" })).toBeVisible();
   await expect(page).toHaveURL(/\?aoi=area-1/);
@@ -941,7 +994,9 @@ test("an analysis can be run again on the same area, starting with its own dates
   await form.getByLabel("Compare with a baseline date").uncheck();
   await form.getByRole("button", { name: "Run analysis" }).click();
   await expect(form.getByRole("alert")).toBeVisible();
-  expect(sent).toEqual([{ aoi_geojson: job.aoi_geojson, site_name: job.site_name, baseline_date: null, target_date: job.target_date }]);
+  expect(sent).toEqual([{
+    aoi_geojson: job.aoi_geojson, site_name: job.site_name, baseline_date: null, target_date: job.target_date, model_id: "mining-activity",
+  }]);
 });
 
 test("an analysis is only sent once, and its reply doesn't move the user if they've gone somewhere else", async ({ page }) => {
