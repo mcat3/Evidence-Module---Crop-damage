@@ -31,6 +31,8 @@ class ReasonCode(str, Enum):
     STAC_API_UNAVAILABLE = "STAC_API_UNAVAILABLE"
     ASSET_READ_FAILED = "ASSET_READ_FAILED"
     AOI_NO_VALID_PIXELS = "AOI_NO_VALID_PIXELS"
+    # An image chosen in Explore is no longer in the catalogue, or doesn't cover the parcel. Another isn't used instead.
+    CHOSEN_SCENE_UNAVAILABLE = "CHOSEN_SCENE_UNAVAILABLE"
     # --- Weather / soil (Open-Meteo) ---
     WEATHER_API_UNAVAILABLE = "WEATHER_API_UNAVAILABLE"
     INCOMPLETE_WEATHER_RECORD = "INCOMPLETE_WEATHER_RECORD"

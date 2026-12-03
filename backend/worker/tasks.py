@@ -28,7 +28,8 @@ def _default_runner(job: dict[str, Any], progress=None) -> dict[str, Any]:
     return run_assessment(aoi, job["baseline_date"], job["target_date"], job["crop_type"],
                           case_meta={"case_id": f"job_{job['job_id']}", "title": "Agriculture Reports assessment"},
                           ground_truth_loss_pct=job["ground_truth_loss_pct"],
-                          reference_yield_t_ha=job["reference_yield_t_ha"], progress=progress)
+                          reference_yield_t_ha=job["reference_yield_t_ha"], progress=progress,
+                          scenes=job.get("chosen_scenes"))
 
 
 # Tests replace this with an offline runner; production uses the live satellite pipeline. A runner that takes

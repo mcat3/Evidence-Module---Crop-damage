@@ -1,7 +1,7 @@
 """SHA-256 fingerprint + PostGIS spatial/temporal deduplication (CLAUDE.md §4A).
 
 A new request is a duplicate of an existing (non-FAILED) job when the crop type, ground-truth
-input and reference yield are identical AND either
+input, reference yield and images chosen in Explore are identical AND either
   * EXACT_FINGERPRINT: the request fingerprints are equal, or
   * SPATIOTEMPORAL_OVERLAP:
         ST_Area(ST_Intersection(new, existing)) / ST_Area(new) >= 0.85   (areas on the spheroid)
@@ -43,12 +43,19 @@ class Submission:
     ground_truth_loss_pct: float | None = None
     reference_yield_t_ha: float | None = None
     source: str = "api"
+    chosen_scenes: dict[str, dict[str, str]] | None = None
 
     @classmethod
     def build(cls, aoi: dict[str, Any], baseline: date, target: date, crop_type: str, **kw: Any) -> "Submission":
         canon = canonicalize_aoi(aoi)
-        return cls(canon, request_fingerprint(canon, baseline, target, crop_type), baseline, target,
+        scenes = kw.get("chosen_scenes") or None
+        kw["chosen_scenes"] = scenes
+        return cls(canon, request_fingerprint(canon, baseline, target, crop_type, scenes), baseline, target,
                    crop_type.lower(), **kw)
+
+    @property
+    def scenes_json(self) -> str | None:
+        return json.dumps(self.chosen_scenes, sort_keys=True) if self.chosen_scenes else None
 
 
 @dataclass
@@ -75,6 +82,7 @@ SELECT * FROM (
       AND j.crop_type = %(crop)s
       AND j.ground_truth_loss_pct IS NOT DISTINCT FROM %(gt)s::double precision
       AND j.reference_yield_t_ha  IS NOT DISTINCT FROM %(ry)s::double precision
+      AND j.chosen_scenes         IS NOT DISTINCT FROM %(scenes)s::jsonb
       AND (
             j.request_fingerprint = %(fp)s
          OR (    j.geom && req.g
@@ -98,7 +106,7 @@ def find_match(conn: psycopg.Connection, sub: Submission) -> dict[str, Any] | No
     row = conn.execute(_MATCH_SQL, {
         "geom": json.dumps(sub.canonical_aoi), "fp": sub.fingerprint, "b": sub.baseline,
         "t": sub.target, "crop": sub.crop_type, "gt": sub.ground_truth_loss_pct,
-        "ry": sub.reference_yield_t_ha, "tol": s.dedup_date_tolerance_days,
+        "ry": sub.reference_yield_t_ha, "scenes": sub.scenes_json, "tol": s.dedup_date_tolerance_days,
         "min_ratio": s.dedup_min_overlap_ratio,
     }).fetchone()
     if not row:
@@ -133,15 +141,16 @@ def insert_job(conn: psycopg.Connection, sub: Submission, supersedes: str | None
     return conn.execute(
         """INSERT INTO assessment_jobs (request_fingerprint, geom, canonical_geojson, baseline_date,
                target_date, crop_type, status, ground_truth_loss_pct, reference_yield_t_ha,
-               force_recompute, supersedes_job_id, aoi_area_ha, source)
+               force_recompute, supersedes_job_id, aoi_area_ha, source, chosen_scenes)
            VALUES (%(fp)s, ST_SetSRID(ST_GeomFromGeoJSON(%(geom)s), 4326), %(geom)s::jsonb, %(b)s, %(t)s,
                    %(crop)s, %(status)s, %(gt)s, %(ry)s, %(force)s, %(sup)s,
-                   ST_Area(ST_SetSRID(ST_GeomFromGeoJSON(%(geom)s), 4326)::geography) / 10000, %(src)s)
+                   ST_Area(ST_SetSRID(ST_GeomFromGeoJSON(%(geom)s), 4326)::geography) / 10000, %(src)s,
+                   %(scenes)s::jsonb)
            RETURNING job_id::text AS job_id, status, request_fingerprint, aoi_area_ha""",
         {"fp": sub.fingerprint, "geom": json.dumps(sub.canonical_aoi), "b": sub.baseline,
          "t": sub.target, "crop": sub.crop_type, "status": status, "gt": sub.ground_truth_loss_pct,
          "ry": sub.reference_yield_t_ha, "force": sub.force_recompute, "sup": supersedes,
-         "src": sub.source},
+         "src": sub.source, "scenes": sub.scenes_json},
     ).fetchone()
 
 
@@ -177,7 +186,7 @@ def get_job(conn: psycopg.Connection, job_id: str) -> dict[str, Any] | None:
                   canonical_geojson, aoi_area_ha, ground_truth_loss_pct, reference_yield_t_ha,
                   force_recompute, supersedes_job_id::text AS supersedes_job_id, source,
                   evidence_json_uri, evidence_html_uri, package_sha256, error_message,
-                  created_at, updated_at, completed_at
+                  created_at, updated_at, completed_at, chosen_scenes
            FROM assessment_jobs WHERE job_id = %s""", (job_id,)).fetchone()
 
 

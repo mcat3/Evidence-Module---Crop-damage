@@ -204,7 +204,7 @@ def _observation_brief(obs: Observation) -> dict[str, Any]:
     p = obs.provenance()
     keep = ("status", "reason", "detail", "scene_id", "acquired", "offset_days", "source_api", "clear_fraction",
             "tile_cloud_cover_pct", "valid_pixels", "cloud_or_invalid_pixels", "candidates_evaluated",
-            "relative_orbit", "orbit_state", "platform", "orbit_matched_to_target")
+            "relative_orbit", "orbit_state", "platform", "orbit_matched_to_target", "selection")
     out = {k: p[k] for k in keep if k in p}
     tried = out.get("candidates_evaluated")
     if isinstance(tried, list):  # every scene it tried: a count, and the clearest it found
@@ -225,10 +225,15 @@ def _measured_brief(values: dict[str, Measured]) -> dict[str, Any]:
 
 
 def extract_features(aoi: AOI, baseline: date, target: date,
-                     optical_window_days: int = 16, sar_window_days: int = 12, progress=None) -> FeatureVector:
+                     optical_window_days: int = 16, sar_window_days: int = 12, progress=None,
+                     scenes: dict[str, dict[str, str]] | None = None) -> FeatureVector:
     """Live extraction from Sentinel-2 (Earth Search -> PC), Sentinel-1 RTC (PC) and Open-Meteo.
 
     `progress(stage, details=None)` hears each stage as it starts and what it found (`core/plugins/contract.py`).
+    `scenes` holds images chosen in Explore, as `{"sentinel-2": {"baseline": id, "target": id}, "sentinel-1": {...}}`.
+    Each one given is read instead of searching near its date, and is never replaced by another image: if it can't
+    be used, its features are NOT_MEASURED with the reason. Each image's provenance says how it was chosen
+    (`selection`: "chosen" or "pipeline").
     """
     def stage(name: str, details: dict | None = None) -> None:
         if progress:
@@ -236,7 +241,17 @@ def extract_features(aoi: AOI, baseline: date, target: date,
     from core.models.agri.pipelines.ingestion.landcover import landcover_check
     from core.models.agri.pipelines.ingestion.openmeteo import weather_features_live
     from core.models.agri.pipelines.ingestion.sentinel1 import PlanetaryComputerS1RtcIngestor
-    from core.models.agri.pipelines.ingestion.sentinel2 import FallbackS2Ingestor
+    from core.models.agri.pipelines.ingestion.sentinel2 import FallbackS2Ingestor, chosen_s2_ingestor
+
+    scenes = scenes or {}
+
+    def observe(ingestor, chosen_ingestor, sensor: str, role: str, when: date, **kwargs) -> Observation:
+        scene_id = (scenes.get(sensor) or {}).get(role)
+        if scene_id:
+            return chosen_ingestor.observe_chosen(aoi, grid, when, scene_id)
+        obs = ingestor.observe(aoi, grid, when, **kwargs)
+        obs.meta["selection"] = "pipeline"
+        return obs
 
     grid = aoi.analysis_grid()
     log.info("AOI %s: %.2f ha, grid %dx%d (%d AOI px) in %s", aoi.label, aoi.area_ha,
@@ -253,11 +268,12 @@ def extract_features(aoi: AOI, baseline: date, target: date,
 
     stage(STAGE_S2)
     s2 = FallbackS2Ingestor(window_days=optical_window_days)
+    s2_chosen = chosen_s2_ingestor(window_days=optical_window_days)
     log.info("Sentinel-2 target %s ...", target)
-    s2_t = s2.observe(aoi, grid, target)
+    s2_t = observe(s2, s2_chosen, "sentinel-2", "target", target)
     log.info("Sentinel-2 target: %s", s2_t.scene_id if s2_t.ok else s2_t.reason.value)
     log.info("Sentinel-2 baseline %s ...", baseline)
-    s2_b = s2.observe(aoi, grid, baseline)
+    s2_b = observe(s2, s2_chosen, "sentinel-2", "baseline", baseline)
     log.info("Sentinel-2 baseline: %s", s2_b.scene_id if s2_b.ok else s2_b.reason.value)
     stage(STAGE_S2, {"window_days": optical_window_days,
                      "scenes": {"baseline": _observation_brief(s2_b), "target": _observation_brief(s2_t)}})
@@ -265,11 +281,13 @@ def extract_features(aoi: AOI, baseline: date, target: date,
     stage(STAGE_S1)
     s1 = PlanetaryComputerS1RtcIngestor(window_days=sar_window_days)
     log.info("Sentinel-1 target %s ...", target)
-    s1_t = s1.observe(aoi, grid, target)
+    s1_t = observe(s1, s1, "sentinel-1", "target", target)
     log.info("Sentinel-1 target: %s", s1_t.scene_id if s1_t.ok else s1_t.reason.value)
     log.info("Sentinel-1 baseline %s ...", baseline)
-    s1_b = s1.observe(aoi, grid, baseline,
-                      prefer_orbit=s1_t.meta.get("relative_orbit") if s1_t.ok else None)
+    s1_b = observe(s1, s1, "sentinel-1", "baseline", baseline,
+                   prefer_orbit=s1_t.meta.get("relative_orbit") if s1_t.ok else None)
+    if s1_b.ok and s1_t.ok and s1_b.meta.get("selection") == "chosen":
+        s1_b.meta["orbit_matched_to_target"] = s1_b.meta.get("relative_orbit") == s1_t.meta.get("relative_orbit")
     log.info("Sentinel-1 baseline: %s", s1_b.scene_id if s1_b.ok else s1_b.reason.value)
     stage(STAGE_S1, {"window_days": sar_window_days,
                      "scenes": {"baseline": _observation_brief(s1_b), "target": _observation_brief(s1_t)}})

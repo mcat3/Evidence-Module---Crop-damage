@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight } from "@phosphor-icons/react";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { Rows } from "@/components/workspace/report";
 import Tag from "@/components/workspace/Tag";
@@ -9,7 +9,9 @@ import { showDay } from "@/lib/dates";
 import {
   isNotMeasured, type Acquisition, type Aoi, type Evidence, type NotMeasured, type PixelDamage, type WeatherDay,
 } from "@/lib/agri/api";
+import { agriExploreApi } from "@/lib/agri/explore";
 import { DAMAGE_BINS, damageColor, fmt } from "@/lib/agri/format";
+import { submittable } from "@/lib/agri/parcels";
 import BasemapCrop from "./BasemapCrop";
 import { NotMeasuredBadge } from "./NotMeasured";
 
@@ -174,15 +176,51 @@ export function Audit({ evidence }: { evidence: Evidence }) {
 
 // ---------------------------------------------------------------- satellite images
 
-function Image({ role, image }: { role: string; image: Acquisition | undefined }) {
+/**
+ * The chosen image cropped to the parcel, as Explore stores it. Display only: the sealed package records the image's ID,
+ * not this picture. It's cropped when first asked for, and reused after that.
+ */
+function ChosenCrop({ satellite, id, aoi }: { satellite: "sentinel-2" | "sentinel-1"; id: string; aoi: Aoi }) {
+  const [state, setState] = useState<{ key: string; url: string | null } | null>(null);
+  const key = `${satellite}/${id}`;
+  useEffect(() => {
+    const area = submittable(aoi);
+    if (area.type !== "Polygon") return;
+    const controller = new AbortController();
+    agriExploreApi.storeCrop({ satellite, id }, area, controller.signal).then(
+      ({ crop }) => setState({ key, url: agriExploreApi.cropUrl(crop) }),
+      () => { if (!controller.signal.aborted) setState({ key, url: null }); },
+    );
+    return () => controller.abort();
+  }, [satellite, id, aoi, key]);
+  const shown = state?.key === key ? state : null;
+  if (shown && !shown.url) return <span className="muted">Its crop couldn&apos;t be shown.</span>;
+  return shown
+    // eslint-disable-next-line @next/next/no-img-element -- a PNG from our own API, transparent outside the parcel
+    ? <img className="chosen-crop" src={shown.url!} alt={`The chosen image, cropped to the parcel`} />
+    : <span className="chosen-crop" aria-hidden />;
+}
+
+function Image({ role, image, satellite, aoi }: {
+  role: string; image: Acquisition | undefined; satellite: "sentinel-2" | "sentinel-1"; aoi: Aoi | null;
+}) {
   if (!image) return <div className="report-image"><span className="report-role">{role}</span><span>—</span></div>;
+  const chosen = image.selection === "chosen";
+  const chosenId = chosen ? (isNotMeasured(image) ? image.chosen_scene_id : image.scene_id) : null;
   return (
     <div className="report-image">
-      <span className="report-role">{role}{image.requested_date && ` · asked ${showDay(image.requested_date)}`}</span>
+      <span className="report-role">{role}{image.requested_date && ` · ${chosen ? "date" : "asked"} ${showDay(image.requested_date)}`}</span>
+      {image.selection && (
+        <span className="pt-1">
+          <Tag>{chosen ? "Chosen in Explore" : "Picked by the assessment"}</Tag>
+        </span>
+      )}
+      {chosenId && aoi && <ChosenCrop satellite={satellite} id={chosenId} aoi={aoi} />}
       {isNotMeasured(image) ? (
         <>
           <span className="pt-1"><Tag tone="missing">NOT MEASURED</Tag></span>
           <code>{image.reason}</code>
+          {chosenId && <code>{chosenId}</code>}
           {image.best_clear_fraction != null && <span>Best {pct(image.best_clear_fraction)} clear</span>}
           {image.detail && <span>{image.detail}</span>}
         </>
@@ -206,20 +244,22 @@ function Image({ role, image }: { role: string; image: Acquisition | undefined }
   );
 }
 
-export function Acquisitions({ evidence }: { evidence: Evidence }) {
+/** `aoi` is the assessed outline, for crops of images chosen in Explore. */
+export function Acquisitions({ evidence, aoi = null }: { evidence: Evidence; aoi?: Aoi | null }) {
   const sensors = [
-    ["Sentinel-2 L2A (optical)", evidence.provenance?.sentinel2],
-    ["Sentinel-1 RTC (radar)", evidence.provenance?.sentinel1],
+    ["Sentinel-2 L2A (optical)", "sentinel-2", evidence.provenance?.sentinel2],
+    ["Sentinel-1 RTC (radar)", "sentinel-1", evidence.provenance?.sentinel1],
   ] as const;
+  const anyChosen = sensors.some(([, , epochs]) => epochs?.baseline?.selection === "chosen" || epochs?.target?.selection === "chosen");
   return (
     <>
-      {sensors.map(([name, epochs]) => epochs && (
+      {sensors.map(([name, satellite, epochs]) => epochs && (
         <div key={name} className="report-summary" role="group" aria-label={name}>
           <p className="feature-group-head">{name}</p>
           <div className="report-images">
-            <Image role="Baseline" image={epochs.baseline} />
+            <Image role="Baseline" image={epochs.baseline} satellite={satellite} aoi={aoi} />
             <ArrowRight className="report-arrow" aria-hidden />
-            <Image role="Target" image={epochs.target} />
+            <Image role="Target" image={epochs.target} satellite={satellite} aoi={aoi} />
           </div>
         </div>
       ))}
@@ -229,6 +269,13 @@ export function Acquisitions({ evidence }: { evidence: Evidence }) {
         be removed exactly once: an image is skipped if that can&apos;t be decided, or if over 20% of its clear land is
         impossibly at or below zero. Assessments from before 3 Dec 2026 don&apos;t record how it was decided.
       </p>
+      {anyChosen && (
+        <p className="fineprint">
+          An image chosen in Explore is the only one read for its date. If it can&apos;t be used, such as when the parcel
+          is cloudy in it, its features are NOT MEASURED and no other image is used instead. Its crop is shown from
+          Explore&apos;s copy; the sealed package records the image&apos;s ID, not the picture.
+        </p>
+      )}
     </>
   );
 }

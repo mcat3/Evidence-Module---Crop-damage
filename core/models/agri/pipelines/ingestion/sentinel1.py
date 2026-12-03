@@ -39,6 +39,10 @@ class PlanetaryComputerS1RtcIngestor(GEECompatibleStacIngestor):
                                datetime=f"{start.isoformat()}/{end.isoformat()}", max_items=100)
         return list(search.items())
 
+    def find_item(self, scene_id: str) -> Any | None:
+        client = Client.open(self.stac_url)
+        return next(client.search(collections=[self.collection], ids=[scene_id], max_items=1).items(), None)
+
     def select_scene(self, items: list[Any], aoi: AOI, grid: AnalysisGrid, when: date,
                      prefer_orbit: int | None = None, **_: Any) -> Observation:
         def rank(it: Any) -> tuple[int, int]:

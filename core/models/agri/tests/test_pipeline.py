@@ -271,3 +271,51 @@ def test_negative_control_withholds_damage():
         pytest.skip("demo payload not generated yet")
     d = json.loads(p.read_text(encoding="utf-8"))
     assert d["parcel_prediction"]["damage_pct"]["reason"] == "AOI_NOT_CROPLAND"
+
+
+# ------------------------------------------------------------------ images chosen in Explore
+# A chosen image is read as given and never replaced by another: if it can't be used, the features say why.
+def _chosen(stand_in_files, scene, monkeypatch, scl=4.0):
+    from core.models.agri.pipelines.ingestion import sentinel2
+    from core.models.agri.pipelines.ingestion.sentinel2 import chosen_s2_ingestor
+    plain = sentinel2.read_to_grid
+
+    def read(href, grid, resampling=None, scale=1.0, offset=0.0):
+        if href.endswith("/SCL"):
+            return np.full((grid.height, grid.width), scl, dtype="float32")
+        return plain(href, grid, resampling, scale, offset)
+
+    monkeypatch.setattr(sentinel2, "read_to_grid", read)
+    ingestor = chosen_s2_ingestor()
+    ingestor._sign = lambda item: item
+    searched = []
+    ingestor.filter_bounds_date = lambda *a: searched.append(a) or []
+    if scene is not None:
+        stand_in_files[scene.id] = scene
+    ingestor.find_item = lambda scene_id: scene if scene and scene.id == scene_id else None
+    return ingestor, searched
+
+
+def test_a_chosen_image_is_read_as_given(stand_in_files, monkeypatch):
+    scene = _Scene("S2B_MSIL2A_X", 15, {"s2:processing_baseline": "05.09"}, dn=1500, dark=1200)
+    ingestor, searched = _chosen(stand_in_files, scene, monkeypatch)
+    obs = ingestor.observe_chosen(None, _grid(), date(2023, 9, 15), "S2B_MSIL2A_X")
+    assert obs.ok and obs.scene_id == "S2B_MSIL2A_X" and not searched
+    assert obs.meta["selection"] == "chosen" and obs.provenance()["selection"] == "chosen"
+    assert float(obs.bands["B04"][0, 0]) == pytest.approx(0.05)  # Microsoft's copy: its processing version decides
+
+
+def test_a_cloudy_chosen_image_is_not_measured_and_not_replaced(stand_in_files, monkeypatch):
+    scene = _Scene("S2B_CLOUDY", 15, {"s2:processing_baseline": "05.09"}, dn=1500)
+    ingestor, searched = _chosen(stand_in_files, scene, monkeypatch, scl=9.0)
+    obs = ingestor.observe_chosen(None, _grid(), date(2023, 9, 15), "S2B_CLOUDY")
+    assert obs.reason == ReasonCode.CLOUD_OCCLUDED and not searched
+    assert "chosen image S2B_CLOUDY" in obs.detail and "no other image was used" in obs.detail
+    assert obs.provenance()["status"] == "NOT_MEASURED" and obs.provenance()["selection"] == "chosen"
+
+
+def test_a_chosen_image_missing_from_the_catalogue_is_not_measured(stand_in_files, monkeypatch):
+    ingestor, searched = _chosen(stand_in_files, None, monkeypatch)
+    obs = ingestor.observe_chosen(None, _grid(), date(2023, 9, 15), "GONE")
+    assert obs.reason == ReasonCode.CHOSEN_SCENE_UNAVAILABLE and "GONE" in obs.detail and not searched
+    assert obs.provenance()["chosen_scene_id"] == "GONE"

@@ -1,7 +1,7 @@
 "use client";
 
 import { type Icon as PhosphorIcon, PencilSimple, Polygon, Square, Trash } from "@phosphor-icons/react";
-import type { Feature, FeatureCollection, Geometry, Position } from "geojson";
+import type { Feature, FeatureCollection, Geometry, Polygon as PolygonGeometry, Position } from "geojson";
 
 import { Popup, type Map as MapLibreMap, type MapLayerMouseEvent } from "maplibre-gl";
 import proj4 from "proj4";
@@ -13,11 +13,14 @@ import MapControls from "@/components/map/MapControls";
 import MapError from "@/components/map/MapError";
 import { useDrawing, type DrawTool } from "@/components/map/useDrawing";
 import { useMap } from "@/components/map/useMap";
+import ExploreLayers, { MapImage, type ExploreMap } from "@/components/mining/map/ExploreLayers";
 import IconButton, { MAP_BUTTON } from "@/components/workspace/IconButton";
 import type { Aoi, NotMeasured, PixelDamage } from "@/lib/agri/api";
 import { DAMAGE_BINS, damageColor } from "@/lib/agri/format";
 import type { Basemap } from "@/lib/map/basemaps";
 import { geometryBounds, isRemoved } from "@/lib/map/map";
+import type { Area, ExploreImage } from "@/lib/mining/explore";
+import { polygonAreaKm2 } from "@/lib/mining/format";
 
 export const OVERLAYS = { aoi: "Parcel (AOI)", damage: "Pixel damage", duplicate: "Duplicate-test AOI" };
 export type Overlay = keyof typeof OVERLAYS;
@@ -26,7 +29,7 @@ export interface AgriMapProps {
   /** The area on the map: the open parcel, or the one being drawn, which is what is submitted. */
   aoi: Aoi | null;
   /** The map moves to this area whenever a new object is given. */
-  fitTo: { geometry: Aoi } | null;
+  fitTo: { geometry: Geometry } | null;
   duplicateAoi: Aoi | null;
   damage: PixelDamage | NotMeasured | null;
   /** Shows the drawing and editing tools. Only for a new parcel: an open parcel's outline never changes. */
@@ -41,6 +44,10 @@ export interface AgriMapProps {
   hidden: Set<Overlay>;
   /** Opening or closing the results changes the map's width, so the map is refitted if all of the area was in view. */
   resultsShown: boolean;
+  /** Explore's area and image, and its drawing tool. Null outside Explore. */
+  explore?: { map: ExploreMap; tool: DrawTool; onTool: (tool: DrawTool) => void } | null;
+  /** One of an open parcel's saved images, cropped to it, or an index drawn over it. */
+  image?: { image: ExploreImage; area: PolygonGeometry } | null;
 }
 
 const BEED: { center: [number, number]; zoom: number } = { center: [75.75, 18.975], zoom: 12 };
@@ -137,7 +144,8 @@ function DrawButton({ label, icon: Icon, pressed, disabled, onClick }: {
 }
 
 export default function AgriMap({
-  aoi, fitTo, duplicateAoi, damage, drawing, editKey, onAoiChange, basemap, onBasemap, hidden, resultsShown,
+  aoi, fitTo, duplicateAoi, damage, drawing, editKey, onAoiChange, basemap, onBasemap, hidden, resultsShown, explore = null,
+  image = null,
 }: AgriMapProps) {
   const container = useRef<HTMLDivElement>(null);
   // No labels: their dashed borders could be mistaken for evidence.
@@ -148,10 +156,18 @@ export default function AgriMap({
   /** The area while one of its corners is being dragged. */
   const [dragged, setDragged] = useState<Aoi | null>(null);
 
-  useDrawing(map, drawing ? tool : "off", DRAW_COLOR, useCallback((shape: Geometry) => {
+  // One drawing tool at a time: Draw AOI's, or Explore's (whose buttons are in its sidebar).
+  const exploreArea = explore?.map.onArea;
+  const exploreTool = explore?.onTool;
+  useDrawing(map, drawing ? tool : explore ? explore.tool : "off", DRAW_COLOR, useCallback((shape: Geometry) => {
+    if (exploreArea) {
+      if (shape.type === "Polygon" && polygonAreaKm2(shape) > 0) exploreArea(shape as Area);
+      exploreTool?.("off");
+      return;
+    }
     if (shape.type === "Polygon") onAoiChange(shape);
     setTool("off");
-  }, [onAoiChange]));
+  }, [onAoiChange, exploreArea, exploreTool]));
 
   // Leaving Draw mode puts the tools away.
   const [wasDrawing, setWasDrawing] = useState(drawing);
@@ -166,7 +182,7 @@ export default function AgriMap({
     setEditing(true);
   }
 
-  const fit = useCallback((geometry: Aoi, duration = 500) => {
+  const fit = useCallback((geometry: Geometry, duration = 500) => {
     map?.resize();
     map?.fitBounds(geometryBounds(geometry), { padding: PADDING, maxZoom: 16, duration });
   }, [map]);
@@ -206,6 +222,8 @@ export default function AgriMap({
       <MapError message={error} />
       {map && (
         <>
+          {explore && <ExploreLayers map={map} explore={explore.map} />}
+          {image && <MapImage map={map} id="parcel-image" image={image.image} area={image.area} visible />}
           {measured && !hidden.has("damage") && <DamageGrid map={map} damage={measured} />}
           {showAoi && <GeoLayer map={map} id="aoi" data={dragged ?? aoi} styles={AREA} slot="areas" />}
           {showAoi && drawing && editing && <AreaHandles map={map} area={aoi} onPreview={setDragged} onChange={onAoiChange} />}

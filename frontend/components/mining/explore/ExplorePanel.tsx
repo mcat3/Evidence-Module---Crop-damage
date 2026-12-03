@@ -30,7 +30,7 @@ export default function ExplorePanel({ explore, tool, onTool, onUpload }: {
       return;
     }
     try {
-      if (action === "export") await exportImage(image, area);
+      if (action === "export") await exportImage(image, area, explore.api);
       else {
         await navigator.clipboard.writeText(image.id);
         notify({ tone: "success", text: "Image ID copied." });
@@ -62,7 +62,7 @@ export default function ExplorePanel({ explore, tool, onTool, onUpload }: {
         <div className="explore-area">
           <span><strong>Create an AOI</strong></span>
           <div role="group" aria-label="Create an AOI">
-            {EXPLORE_TOOLS.map(({ id, label, Icon }) => (
+            {EXPLORE_TOOLS.filter(({ id }) => explore.app.tools.includes(id)).map(({ id, label, Icon }) => (
               <IconButton key={id} label={label} aria-pressed={tool === id} className="aria-pressed:bg-primary-soft aria-pressed:text-primary-ink"
                 onClick={() => onTool(tool === id ? "off" : id)}>
                 <Icon aria-hidden />

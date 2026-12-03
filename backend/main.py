@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from backend.api.explore import router as explore_router
 from backend.api.routes import router
 from backend.config import get_settings
 from backend.services.health import check_all
@@ -41,6 +42,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3001", "http
                    allow_methods=["GET", "POST"], allow_headers=["*"],
                    expose_headers=["X-AgriProof-Package-SHA256"])
 app.include_router(router)
+app.include_router(explore_router)
 
 
 @app.get("/health", tags=["ops"])

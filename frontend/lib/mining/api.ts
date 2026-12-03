@@ -172,8 +172,13 @@ function detailMessage(body: unknown, fallback: string): string {
   return fallback;
 }
 
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api/mining${path}`, { cache: "no-store", ...init });
+export function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return requestAt<T>("/api/mining", path, init);
+}
+
+/** `request` for another app's API, such as Agriculture's Explore (`/api/agri`). Both reply with FastAPI's errors. */
+export async function requestAt<T>(base: string, path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${base}${path}`, { cache: "no-store", ...init });
   const body = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, detailMessage(body, `${res.status} ${res.statusText}`));
   return body as T;

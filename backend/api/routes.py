@@ -1,6 +1,7 @@
 """Agriculture Reports v1 API.
 
 POST /api/v1/assess                     dedup check first; 200 OVERLAP_HIT (cached) or 202 new job
+                                        (images chosen in Explore are checked first: backend/api/explore.py)
 GET  /api/v1/jobs/{job_id}              job status
 GET  /api/v1/evidence/{job_id}/json     signed evidence package + integrity verification
 GET  /api/v1/evidence/{job_id}/html     printable HTML Evidence Dossier
@@ -18,6 +19,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 
+from backend.api.explore import check_chosen_scenes
 from backend.db.session import connection
 from backend.schemas.evidence import AssessRequest
 from backend.services import dedup, storage
@@ -58,7 +60,7 @@ def _load_job(job_id: str) -> dict[str, Any]:
 def _job_status(job: dict[str, Any]) -> dict[str, Any]:
     out = {k: _jsonable(job[k]) for k in ("job_id", "status", "request_fingerprint", "crop_type",
                                           "baseline_date", "target_date", "aoi_area_ha", "source",
-                                          "created_at", "updated_at") if job.get(k) is not None}
+                                          "created_at", "updated_at", "chosen_scenes") if job.get(k) is not None}
     if job.get("completed_at"):
         out["completed_at"] = _jsonable(job["completed_at"])
     if job["status"] == "FAILED":
@@ -78,10 +80,13 @@ def assess(req: AssessRequest) -> JSONResponse:
     from backend.worker.tasks import enqueue
 
     try:
+        scenes = req.chosen_scenes.as_dict() if req.chosen_scenes else None
         sub = dedup.Submission.build(req.aoi, req.baseline_date, req.target_date, req.crop_type,
                                      force_recompute=req.force_recompute,
                                      ground_truth_loss_pct=req.ground_truth_loss_pct,
-                                     reference_yield_t_ha=req.reference_yield_t_ha)
+                                     reference_yield_t_ha=req.reference_yield_t_ha, chosen_scenes=scenes)
+        if scenes:
+            check_chosen_scenes(sub.canonical_aoi, req.baseline_date, req.target_date, scenes)
         with connection() as conn:
             decision = dedup.submit(conn, sub)
             conn.commit()
@@ -142,7 +147,7 @@ def list_jobs(limit: int = 25) -> list[dict[str, Any]]:
     with connection() as conn:
         rows = conn.execute(
             """SELECT job_id::text AS job_id, status, source, crop_type, baseline_date, target_date,
-                      aoi_area_ha, created_at, completed_at, request_fingerprint,
+                      aoi_area_ha, created_at, completed_at, request_fingerprint, chosen_scenes,
                       ST_Y(ST_Centroid(geom)) AS lat, ST_X(ST_Centroid(geom)) AS lon,
                       ST_AsGeoJSON(geom, 9)::jsonb AS aoi, md5(ST_AsGeoJSON(geom, 9)) AS aoi_key
                FROM assessment_jobs ORDER BY created_at DESC LIMIT %s""",

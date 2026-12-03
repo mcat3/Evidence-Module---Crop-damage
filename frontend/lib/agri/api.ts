@@ -1,5 +1,6 @@
 import type { Feature, MultiPolygon, Polygon } from "geojson";
 import type { RunEstimate, RunTelemetry } from "../telemetry";
+import type { ChosenScenes } from "./explore";
 
 export type Aoi = Polygon | MultiPolygon;
 export type CropType = "soybean" | "cotton" | "sugarcane" | "wheat";
@@ -30,6 +31,8 @@ export interface AssessRequest {
   target_date: string;
   crop_type: CropType;
   force_recompute?: boolean;
+  /** Images chosen in Explore, which the assessment reads instead of searching near the dates. */
+  chosen_scenes?: ChosenScenes;
 }
 
 export type FeatureRow = { name: string; group: string; index: number; unit: string } & (Measured | NotMeasured);
@@ -99,7 +102,14 @@ export type Acquisition = ({
     impossible_reflectance_pct: number | string;
     impossible_reflectance_limit_pct: number;
   };
-} | (NotMeasured & { best_clear_fraction?: number | null; candidates_evaluated?: unknown[] })) & { requested_date?: string };
+} | (NotMeasured & { best_clear_fraction?: number | null; candidates_evaluated?: unknown[] })) & {
+  requested_date?: string;
+  /** "chosen" if it was chosen in Explore and read as given, "pipeline" if the assessment searched near the date.
+   *  Missing from assessments run before 2026-12-03. */
+  selection?: "chosen" | "pipeline";
+  /** The image chosen, which is the only one tried. */
+  chosen_scene_id?: string;
+};
 
 /** What the evidence says about the parcel, its images and its weather. Every part is optional, so older packages open. */
 export interface EvidenceDetails {
@@ -247,6 +257,8 @@ export interface JobRow {
   /** Only for the jobs the demos were seeded as. */
   case_id?: string;
   case_title?: string;
+  /** Images chosen in Explore. Missing when the pipeline picked them all. */
+  chosen_scenes?: ChosenScenes;
 }
 
 /** `GET /jobs/{id}`: the job, and how its run is going. The run fields are missing from an API older than them. */

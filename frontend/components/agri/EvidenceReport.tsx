@@ -331,7 +331,7 @@ export default function EvidenceReport({ envelope, printed }: { envelope: Envelo
         <Audit evidence={evidence} />
       </Section>
       <Section title="Sensor acquisitions" icon={Planet}>
-        <Acquisitions evidence={evidence} />
+        <Acquisitions evidence={evidence} aoi={envelope.package.canonical_aoi} />
       </Section>
       <Section title="Weather & soil timeline" icon={CloudRain}>
         <Weather evidence={evidence} />

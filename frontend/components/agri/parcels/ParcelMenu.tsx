@@ -1,4 +1,4 @@
-import { ArrowsLeftRight, Copy, DotsThree, DotsThreeVertical, FolderOpen, Link as LinkIcon, PencilSimple } from "@phosphor-icons/react";
+import { ArrowsLeftRight, Compass, Copy, DotsThree, DotsThreeVertical, FolderOpen, Link as LinkIcon, PencilSimple } from "@phosphor-icons/react";
 
 import { MENU_ITEM } from "@/components/common";
 import {
@@ -15,6 +15,8 @@ export interface ParcelActions {
   onEditCopy: (parcel: Parcel) => void;
   /** Submits the newest assessment's request again. Only in the open parcel's menu. */
   onDuplicate: (mode: DuplicateMode) => void;
+  /** Opens a parcel saved in Explore there, to change its images. */
+  onExplore: (parcel: Parcel) => void;
 }
 
 /**
@@ -42,6 +44,11 @@ export default function ParcelMenu({ parcel, inTable, canDuplicate, actions }: {
             </DropdownMenuItem>
             <DropdownMenuSeparator />
           </>
+        )}
+        {parcel.saved && (
+          <DropdownMenuItem className={MENU_ITEM} onSelect={() => actions.onExplore(parcel)}>
+            <Compass aria-hidden /> Change images in Explore
+          </DropdownMenuItem>
         )}
         {parcel.aoi && (
           <DropdownMenuItem className={MENU_ITEM} onSelect={() => actions.onEditCopy(parcel)}>

@@ -99,13 +99,15 @@ def pixel_level(model: DamageModel, crop: str, fv: FeatureVector, parcel_x: np.n
 
 def run_assessment(aoi: AOI, baseline: date, target: date, crop: str, case_meta: dict | None = None,
                    ground_truth_loss_pct: float | None = None,
-                   reference_yield_t_ha: float | None = None, progress=None) -> dict[str, Any]:
-    """`progress(stage, details=None)` hears each stage and what it found (`core/telemetry.py`)."""
+                   reference_yield_t_ha: float | None = None, progress=None,
+                   scenes: dict[str, dict[str, str]] | None = None) -> dict[str, Any]:
+    """`progress(stage, details=None)` hears each stage and what it found (`core/telemetry.py`). `scenes` holds images
+    chosen in Explore, which are read instead of searching (see `extract_features`)."""
     if crop not in CROPS:
         raise ValueError(f"unsupported crop {crop!r}; expected one of {sorted(CROPS)}")
     case_meta = case_meta or {}
     model = DamageModel.load()
-    fv = extract_features(aoi, baseline, target, progress=progress)
+    fv = extract_features(aoi, baseline, target, progress=progress, scenes=scenes)
     if progress:
         progress(STAGE_MODEL)
     lat, lon = aoi.centroid
@@ -191,6 +193,11 @@ def run_assessment(aoi: AOI, baseline: date, target: date, crop: str, case_meta:
     if ood:
         disclosures.append(f"{len(ood)} measured feature(s) outside the calibration 1st-99th percentile range "
                            f"(extrapolation): {', '.join(o['feature'] for o in ood)}.")
+    if scenes:
+        chosen = [f"{sensor} {role} {scene_id}" for sensor, roles in sorted(scenes.items())
+                  for role, scene_id in sorted(roles.items()) if scene_id]
+        disclosures.append("Images chosen by the requester in Explore were read instead of searching near the dates, "
+                           "and were not replaced if unusable: " + "; ".join(chosen) + ".")
     if case_meta.get("aoi_note"):
         disclosures.append(case_meta["aoi_note"])
 
@@ -201,7 +208,8 @@ def run_assessment(aoi: AOI, baseline: date, target: date, crop: str, case_meta:
                  if k in ("case_id", "title")},
         "request": {"crop_type": crop, "baseline_date": baseline.isoformat(), "target_date": target.isoformat(),
                     "aoi": aoi.to_geojson(), "aoi_area_ha": round(aoi.area_ha, 3),
-                    "aoi_centroid": {"lat": round(lat, 6), "lon": round(lon, 6)}},
+                    "aoi_centroid": {"lat": round(lat, 6), "lon": round(lon, 6)},
+                    **({"chosen_scenes": scenes} if scenes else {})},
         "landcover_check": lc,
         "features": fv.to_rows(),
         "missingness": fv.missingness(),

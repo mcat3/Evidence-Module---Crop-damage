@@ -19,6 +19,7 @@ TEST_DB = "agriproof_test"
 os.environ["DATABASE_URL"] = _base.rsplit("/", 1)[0] + f"/{TEST_DB}"
 os.environ["EVIDENCE_BUCKET"] = "agriproof-test-evidence"
 os.environ["MINIO_BUCKETS"] = "agriproof-test-evidence"
+os.environ["EXPLORE_BUCKET"] = "agriproof-test-rasters"
 os.environ["SEED_DEMO_ON_STARTUP"] = "false"
 os.environ["CELERY_ALWAYS_EAGER"] = "true"
 
@@ -53,7 +54,7 @@ def db():
     from backend.db.session import connection
 
     with connection() as conn:
-        conn.execute("TRUNCATE dedup_events, assessment_jobs RESTART IDENTITY CASCADE")
+        conn.execute("TRUNCATE dedup_events, assessment_jobs, explore_areas RESTART IDENTITY CASCADE")
         conn.commit()
     with connection() as conn:
         yield conn

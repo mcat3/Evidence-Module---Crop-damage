@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import math
 from datetime import date
-from typing import Any, Generic, Literal, TypeVar
+from typing import Annotated, Any, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from core.models.agri.common.missingness import NOT_MEASURED, ReasonCode, assert_no_silent_nulls
 
@@ -121,6 +121,32 @@ class EvidencePayload(BaseModel):
 
 
 # ------------------------------------------------------------------------------- API models
+SceneId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9._-]{1,200}$")]
+
+
+class RoleScenes(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    baseline: SceneId | None = None
+    target: SceneId | None = None
+
+
+class ChosenScenes(BaseModel):
+    """Images chosen in Explore (Microsoft Planetary Computer IDs). Each one given is read instead of searching near
+    its date. A Sentinel-2 image's date must be the request's date for that role."""
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    sentinel_2: RoleScenes | None = Field(default=None, alias="sentinel-2")
+    sentinel_1: RoleScenes | None = Field(default=None, alias="sentinel-1")
+
+    def as_dict(self) -> dict[str, dict[str, str]] | None:
+        """Only the images given, keyed by satellite; None if there are none. This is what is fingerprinted and stored."""
+        out = {}
+        for sensor, roles in (("sentinel-2", self.sentinel_2), ("sentinel-1", self.sentinel_1)):
+            chosen = {role: v for role, v in (roles.model_dump() if roles else {}).items() if v}
+            if chosen:
+                out[sensor] = chosen
+        return out or None
+
+
 class AssessRequest(BaseModel):
     aoi: dict[str, Any] = Field(description="GeoJSON Polygon/MultiPolygon geometry or Feature (WGS84)")
     baseline_date: date
@@ -130,6 +156,7 @@ class AssessRequest(BaseModel):
     ground_truth_loss_pct: float | None = Field(default=None, ge=0, le=100,
                                                 description="post-harvest measured yield loss, if any")
     reference_yield_t_ha: float | None = Field(default=None, gt=0)
+    chosen_scenes: ChosenScenes | None = Field(default=None, description="images chosen in Explore, read as given")
 
     @model_validator(mode="after")
     def _dates(self) -> "AssessRequest":

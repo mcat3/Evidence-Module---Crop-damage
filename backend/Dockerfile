@@ -21,6 +21,8 @@ RUN apt-get update \
 WORKDIR /app
 COPY docs/agri/requirements-pipeline.txt docs/agri/requirements-backend.txt ./
 RUN pip install -r requirements-pipeline.txt -r requirements-backend.txt
+COPY docs/agri/requirements-explore.txt ./
+RUN pip install -r requirements-explore.txt
 
 COPY backend ./backend
 COPY core ./core

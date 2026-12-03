@@ -7,7 +7,7 @@ Canonical form (so that geometrically identical requests hash identically):
   4. Rotate each ring to start at its lexicographically smallest vertex, then close it.
   5. Sort holes and polygons; serialise with sorted keys and no whitespace.
 
-fingerprint = SHA256( canonical_geojson | baseline_date | target_date | crop_type )
+fingerprint = SHA256( canonical_geojson | baseline_date | target_date | crop_type [| chosen_scenes] )
 """
 from __future__ import annotations
 
@@ -87,9 +87,14 @@ def canonical_json(obj: Any) -> str:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
-def request_fingerprint(canonical_aoi: dict[str, Any], baseline: date, target: date, crop_type: str) -> str:
-    material = "|".join([canonical_json(canonical_aoi), baseline.isoformat(), target.isoformat(),
-                         crop_type.strip().lower()])
+def request_fingerprint(canonical_aoi: dict[str, Any], baseline: date, target: date, crop_type: str,
+                        scenes: dict[str, dict[str, str]] | None = None) -> str:
+    """Images chosen in Explore are part of the request, so they're added when there are any. Requests without them
+    keep the fingerprints they always had."""
+    parts = [canonical_json(canonical_aoi), baseline.isoformat(), target.isoformat(), crop_type.strip().lower()]
+    if scenes:
+        parts.append(canonical_json(scenes))
+    material = "|".join(parts)
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 

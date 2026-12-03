@@ -115,10 +115,14 @@ function SaveForm({ explore, onBusy }: { explore: Explore; onBusy: (busy: boolea
         {croppable
           ? `Crops ${count} selected ${images} to your AOI, then saves the cropped ${images}, the AOI and its filters.`
           : `Saves the AOI, its filters and which ${count} ${images} you selected. A point has no outline to crop to, so the ${images} won't be stored.`}
-        {" "}It doesn&apos;t start an analysis.
-        {" "}{area?.type !== "Polygon" ? "A point can't be analysed."
-          : polygonAreaKm2(area) > MAX_KM2 ? `This AOI is too large to analyse: the limit is ${MAX_KM2} km².`
-            : "To start one, open the saved AOI and choose Run analysis."}
+        {" "}{area && explore.app.saveNote ? explore.app.saveNote(area) : (
+          <>
+            It doesn&apos;t start an analysis.
+            {" "}{area?.type !== "Polygon" ? "A point can't be analysed."
+              : polygonAreaKm2(area) > MAX_KM2 ? `This AOI is too large to analyse: the limit is ${MAX_KM2} km².`
+                : "To start one, open the saved AOI and choose Run analysis."}
+          </>
+        )}
       </p>
       {failed.length > 0 && (
         <Button variant="outline" onClick={() => {

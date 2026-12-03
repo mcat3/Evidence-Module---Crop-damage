@@ -1,15 +1,12 @@
 "use client";
 
-import { ArrowsDownUp, FunnelSimple, MagnifyingGlass } from "@phosphor-icons/react";
+import { FunnelSimple, MagnifyingGlass } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { useOfflineToast, useServiceStatus } from "@/components/AppStatus";
 import { Button, LoadFailed, Spinner } from "@/components/common";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import type { Basemap } from "@/lib/map/basemaps";
 import {
   DEFAULT_SORT, NO_FILTERS, aoiRows, filterAois, isTool, satelliteName, satelliteNames, showDay,
@@ -51,6 +48,7 @@ import ExplorePanel from "./explore/ExplorePanel";
 import ImageTabs from "./explore/ImageTabs";
 import { useExplore } from "./explore/useExplore";
 import IconButton from "@/components/workspace/IconButton";
+import SortMenu from "@/components/workspace/SortMenu";
 import LayerPanel, { DEFAULT_VECTORS } from "./LayerPanel";
 import type { DrawTool } from "./map/MapView";
 import Rail, { SECTIONS, type Section } from "./Rail";
@@ -65,28 +63,6 @@ const MapView = dynamic(() => import("./map/MapView"), {
 const RASTER_NAMES: Record<RasterLayer, string> = {
   rgb: "True-color RGB", false_color: "False-color SWIR", ndvi: "NDVI", landcover: "ML classification", none: "",
 };
-
-function SortMenu<T extends string>({ value, options, onChange }: {
-  value: T; options: Record<T, string>; onChange: (value: T) => void;
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" className="tool-button" aria-label={`Sort: ${options[value]}`} title="Sort">
-          <ArrowsDownUp aria-hidden />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuLabel className="text-xs">Sort by</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as T)}>
-          {Object.entries<string>(options).map(([id, label]) => (
-            <DropdownMenuRadioItem key={id} value={id} className="text-xs">{label}</DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
 
 const ANALYSIS_TOOLS: Tool[] = ["overview", "scenes", "visualization", "models"];
 const SAVED_TOOLS: Tool[] = ["overview", "scenes", "visualization", "models"];

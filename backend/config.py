@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     minio_secure: bool = False
     minio_buckets: str = "agriproof-rasters,agriproof-evidence"
     evidence_bucket: str = "agriproof-evidence"
+    # Explore's images cropped to parcels (backend/api/explore.py), under `explore/crops/`.
+    explore_bucket: str = "agriproof-rasters"
 
     # HMAC key for evidence package signatures. The default is a published dev key: packages
     # signed with it are tamper-evident against accidental edits only, and say so (key_id).

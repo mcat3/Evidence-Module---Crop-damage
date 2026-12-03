@@ -1,6 +1,6 @@
 import type { Geometry, Point, Polygon, Position } from "geojson";
 
-import { request, type JobSummary } from "./api";
+import { requestAt, type JobSummary } from "./api";
 import { isoDate, km2, polygonAreaKm2, shiftYears } from "./format";
 
 /** An area of interest in Explore. Circles are turned into polygons. */
@@ -69,6 +69,11 @@ export interface SavedArea {
   images: { satellite: string; id: string }[];
   created_at?: string;
   updated_at: string;
+  /** Agriculture only: the key its assessments are grouped by, its size, and its centre. */
+  aoi_key?: string;
+  area_ha?: number;
+  lat?: number;
+  lon?: number;
 }
 
 export interface SearchRequest {
@@ -83,46 +88,57 @@ export interface SearchRequest {
 
 export type AreaRequest = Omit<SavedArea, "id" | "created_at" | "updated_at">;
 
-const post = <T>(path: string, body: unknown, signal?: AbortSignal) => request<T>(`/explore${path}`, {
-  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal,
-});
+/**
+ * Explore's API. Mining's is at `/api/mining/explore`, and Agriculture's at `/api/agri/explore`, which offers only the
+ * satellites its assessment reads and snaps outlines the way its assessments do.
+ */
+export function createExploreApi(base: string) {
+  const request = <T>(path: string, init?: RequestInit) => requestAt<T>(base, path, init);
+  const post = <T>(path: string, body: unknown, signal?: AbortSignal) => request<T>(`/explore${path}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal,
+  });
+  const CROPS = `${base}/explore/crops`;
+  return {
+    satellites: () => request<Satellite[]>("/explore/satellites"),
+    search: (search: SearchRequest, signal: AbortSignal) =>
+      post<{ images: ExploreImage[]; truncated: boolean; checked: number }>("/search", search, signal),
+    /** With an area, each image also gets the link to its saved crop. */
+    images: async (images: ImageRef[], geometry?: Area) => {
+      const reply = await post<{ images: (ExploreImage & { crop?: string | null })[]; missing: string[] }>("/images", { images, geometry });
+      return {
+        missing: reply.missing,
+        images: reply.images.map(({ crop, ...image }): ExploreImage => (crop ? { ...image, cropUrl: `${CROPS}/${crop}` } : image)),
+      };
+    },
+    /** Crops an image to the area and stores the result, unless that's already been done. */
+    storeCrop: ({ satellite, id }: ImageRef, geometry: Area, signal: AbortSignal) =>
+      post<{ crop: string }>("/crops", { satellite, id, geometry }, signal),
+    /** The crop that saving would store, as a PNG. Nothing is stored. */
+    previewCrop: async ({ satellite, id }: ImageRef, geometry: Area, signal?: AbortSignal) => {
+      const reply = await fetch(`${CROPS}/preview`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ satellite, id, geometry }), signal,
+      });
+      if (reply.ok) return reply.blob();
+      const problem = await reply.json().catch(() => null) as { detail?: unknown } | null;
+      throw new Error(typeof problem?.detail === "string" ? problem.detail : "The image couldn't be cropped. Try again in a moment.");
+    },
+    areas: () => request<SavedArea[]>("/explore/areas"),
+    /** Every analysis with the same outline as this saved AOI, newest first. */
+    analyses: (id: string) => request<JobSummary[]>(`/explore/areas/${id}/analyses`),
+    deleteArea: (id: string) => request<null>(`/explore/areas/${id}`, { method: "DELETE" }),
+    /** Changes only the name. */
+    renameArea: (id: string, name: string) => request<SavedArea>(`/explore/areas/${id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
+    }),
+    saveArea: (id: string | null, area: AreaRequest) => post<SavedArea>(id ? `/areas/${id}` : "/areas", area),
+    /** Where a stored crop is. */
+    cropUrl: (key: string) => `${CROPS}/${key}`,
+  };
+}
 
-const CROPS = "/api/mining/explore/crops";
+export type ExploreApi = ReturnType<typeof createExploreApi>;
 
-export const exploreApi = {
-  satellites: () => request<Satellite[]>("/explore/satellites"),
-  search: (search: SearchRequest, signal: AbortSignal) =>
-    post<{ images: ExploreImage[]; truncated: boolean; checked: number }>("/search", search, signal),
-  /** With an area, each image also gets the link to its saved crop. */
-  images: async (images: ImageRef[], geometry?: Area) => {
-    const reply = await post<{ images: (ExploreImage & { crop?: string | null })[]; missing: string[] }>("/images", { images, geometry });
-    return {
-      missing: reply.missing,
-      images: reply.images.map(({ crop, ...image }): ExploreImage => (crop ? { ...image, cropUrl: `${CROPS}/${crop}` } : image)),
-    };
-  },
-  /** Crops an image to the area and stores the result, unless that's already been done. */
-  storeCrop: ({ satellite, id }: ImageRef, geometry: Area, signal: AbortSignal) =>
-    post<{ crop: string }>("/crops", { satellite, id, geometry }, signal),
-  /** The crop that saving would store, as a PNG. Nothing is stored. */
-  previewCrop: async ({ satellite, id }: ImageRef, geometry: Area, signal?: AbortSignal) => {
-    const reply = await fetch(`${CROPS}/preview`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ satellite, id, geometry }), signal,
-    });
-    if (reply.ok) return reply.blob();
-    const problem = await reply.json().catch(() => null) as { detail?: unknown } | null;
-    throw new Error(typeof problem?.detail === "string" ? problem.detail : "The image couldn't be cropped. Try again in a moment.");
-  },
-  areas: () => request<SavedArea[]>("/explore/areas"),
-  /** Every analysis with the same outline as this saved AOI, newest first. */
-  analyses: (id: string) => request<JobSummary[]>(`/explore/areas/${id}/analyses`),
-  deleteArea: (id: string) => request<null>(`/explore/areas/${id}`, { method: "DELETE" }),
-  /** Changes only the name. */
-  renameArea: (id: string, name: string) => request<SavedArea>(`/explore/areas/${id}`, {
-    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
-  }),
-  saveArea: (id: string | null, area: AreaRequest) => post<SavedArea>(id ? `/areas/${id}` : "/areas", area),
-};
+export const exploreApi = createExploreApi("/api/mining");
 
 /** Every Sentinel-2 image from the last 12 months, with any amount of cloud. */
 export function defaultFilters(): ExploreFilters {
@@ -212,9 +228,9 @@ export function saveFile(content: Blob, name: string) {
 }
 
 /** Saves the crop as a PNG, because JPGs can't be transparent outside the outline. Without an area, saves a JPG preview. */
-export async function exportImage(image: ExploreImage, area: Area | null) {
+export async function exportImage(image: ExploreImage, area: Area | null, api: ExploreApi = exploreApi) {
   if (area?.type === "Polygon" && !image.cropUrl) {
-    return saveFile(await exploreApi.previewCrop(image, area), `${image.id}_cropped.png`);
+    return saveFile(await api.previewCrop(image, area), `${image.id}_cropped.png`);
   }
   const response = await fetch(image.cropUrl ?? image.export);
   if (!response.ok) throw new Error("The image couldn't be downloaded. Try again in a moment.");

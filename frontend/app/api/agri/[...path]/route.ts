@@ -8,4 +8,4 @@ const proxy = createProxy("Agriculture", (path) => {
   return path.length === 1 && path[0] === "health" ? `${base}/health` : `${base}/api/v1/${path.join("/")}`;
 });
 
-export { proxy as GET, proxy as POST };
+export { proxy as DELETE, proxy as GET, proxy as PATCH, proxy as POST };

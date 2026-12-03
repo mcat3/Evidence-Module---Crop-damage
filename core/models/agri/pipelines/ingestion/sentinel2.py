@@ -79,13 +79,16 @@ class _S2Base(GEECompatibleStacIngestor):
         )
         return list(search.items())
 
+    def find_item(self, scene_id: str) -> Any | None:
+        return next(self._client().search(collections=[self.collection], ids=[scene_id], max_items=1).items(), None)
+
     def _radiometry(self, item: Any) -> Radiometry:
         """How to turn this image's file values into reflectance. Raises UnusableImage if that can't be known."""
         blue = item.assets[S2_BANDS["B02"][self.key_index]].href
         return find_radiometry(item.properties, self.catalog, blue)
 
     def select_scene(self, items: list[Any], aoi: AOI, grid: AnalysisGrid, when: date,
-                     **_: Any) -> Observation:
+                     chosen: bool = False, **_: Any) -> Observation:
         k = self.key_index
         # One candidate per acquisition date: overlapping MGRS tiles from the same overpass hold
         # the same pixels over the AOI, so keep the tile with the lowest tile-level cloud cover.
@@ -131,6 +134,13 @@ class _S2Base(GEECompatibleStacIngestor):
             return Observation(self.sensor, when, ReasonCode.ASSET_READ_FAILED,
                                f"SCL unreadable for all {len(items)} candidates via {self.source_api}",
                                meta={"candidates_evaluated": tried})
+        if chosen:
+            return Observation(
+                self.sensor, when, ReasonCode.CLOUD_OCCLUDED,
+                f"the chosen image {best[1].id} shows {best[0]:.0%} of the parcel clearly, below the "
+                f"{self.min_clear_fraction:.0%} required; no other image was used, because this one was chosen",
+                meta={"candidates_evaluated": tried, "best_clear_fraction": round(best[0], 4)},
+            )
         return Observation(
             self.sensor, when, ReasonCode.CLOUD_OCCLUDED,
             f"best AOI clear fraction {best[0]:.2f} ({best[1].id}) < required {self.min_clear_fraction:.2f} "
@@ -214,6 +224,12 @@ class PlanetaryComputerS2Ingestor(_S2Base):
 
     def _sign(self, item: Any) -> Any:
         return planetary_computer.sign(item)
+
+
+def chosen_s2_ingestor(**kwargs: Any) -> PlanetaryComputerS2Ingestor:
+    """Reads an image chosen in Explore. Explore lists Microsoft's catalogue, whose image IDs differ from Earth
+    Search's, so the chosen image is read from Microsoft's copy, and its processing version decides the offset."""
+    return PlanetaryComputerS2Ingestor(**kwargs)
 
 
 class FallbackS2Ingestor:

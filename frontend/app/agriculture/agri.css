@@ -89,5 +89,17 @@
   .integrity .hash { cursor: text; }
   .integrity .hash .mono { white-space: nowrap; }
   .download { width: 100%; text-align: left; }
+
+  /* ---------- Explore's images in a saved parcel, and chosen images in the evidence ---------- */
+  .chosen-crop {
+    display: block; width: 100%; max-width: 160px; aspect-ratio: 1; margin: 4px 0; border-radius: 4px; object-fit: contain;
+    background: var(--muted);
+  }
+  .runs-subhead { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 12px; line-height: 16px; font-weight: 500; }
+  .parcel-images { display: grid; gap: 8px; }
+  .parcel-images .index-pick { display: grid; gap: 6px; }
+  .crop-legend { display: grid; gap: 4px; font-size: 11px; line-height: 14px; color: var(--muted-foreground); }
+  .crop-legend .index-scale { height: 8px; border-radius: 2px; }
+  .crop-legend .index-ends { display: flex; justify-content: space-between; }
 }
 }

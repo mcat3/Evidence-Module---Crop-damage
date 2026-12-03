@@ -102,6 +102,38 @@ class GEECompatibleStacIngestor(ABC):
                                f"no {self.sensor} item in {start}..{end} via {self.source_api}")
         return self.select_scene(items, aoi, grid, when, **kwargs)
 
+    def find_item(self, scene_id: str) -> Any | None:
+        """The catalogue's entry for one image, or None if it isn't there."""
+        raise NotImplementedError
+
+    def observe_chosen(self, aoi: AOI, grid: AnalysisGrid, when: date, scene_id: str) -> Observation:
+        """Reads only the image the user chose in Explore. If it can't be used, the result says why, and no other image
+        is tried: a different one would no longer be the image they chose."""
+        try:
+            item = self.find_item(scene_id)
+        except Exception as exc:  # noqa: BLE001 - network/API failure is a reportable state
+            log.warning("%s lookup failed: %s", self.source_api, type(exc).__name__)
+            obs = Observation(self.sensor, when, ReasonCode.STAC_API_UNAVAILABLE,
+                              f"{self.source_api}: {type(exc).__name__} while looking up the chosen image {scene_id}")
+        else:
+            if item is None:
+                obs = Observation(self.sensor, when, ReasonCode.CHOSEN_SCENE_UNAVAILABLE,
+                                  f"the chosen image {scene_id} is no longer in {self.source_api}")
+            elif getattr(item, "geometry", None) and not _covers(item.geometry, aoi):
+                obs = Observation(self.sensor, when, ReasonCode.CHOSEN_SCENE_UNAVAILABLE,
+                                  f"the chosen image {scene_id} doesn't cover the parcel")
+            else:
+                obs = self.select_scene([item], aoi, grid, when, chosen=True)
+        obs.meta["selection"] = "chosen"
+        obs.meta.setdefault("chosen_scene_id", scene_id)
+        return obs
+
+
+def _covers(footprint: dict[str, Any], aoi: AOI) -> bool:
+    from shapely.geometry import shape
+
+    return shape(footprint).intersects(aoi.geom_wgs84)
+
 
 def read_to_grid(href: str, grid: AnalysisGrid, resampling: Resampling = Resampling.bilinear,
                  scale: float = 1.0, offset: float = 0.0) -> np.ndarray:

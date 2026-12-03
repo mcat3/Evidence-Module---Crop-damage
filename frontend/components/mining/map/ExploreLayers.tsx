@@ -87,7 +87,7 @@ function CroppedImage({ map, id, image, url, area, visible }: {
 }
 
 /** The image's crop if it has one, otherwise its full tiles. */
-function MapImage({ area, ...props }: { map: MapLibreMap; id: string; image: ExploreImage; area: Area | null; visible: boolean }) {
+export function MapImage({ area, ...props }: { map: MapLibreMap; id: string; image: ExploreImage; area: Area | null; visible: boolean }) {
   return area && props.image.cropUrl
     ? <CroppedImage {...props} area={area} url={props.image.cropUrl} /> : <ImageTiles {...props} />;
 }

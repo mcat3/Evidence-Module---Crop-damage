@@ -1,0 +1,3 @@
+# Agriculture Explore (backend/api/explore.py), which reuses Mining's cropper and index drawing. A separate file and
+# image layer, so adding it didn't reinstall everything in requirements-pipeline/backend.txt.
+pillow>=10.0

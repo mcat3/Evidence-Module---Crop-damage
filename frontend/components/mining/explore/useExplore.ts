@@ -3,9 +3,10 @@
 import type { Geometry } from "geojson";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import type { DrawTool } from "@/components/map/useDrawing";
 import {
   DEFAULT_FREQUENCY_DAYS, defaultFilters, exploreApi, extentPolygon, filterRequest, hasMoved, imageKey,
-  type Area, type ExploreFilters, type ExploreImage, type ImageSort, type MapExtent, type SavedArea, type Satellite,
+  type Area, type ExploreApi, type ExploreFilters, type ExploreImage, type ImageSort, type MapExtent, type SavedArea, type Satellite,
   type SearchRequest,
 } from "@/lib/mining/explore";
 import { notify } from "@/lib/notify";
@@ -37,6 +38,17 @@ export class CropError extends Error {
   }
 }
 
+/** What differs between the apps' Explore. Keep each one a constant, so effects don't restart. */
+export interface ExploreApp {
+  api: ExploreApi;
+  /** The drawing tools offered, in order. */
+  tools: Exclude<DrawTool, "off">[];
+  /** What the save form says about what can be done with the saved area. Mining's is the default. */
+  saveNote?: (area: Area) => string;
+}
+
+export const MINING_EXPLORE: ExploreApp = { api: exploreApi, tools: ["rectangle", "circle", "point", "polygon"] };
+
 /** Waits for changes to stop, such as while the cloud slider is moving. */
 const SEARCH_DELAY_MS = 500;
 
@@ -44,7 +56,8 @@ const SEARCH_DELAY_MS = 500;
  * Everything Explore remembers. It doesn't search until it's opened (`active`). `listing` is the AOIs page, which also needs
  * the saved areas and satellite names. Those come from our own API.
  */
-export function useExplore(active: boolean, listing: boolean, onOpenAoi: (id: string) => void) {
+export function useExplore(active: boolean, listing: boolean, onOpenAoi: (id: string) => void, app: ExploreApp = MINING_EXPLORE) {
+  const { api } = app;
   /** For the Open AOI button on the "Saved" toast, which can be clicked long after this render. */
   const openAoi = useRef(onOpenAoi);
   useEffect(() => { openAoi.current = onOpenAoi; });
@@ -86,7 +99,7 @@ export function useExplore(active: boolean, listing: boolean, onOpenAoi: (id: st
       if (!controller.signal.aborted) setOutcome({ search, ...result });
     };
     const timer = setTimeout(() => {
-      exploreApi.search(search, controller.signal).then(
+      api.search(search, controller.signal).then(
         (reply) => finish({ ...reply, error: null }),
         (e: Error) => finish({ images: [], truncated: false, checked: 0, error: e.message }),
       );
@@ -95,14 +108,14 @@ export function useExplore(active: boolean, listing: boolean, onOpenAoi: (id: st
       clearTimeout(timer);
       controller.abort();
     };
-  }, [pending, search]);
+  }, [pending, search, api]);
 
   const needed = active || listing;
   useEffect(() => {
     if (!needed) return;
-    exploreApi.satellites().then(setSatellites).catch(() => undefined);
-    exploreApi.areas().then(setSavedAreas).catch(() => undefined);
-  }, [needed, active]);
+    api.satellites().then(setSatellites).catch(() => undefined);
+    api.areas().then(setSavedAreas).catch(() => undefined);
+  }, [needed, active, api]);
 
   const unsaved = !!area && saved?.contents !== contentsOf(filters, selected);
   useUnsavedWork("your unsaved AOI in Explore", unsaved);
@@ -115,7 +128,7 @@ export function useExplore(active: boolean, listing: boolean, onOpenAoi: (id: st
   useEffect(() => {
     if (!cropping || !current || !area) return;
     const controller = new AbortController();
-    exploreApi.previewCrop(current, area, controller.signal).then(
+    api.previewCrop(current, area, controller.signal).then(
       (png) => { if (!controller.signal.aborted) setCrop({ image: current, area, url: URL.createObjectURL(png) }); },
       (e: Error) => {
         if (controller.signal.aborted) return;
@@ -124,7 +137,7 @@ export function useExplore(active: boolean, listing: boolean, onOpenAoi: (id: st
       },
     );
     return () => controller.abort();
-  }, [cropping, current, area]);
+  }, [cropping, current, area, api]);
   useEffect(() => () => { if (crop?.url) URL.revokeObjectURL(crop.url); }, [crop]);
   /** The image to draw. Never the full image when there is an AOI to crop it to. */
   const mapImage = useMemo<ExploreImage | null>(() => {
@@ -210,7 +223,7 @@ export function useExplore(active: boolean, listing: boolean, onOpenAoi: (id: st
       const work = async () => {
         while (next < selected.length && !signal.aborted) {
           const image = selected[next++];
-          await exploreApi.storeCrop(image, area, signal)
+          await api.storeCrop(image, area, signal)
             .catch((e: Error) => { failed.push({ image, reason: e.message }); });
           if (!signal.aborted) onProgress(++done);
         }
@@ -219,7 +232,7 @@ export function useExplore(active: boolean, listing: boolean, onOpenAoi: (id: st
       if (signal.aborted) return;
       if (failed.length) throw new CropError(failed, selected.length);
     }
-    const reply = await exploreApi.saveArea(saved?.id ?? null, {
+    const reply = await api.saveArea(saved?.id ?? null, {
       name, geometry: area, ...filterRequest(filters), images: selected.map(({ satellite, id }) => ({ satellite, id })),
     });
     setSavedAreas((all) => [reply, ...all.filter((other) => other.id !== reply.id)]);
@@ -237,7 +250,7 @@ export function useExplore(active: boolean, listing: boolean, onOpenAoi: (id: st
     const started = version.current;
     setOpening(target.id);
     try {
-      const { images, missing } = await exploreApi.images(target.images);
+      const { images, missing } = await api.images(target.images);
       if (version.current !== started) return;
       createArea(target.geometry, true);
       const savedFilters: ExploreFilters = {
@@ -275,7 +288,7 @@ export function useExplore(active: boolean, listing: boolean, onOpenAoi: (id: st
   };
 
   return {
-    satellites, savedAreas, forget, renamed, filters, changeFilters, sort, setSort, tab, setTab, dialog, setDialog,
+    app, api, satellites, savedAreas, forget, renamed, filters, changeFilters, sort, setSort, tab, setTab, dialog, setDialog,
     area, createArea, discard, makeRoom, unsaved, saved, save, open, opening, selected, choose, remove, current, setCurrent, mapImage, cropping, croppable,
     focus, setFocus,
     images: found?.images ?? [], truncated: found?.truncated ?? false, checked: found?.checked ?? 0, error: found?.error ?? null, pending,
