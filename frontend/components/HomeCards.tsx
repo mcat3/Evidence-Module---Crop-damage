@@ -14,7 +14,7 @@ function AppCard({ app, title, product, children }: {
         <ServiceStatusDot status={status} />
       </div>
       <p className="text-copy-14 text-secondary-tone">{children}</p>
-      <ButtonLink href={app === "agri" ? "/agriculture" : "/mining"}>Open {product}</ButtonLink>
+      <ButtonLink href={app === "agri" ? "/agriculture?explore=1" : "/mining?explore=1"}>Open {product}</ButtonLink>
     </section>
   );
 }

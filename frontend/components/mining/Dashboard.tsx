@@ -103,7 +103,7 @@ interface Visit {
 
 function aoiUrl(kind: AoiKind | null, id?: string, tool?: Tool | null) {
   const url = new URL(window.location.href);
-  for (const name of ["job", "aoi", "tool", "demo"]) url.searchParams.delete(name);
+  for (const name of ["job", "aoi", "tool", "demo", "explore"]) url.searchParams.delete(name);
   if (kind && id) url.searchParams.set(kind === "analysis" ? "job" : "aoi", id);
   if (kind && tool) url.searchParams.set("tool", tool);
   return url;
@@ -201,7 +201,11 @@ export default function Dashboard() {
       setOpened(null);
       void refreshJobs();
     }
-    if (push) setUrl(aoiUrl(null), "pushState");
+    if (push) {
+      const url = aoiUrl(null);
+      if (next === "explore") url.searchParams.set("explore", "1");
+      setUrl(url, "pushState");
+    }
   }, [refreshJobs]);
 
   const enter = useCallback((kind: AoiKind, id: string, { tool: wanted = "scenes", push = true }: Visit) => {
@@ -283,7 +287,7 @@ export default function Dashboard() {
   const openAoi = useCallback((kind: AoiKind, id: string, options: Visit = {}) => (kind === "saved" ? openSaved(id, options)
     : load("Loading analysis…", () => api.job(id), (next) => show(next, options))), [load, show, openSaved]);
 
-  /** Opens whatever the address says: an analysis, a saved AOI, the demo or the AOIs page. */
+  /** Opens whatever the address says: an analysis, a saved AOI, the demo, Explore or the AOIs page. */
   const followUrl = useCallback(() => {
     const params = new URLSearchParams(window.location.search);
     const [id, areaId, wanted] = [params.get("job"), params.get("aoi"), params.get("tool")];
@@ -294,6 +298,7 @@ export default function Dashboard() {
     if (id) void openAoi("analysis", id, options);
     else if (areaId) void openAoi("saved", areaId, options);
     else if (params.has("demo")) void loadDemo(options);
+    else if (params.get("explore") === "1") goTo("explore", false);
     else goTo("aois", false);
   }, [openAoi, loadDemo, goTo]);
 
