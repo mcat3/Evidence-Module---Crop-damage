@@ -203,7 +203,7 @@ test("Export A4 previews the evidence and prints only the sheet", async ({ page 
   const job = await loadBeed(page);
   await page.getByRole("button", { name: "Export A4 (PDF)" }).click();
   const sheet = page.getByRole("dialog", { name: "Export preview" });
-  await expect(sheet.locator(".agri-app.a4-sheet")).toContainText("Crop-loss evidence");
+  await expect(sheet.locator(".agri-app.a4-sheet")).toContainText("Crop loss");
   await expect(sheet.locator(".a4-sheet")).toContainText(job);
   await expect(sheet.locator(".a4-sheet .feature-row")).toHaveCount(17);
   await expect(sheet).toContainText(/about \d+ pages?/);

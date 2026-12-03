@@ -76,7 +76,7 @@ export default function ResultsSidebar({ name, run, evidence, takeFocus, layers,
         {(run.status === "COMPLETED" || run.status === "FAILED") && <RunTelemetry key={run.job_id} run={run} />}
       </div>
       {envelope && exportAt && (
-        <ExportSheet scope="agri-app" stamp="Crop-loss evidence" reference={`Job ${run.job_id}`} title={name}
+        <ExportSheet scope="agri-app" stamp="Crop loss" reference={`Job ${run.job_id}`} title={name}
           subtitle={`${CROP_LABELS[run.crop_type] ?? run.crop_type} · ${dates(run)}`} at={exportAt} onClose={() => setExportAt(null)}>
           <EvidenceReport envelope={envelope} printed />
         </ExportSheet>

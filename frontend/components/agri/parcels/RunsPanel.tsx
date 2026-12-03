@@ -26,7 +26,7 @@ export default function RunsPanel({ parcel, menu, response, images, onMap, chose
   const { runs } = parcel;
   return (
     <section className="section" aria-label="Assessments">
-      <p className="runs-model"><span className="sr-only">Model: </span>Crop-loss evidence</p>
+      <p className="runs-model"><span className="sr-only">Model: </span>Crop loss</p>
       <div className="explore-area runs-head">
         <span>
           <span className="runs-name"><h2 title={parcel.name}>{parcel.name}</h2>{menu}</span>
