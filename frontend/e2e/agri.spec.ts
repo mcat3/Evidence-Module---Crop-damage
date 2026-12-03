@@ -61,8 +61,8 @@ test("the Beed demo shows all the evidence and its warnings", async ({ page }) =
   // The run on the map has a pin, and its card is chosen.
   await expect(page.locator(`[data-run="${job}"]`)).toHaveAttribute("aria-current", "true");
   await expect(page.locator(`[data-run="${job}"]`)).toHaveAttribute("aria-pressed", "true");
-  // The site header is gone: the icon strip has the app links, like Mining's.
-  await expect(page.locator(".site-header")).toHaveCount(0);
+  // There's no top bar: the icon strip has the app links, like Mining's.
+  await expect(page.getByRole("banner")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Agriculture" })).toHaveAttribute("aria-current", "page");
 });
 

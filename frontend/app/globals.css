@@ -53,7 +53,6 @@
   --shadow-panel: 0 0 0 1px var(--border), 0 1px 1px rgb(0 0 0 / 0.04), 0 2px 8px rgb(0 0 0 / 0.04), 0 3px 17px rgb(0 0 0 / 0.04);
   --shadow-control: 0 1px 1px rgb(0 0 0 / 0.06), 0 2px 6px rgb(0 0 0 / 0.08);
   --font-mono-stack: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --site-header-h: 49px;
 }
 
 @theme inline {
@@ -141,21 +140,8 @@
   .material { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-  /* ---------- site header (home and agriculture; mining has its own icon strip) ---------- */
-  .site-header {
-    position: sticky; top: 0; z-index: 40;
-    display: flex; align-items: center; gap: 20px;
-    height: var(--site-header-h); padding: 0 18px;
-    background: var(--background); border-bottom: 1px solid var(--border);
-  }
-  .site-name { font-size: 14px; font-weight: 600; }
-  .site-nav { display: flex; align-self: stretch; gap: 4px; }
-  .site-nav a { display: flex; align-items: center; padding: 0 10px; color: var(--muted-foreground); border-bottom: 2px solid transparent; }
-  .site-nav a:hover { color: var(--foreground); }
-  .site-nav a[aria-current="page"] { color: var(--foreground); font-weight: 500; border-bottom-color: var(--primary); }
-
-  /* ---------- home ---------- */
-  .home { max-width: 960px; margin: 0 auto; padding: 64px 20px; display: grid; gap: 32px; }
+  /* ---------- home: no top bar, and it fills the window's height; the width stays 960px (the user's choices, 2026-12-03) ---------- */
+  .home { max-width: 960px; min-height: 100dvh; margin: 0 auto; padding: 120px 20px 64px; display: grid; align-content: start; gap: 32px; }
   .home-intro { display: grid; gap: 8px; max-width: 620px; }
   .home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
   .home-card { display: flex; flex-direction: column; gap: 14px; padding: 24px; }
@@ -164,8 +150,7 @@
   .home-card a { align-self: flex-start; }
 
   @media (max-width: 640px) {
-    .site-header { padding: 0 14px; gap: 12px; }
-    .home { padding: 32px 16px; }
+    .home { padding: 56px 16px 32px; }
   }
 }
 

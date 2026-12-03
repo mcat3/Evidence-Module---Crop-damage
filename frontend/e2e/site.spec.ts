@@ -1,9 +1,17 @@
 import { expect, layersOn, overflowsSideways, test } from "./helpers";
 
-test("home shows both apps online and the menu switches between them", async ({ page }) => {
+test("home shows both apps online, and the icon strip switches between them", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".home-card").getByRole("img", { name: "Online", exact: true })).toHaveCount(2);
   await expect(page.locator(".home-card").getByText("Online", { exact: true })).toHaveCount(0); // only the light (the user's choice)
+  // No top bar: the page fills the window's height, and its width stays 960px (the user's choices).
+  await expect(page.getByRole("banner")).toHaveCount(0);
+  const [home, view] = [await page.locator(".home").boundingBox(), page.viewportSize()!];
+  expect(home?.y).toBe(0);
+  expect(home?.height).toBeGreaterThanOrEqual(view.height);
+  expect(home?.width).toBe(Math.min(960, view.width));
+  await page.locator(".home-card").getByRole("link", { name: "Agriculture Reports", exact: true }).click();
+  await expect(page).toHaveURL(/\/agriculture\?explore=1$/);
   const menu = page.getByRole("navigation", { name: "Apps" });
   await menu.getByRole("link", { name: "Agriculture" }).click();
   await expect(page).toHaveURL(/\/agriculture$/);
