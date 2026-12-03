@@ -101,10 +101,16 @@ export function Badge({ tone = "neutral", strong, icon, className, children, ...
 }
 
 /** Coloured dot that always has a text label, so colour is never the only signal. */
-export function StatusDot({ tone, label, title }: { tone: Tone; label: string; title?: string }) {
+export function StatusDot({ tone, label, title, hideLabel }: {
+  tone: Tone; label: string; title?: string;
+  /** Shows only the dot. The label is still its accessible name. */
+  hideLabel?: boolean;
+}) {
+  const dot = cn("size-2 shrink-0 rounded-full", tone === "neutral" ? "bg-input" : STRONG[tone]);
+  if (hideLabel) return <span role="img" aria-label={label} title={title} className={cn("status inline-block", dot)} />;
   return (
     <span className="status inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground" title={title}>
-      <span className={cn("size-2 shrink-0 rounded-full", tone === "neutral" ? "bg-input" : STRONG[tone])} aria-hidden />
+      <span className={dot} aria-hidden />
       {label}
     </span>
   );

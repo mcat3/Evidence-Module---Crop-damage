@@ -2,7 +2,8 @@ import { expect, layersOn, overflowsSideways, test } from "./helpers";
 
 test("home shows both apps online and the menu switches between them", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".home-card").getByText("Online", { exact: true })).toHaveCount(2);
+  await expect(page.locator(".home-card").getByRole("img", { name: "Online", exact: true })).toHaveCount(2);
+  await expect(page.locator(".home-card").getByText("Online", { exact: true })).toHaveCount(0); // only the light (the user's choice)
   const menu = page.getByRole("navigation", { name: "Apps" });
   await menu.getByRole("link", { name: "Agriculture" }).click();
   await expect(page).toHaveURL(/\/agriculture$/);
@@ -79,8 +80,8 @@ for (const [off, on] of [[APPS.agri, APPS.mining], [APPS.mining, APPS.agri]] as 
       route.fulfill({ status: 502, json: { detail: `${off[2]} API is offline`, offline: true } }));
     await page.goto("/");
     const card = (app: string) => page.locator(`section[aria-labelledby="${app}-title"]`);
-    await expect(card(off[0]).getByText("Offline", { exact: true })).toBeVisible();
-    await expect(card(on[0]).getByText("Online", { exact: true })).toBeVisible();
+    await expect(card(off[0]).getByRole("img", { name: "Offline", exact: true })).toBeVisible();
+    await expect(card(on[0]).getByRole("img", { name: "Online", exact: true })).toBeVisible();
     await page.goto(off[1]);
     await expect(page.getByText(`The ${off[2]} app is offline.`)).toBeVisible();
     await page.goto(on[1]);

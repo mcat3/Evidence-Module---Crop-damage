@@ -15,7 +15,7 @@ export interface ServiceStatus {
 const LOOK: Record<ServiceStatus["state"], { tone: Tone; label: string }> = {
   checking: { tone: "neutral", label: "Checking…" },
   online: { tone: "success", label: "Online" },
-  degraded: { tone: "warning", label: "Degraded" },
+  degraded: { tone: "danger", label: "Degraded" }, // the home page shows only green or red (the user's choice)
   offline: { tone: "danger", label: "Offline" },
 };
 
@@ -72,5 +72,6 @@ export function useOfflineToast(status: ServiceStatus, app: string, command: str
 
 export function ServiceStatusDot({ status }: { status: ServiceStatus }) {
   const { tone, label } = LOOK[status.state];
-  return <StatusDot tone={tone} label={label} title={status.detail || undefined} />;
+  // Only the light is shown; its name is read out and appears on hover, with any details.
+  return <StatusDot tone={tone} label={label} title={[label, status.detail].filter(Boolean).join("\n")} hideLabel />;
 }
