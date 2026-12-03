@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/common";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { AoiKind } from "@/lib/mining/aois";
+import { useToast } from "@/lib/notify";
 
 export interface DeleteTarget {
   kind: AoiKind;
@@ -28,6 +29,7 @@ export default function DeleteAoiDialog({ target, onClose, onDelete }: {
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useToast(error); // the dialog stays open, so it can be tried again
 
   const close = () => {
     if (busy) return;
@@ -54,7 +56,6 @@ export default function DeleteAoiDialog({ target, onClose, onDelete }: {
         {target && (
           <DialogDescription className="text-xs">{ABOUT[target.kind]} This can&apos;t be undone.</DialogDescription>
         )}
-        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={close} disabled={busy}>Cancel</Button>
           <Button variant="destructive" icon={<Trash aria-hidden />} loading={busy} onClick={() => void confirm()}>Delete</Button>

@@ -3,7 +3,7 @@
 import { Function, Info, MagnifyingGlass, Palette, TextAa, Waveform } from "@phosphor-icons/react";
 import { useState } from "react";
 
-import { Button, Note, Spinner } from "@/components/common";
+import { LoadFailed, Spinner } from "@/components/common";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import Fact from "@/components/workspace/Fact";
 import ImageCard from "@/components/workspace/ImageCard";
@@ -66,9 +66,7 @@ export default function Visualization({ list, error, onRetry, source, unavailabl
   const [search, setSearch] = useState("");
   if (unavailable || !source) return <p className="muted">{unavailable}</p>;
   if (error) {
-    return (
-      <Note tone="danger" role="alert" action={<Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>}>{error}</Note>
-    );
+    return <LoadFailed what="The indices couldn't be loaded." error={error} onRetry={onRetry} />;
   }
   if (!list) return <p className="muted index-busy" role="status"><Spinner /> Loading indices…</p>;
 

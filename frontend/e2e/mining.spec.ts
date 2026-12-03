@@ -794,7 +794,7 @@ test("an AOI saved in Explore opens with its images, and can be edited there", a
   await expect(page).toHaveURL(/\?aoi=area-1&tool=scenes$/);
   const scenes = panel(page).locator(".scene-row");
   await expect(scenes).toHaveCount(2);
-  await expect(panel(page)).toContainText("No longer in the catalogue: GONE.");
+  await expect(toasts(page).getByRole("status")).toContainText("No longer in the catalogue: GONE.");
   await expect(resultsPanel(page)).toHaveCount(0); // no layers either
   await expect.poll(async () => (await imagesOn(map(page))).join()).toContain("item=NEW");
   await scenes.nth(1).getByRole("button", { name: /^Show/ }).click();
@@ -1125,7 +1125,7 @@ test("Analysis can analyse a saved AOI without drawing it again", async ({ page 
   await chooseDate(page, form, "Baseline date", "2024-11-20");
   await expect(form).toBeVisible();
   await form.getByRole("button", { name: "Run analysis" }).click();
-  await expect(form.getByRole("alert")).toHaveText("stand-in problem");
+  await expect(toasts(page).getByRole("alert")).toHaveText("stand-in problem");
   await expect(dateButton(form, "Baseline date")).toHaveText("20 Nov 2024"); // nothing is lost
   await form.getByRole("button", { name: "Run analysis" }).click();
   await expect(page).toHaveURL(/\?job=new-job/);
@@ -1150,7 +1150,7 @@ test("an analysis can be run again on the same area, starting with its own dates
   await expect(form.getByLabel("Site name")).toHaveValue(job.site_name);
   await form.getByLabel("Compare with a baseline date").uncheck();
   await form.getByRole("button", { name: "Run analysis" }).click();
-  await expect(form.getByRole("alert")).toBeVisible();
+  await expect(toasts(page).getByRole("alert")).toBeVisible();
   expect(sent).toEqual([{
     aoi_geojson: job.aoi_geojson, site_name: job.site_name, baseline_date: null, target_date: job.target_date, model_id: "mining-activity",
   }]);
@@ -1165,7 +1165,7 @@ test("an analysis is only sent once, and its reply doesn't move the user if they
   const form = analysisForm(page);
   const submit = form.getByRole("button", { name: "Run analysis" });
   await submit.click();
-  await expect(form.getByRole("alert")).toBeVisible();
+  await expect(toasts(page).getByRole("alert")).toBeVisible();
   await submit.click();
   await expect(submit).toHaveAttribute("aria-busy", "true");
   await submit.click({ force: true }); // Playwright would wait for it to be ready
@@ -1366,7 +1366,7 @@ test("a saved AOI has a card for each run, and each opens its own results beside
 
   await runCard(page, "Broken").click();
   await expect(results).toContainText("This analysis failed, so it has no results.");
-  await expect(results).toContainText("stand-in failure");
+  await expect(toasts(page).getByRole("alert")).toContainText("This analysis failed, so it has no results. stand-in failure");
 
   await runCard(page, "Newest").click();
   await results.getByRole("button", { name: "Show on map" }).click();
@@ -1414,7 +1414,10 @@ test("an area that hasn't been analysed says so, and errors never look like that
     reply === "fail" ? route.fulfill({ status: 503, json: { detail: "stand-in problem" } })
       : route.fulfill({ json: reply === "one" ? [summary("Newest")] : [] })));
   await page.locator(".aoi-open", { hasText: "North pit" }).click();
-  await expect(runsPanel(page).getByRole("alert")).toContainText("This area's analyses couldn't be loaded. stand-in problem");
+  await expect(toasts(page).getByRole("alert")).toContainText("This area's analyses couldn't be loaded. stand-in problem");
+  await expect(runsPanel(page).getByTestId("load-failed")).toBeVisible();
+  // It's only a toast: the bell's log doesn't keep it.
+  await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
   await expect(runsPanel(page)).not.toContainText("hasn't been analysed");
   reply = "empty";
   await runsPanel(page).getByRole("button", { name: "Try again" }).click();
@@ -1427,7 +1430,7 @@ test("an area that hasn't been analysed says so, and errors never look like that
     broken ? route.fulfill({ status: 503, json: { detail: "stand-in problem" } }) : route.fallback()));
   await page.reload();
   await runCards(page).click();
-  await expect(resultsPanel(page).getByRole("alert")).toContainText("These results couldn't be loaded. stand-in problem");
+  await expect(toasts(page).getByRole("alert")).toContainText("These results couldn't be loaded. stand-in problem");
   broken = false;
   await resultsPanel(page).getByRole("button", { name: "Try again" }).click();
   await expect(kpi(page, "Pit area change")).toContainText("+12.3");
@@ -1726,7 +1729,7 @@ test("a saved AOI still opens if its images can't be loaded, and can be tried ag
   await page.route("**/api/mining/explore/images", (route) => route.fulfill({ status: 502, json: { detail: "stand-in image error" } }));
   await page.goto("/mining?aoi=area-1&tool=report"); // saved AOIs have no report
   await expect(page).toHaveURL(/tool=scenes$/);
-  await expect(panel(page).getByRole("alert")).toContainText("stand-in image error");
+  await expect(toasts(page).getByRole("alert")).toContainText("This AOI's images couldn't be loaded. stand-in image error");
   await page.unroute("**/api/mining/explore/images");
   await page.route("**/api/mining/explore/images", (route) => route.fulfill({ json: { images: [savedImage("NEW", "2026-11-25T05:00:00Z")], missing: [] } }));
   await panel(page).getByRole("button", { name: "Try again" }).click();
@@ -1998,7 +2001,8 @@ test("a saved AOI can be renamed from the table or its sidebar, and an analysis 
   await expect(dialog.getByRole("button", { name: "Rename" })).toBeDisabled();
   await name.fill("  South pit ");
   await name.press("Enter");
-  await expect(dialog.getByRole("alert")).toContainText("stand-in failure"); // it stays open, so the problem is seen
+  await expect(toasts(page).getByRole("alert")).toContainText("stand-in failure");
+  await expect(dialog).toBeVisible(); // it stays open, so it can be tried again
   fail = false;
   await dialog.getByRole("button", { name: "Rename" }).click();
   await expect(dialog).toBeHidden();

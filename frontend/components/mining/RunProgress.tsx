@@ -1,6 +1,7 @@
 "use client";
 
-import { Badge, Button, Note, type Tone } from "@/components/common";
+import { Badge, Button, type Tone } from "@/components/common";
+import { useToast } from "@/lib/notify";
 import type { Job, JobState } from "@/lib/mining/api";
 import { modelOf, useModels } from "@/lib/mining/models";
 import { project, rowsOf, traced } from "@/lib/mining/telemetry";
@@ -21,6 +22,8 @@ export default function RunProgress({ run, onOpen, onDismiss }: { run: Job; onOp
   const failed = run.status === "FAILED";
   const { models } = useModels();
   const model = modelOf(run);
+  // The failed stage shows its own error, so it's only a toast for runs without telemetry.
+  useToast(failed && !run.telemetry?.steps.some((s) => s.error) && run.error);
   return (
     <section className="panel run" aria-label={`Analysis: ${run.site_name}`}>
       <header className="panel-head">
@@ -34,8 +37,6 @@ export default function RunProgress({ run, onOpen, onDismiss }: { run: Job; onOp
       ]} />
       <StageBar rows={rows} projection={projection} live={live} />
       <RunTrace rows={rows} telemetry={run.telemetry} />
-      {/* The failed stage shows its own error, so it's only repeated here for runs without telemetry. */}
-      {failed && !run.telemetry?.steps.some((s) => s.error) && <Note tone="danger" role="alert">{run.error}</Note>}
       {!live && (
         <div className="run-actions">
           {run.status === "SUCCESS" && <Button size="sm" onClick={onOpen}>Open results</Button>}

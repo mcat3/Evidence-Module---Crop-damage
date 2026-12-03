@@ -11,7 +11,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { dismiss, dismissAll, hideToast, markAllRead, useNotices, type Notice, type NoticeTone } from "@/lib/notify";
 
-/** How long a toast stays, unless the pointer or focus is on it. Errors stay longer. */
+/** How long a toast stays, unless the pointer or focus is on it, or it's sticky. Errors and warnings stay longer. */
 const SHOW_MS = 5_000;
 const SHOW_ERROR_MS = 10_000;
 /** More than this and the oldest toasts close; they're still in the log. */
@@ -30,13 +30,27 @@ function ToneIcon({ tone }: { tone: NoticeTone }) {
   return <Icon weight="fill" className={cn("mt-px size-4 flex-none", className)} role="img" aria-label={label} />;
 }
 
+/** The text, then any detail and command. */
+function Body({ notice }: { notice: Notice }) {
+  return (
+    <>
+      <p>{notice.text}</p>
+      {notice.detail && <p className="whitespace-pre-line text-muted-foreground">{notice.detail}</p>}
+      {notice.code && (
+        <code className="block rounded-sm bg-muted px-2 py-1.5 font-mono text-[11px]/[16px] select-all">{notice.code}</code>
+      )}
+    </>
+  );
+}
+
 function Toast({ notice }: { notice: Notice }) {
   const [paused, setPaused] = useState(false);
+  const { id, tone, sticky } = notice;
   useEffect(() => {
-    if (paused) return;
-    const timer = setTimeout(() => hideToast(notice.id), notice.tone === "danger" ? SHOW_ERROR_MS : SHOW_MS);
+    if (paused || sticky) return;
+    const timer = setTimeout(() => hideToast(id), tone === "danger" || tone === "warning" ? SHOW_ERROR_MS : SHOW_MS);
     return () => clearTimeout(timer);
-  }, [paused, notice.id, notice.tone]);
+  }, [paused, id, tone, sticky]);
 
   return (
     <li role={notice.tone === "danger" ? "alert" : "status"} data-tone={notice.tone}
@@ -45,7 +59,7 @@ function Toast({ notice }: { notice: Notice }) {
       onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
       <ToneIcon tone={notice.tone} />
       <div className="grid min-w-0 flex-1 gap-2 wrap-anywhere">
-        <p>{notice.text}</p>
+        <Body notice={notice} />
         {notice.action && (
           <Button variant="outline" size="sm" className="justify-self-start"
             onClick={() => { hideToast(notice.id); notice.action!.run(); }}>
@@ -60,14 +74,17 @@ function Toast({ notice }: { notice: Notice }) {
   );
 }
 
-/** Toasts, at the bottom centre of every page, clear of the map's buttons. Each one is also kept in the notifications log. */
+/**
+ * Toasts, at the bottom centre of every page, clear of the map's buttons. Most are also kept in the notifications log.
+ * They're above dialogs, and clicking one doesn't close the dialog (see `data-toaster` in components/ui).
+ */
 export function Toaster() {
   const toasts = useNotices().filter((n) => n.toast);
   useEffect(() => {
     toasts.slice(MAX_TOASTS).forEach((n) => hideToast(n.id));
   }, [toasts]);
   return (
-    <section aria-label="Notifications" aria-live="polite"
+    <section aria-label="Notifications" aria-live="polite" data-toaster
       className="pointer-events-none fixed bottom-4 left-1/2 z-60 w-90 max-w-[calc(100vw-32px)] -translate-x-1/2">
       <ol className="flex flex-col-reverse gap-2">
         {toasts.slice(0, MAX_TOASTS).map((n) => <Toast key={n.id} notice={n} />)}
@@ -82,7 +99,7 @@ function LogItem({ notice, now, onAction }: { notice: Notice; now: number; onAct
     <li className="flex items-start gap-2.5 border-b py-3 pr-3 pl-4 text-xs last:border-b-0" data-tone={notice.tone}>
       <ToneIcon tone={notice.tone} />
       <div className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
-        <p>{notice.text}</p>
+        <Body notice={notice} />
         <time className="text-[11px]/[14px] text-muted-foreground" dateTime={new Date(notice.at).toISOString()}
           title={new Date(notice.at).toLocaleString("en-GB")}>
           {now - notice.at < 45_000 ? "Just now" : `${formatDistanceToNowStrict(notice.at)} ago`}
@@ -105,7 +122,7 @@ function LogItem({ notice, now, onAction }: { notice: Notice; now: number; onAct
  * where each one can be dismissed. Opening it counts them all as seen and closes the toasts.
  */
 export function NotificationsButton() {
-  const log = useNotices();
+  const log = useNotices().filter((n) => n.logged);
   const [open, setOpen] = useState(false);
   /** When the sheet was opened. Times are only worked out after a click (see CLAUDE.md). */
   const [now, setNow] = useState(0);

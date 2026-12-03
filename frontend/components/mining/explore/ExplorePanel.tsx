@@ -3,7 +3,7 @@
 import { UploadSimple } from "@phosphor-icons/react";
 import { useCallback, useMemo, useRef } from "react";
 
-import { Button, Note, Spinner } from "@/components/common";
+import { LoadFailed, Spinner } from "@/components/common";
 import { notify } from "@/lib/notify";
 import { areaSize, exportImage, imageKey, sortImages, type ExploreImage } from "@/lib/mining/explore";
 import IconButton from "@/components/workspace/IconButton";
@@ -98,9 +98,7 @@ export default function ExplorePanel({ explore, tool, onTool, onUpload }: {
           {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="image-skeleton" />)}
         </div>
       ) : tab === "all" && error ? (
-        <Note tone="danger" role="alert" action={<Button variant="outline" size="sm" onClick={explore.retry}>Try again</Button>}>
-          {error}
-        </Note>
+        <LoadFailed what="The images couldn't be loaded." error={error} onRetry={explore.retry} />
       ) : (
         <>
           <p className="job-count" role="status">

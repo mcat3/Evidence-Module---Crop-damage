@@ -3,7 +3,7 @@
 import { FilePdf, Stack, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 
-import { Button, Note, Spinner } from "@/components/common";
+import { LoadFailed, Spinner } from "@/components/common";
 import ExportSheet from "@/components/workspace/ExportSheet";
 import IconButton from "@/components/workspace/IconButton";
 import { showDay, showStarted } from "@/lib/dates";
@@ -68,11 +68,10 @@ export default function ResultsSidebar({ name, run, evidence, takeFocus, layers,
                 The evidence will appear here when it finishes.
               </p>
             </>
+          ) : evidence.kind === "error" && evidence.failed ? (
+            <LoadFailed what="This assessment failed, so it has no evidence." error={evidence.message} />
           ) : evidence.kind === "error" ? (
-            <Note tone="danger" role="alert"
-              action={evidence.failed ? undefined : <Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>}>
-              {evidence.failed ? "This assessment failed, so it has no evidence." : "This evidence couldn't be loaded."} {evidence.message}
-            </Note>
+            <LoadFailed what="This evidence couldn't be loaded." error={evidence.message} onRetry={onRetry} />
           ) : <p className="muted index-busy" role="status"><Spinner /> Loading evidence…</p>}
         {(run.status === "COMPLETED" || run.status === "FAILED") && <RunTelemetry key={run.job_id} run={run} />}
       </div>

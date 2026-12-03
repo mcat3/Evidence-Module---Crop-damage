@@ -4,7 +4,7 @@ import { Brain, Info, MagnifyingGlass, Planet, Tag, TextAa } from "@phosphor-ico
 import { useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Button, Note, Spinner } from "@/components/common";
+import { LoadFailed, Spinner } from "@/components/common";
 import { MAX_KM2 } from "@/lib/mining/analysis";
 import Fact from "@/components/workspace/Fact";
 import ImageCard from "@/components/workspace/ImageCard";
@@ -59,9 +59,7 @@ export default function ModelsPanel({ models, error, onRetry, picture, chosen, o
   const [search, setSearch] = useState("");
   if (!models) {
     return error ? (
-      <Note tone="danger" role="alert" action={<Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>}>
-        The models couldn&apos;t be loaded. {error}
-      </Note>
+      <LoadFailed what="The models couldn't be loaded." error={error} onRetry={onRetry} />
     ) : <p className="muted index-busy" role="status"><Spinner /> Loading models…</p>;
   }
   const found = searchModels(models, search);

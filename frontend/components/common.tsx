@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Select as UiSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider as UiSlider } from "@/components/ui/slider";
 import { Table as UiTable } from "@/components/ui/table";
+import { useToast } from "@/lib/notify";
 
 export function Spinner() {
   return <CircleNotch className="size-(--icon-sm) shrink-0 animate-spin" aria-hidden />;
@@ -116,6 +117,23 @@ const NOTE: Record<Tone, string> = {
   warning: "border-warning bg-warning-soft",
   danger: "border-destructive/40 bg-destructive-soft",
 };
+
+/**
+ * Something on the page that couldn't load, or a run that failed. The problem is an error toast, not kept in the
+ * notifications log; this quiet line stays in its place, with any "Try again", after the toast closes.
+ */
+export function LoadFailed({ what, error, onRetry }: {
+  /** What couldn't load, as a sentence, such as "These results couldn't be loaded." */
+  what: string; error?: string | null; onRetry?: () => void;
+}) {
+  useToast(error ? `${what} ${error}` : what, { action: onRetry && { label: "Try again", run: onRetry } });
+  return (
+    <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground" data-testid="load-failed">
+      <p className="min-w-0 wrap-anywhere">{what}</p>
+      {onRetry && <Button variant="outline" size="sm" className="flex-none" onClick={onRetry}>Try again</Button>}
+    </div>
+  );
+}
 
 /** Message box. It has no role by default: pass role="alert" or role="status" if it should be announced. */
 export function Note({ tone = "neutral", action, role, className, children, ...rest }:

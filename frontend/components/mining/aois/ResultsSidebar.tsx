@@ -3,7 +3,7 @@
 import { FilePdf, Stack, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 
-import { Button, Note, Spinner } from "@/components/common";
+import { Button, LoadFailed, Spinner } from "@/components/common";
 import type { Job, JobState } from "@/lib/mining/api";
 import IconButton from "@/components/workspace/IconButton";
 import RunReport from "../report/RunReport";
@@ -26,10 +26,9 @@ function Results({ run, onMap, onOpen }: { run: Job; onMap: boolean; onOpen: () 
       </div>
       {result ? <RunReport run={run} result={result} />
         : run.status === "FAILED" ? (
-        <>
-          <p className="muted">This analysis failed, so it has no results.</p>
-          {run.error && !onMap && <Note tone="danger">{run.error}</Note>}
-        </>
+        // On the map, its progress card already says why.
+        onMap ? <p className="muted">This analysis failed, so it has no results.</p>
+          : <LoadFailed what="This analysis failed, so it has no results." error={run.error} />
       ) : <p className="muted">The results will appear here when the analysis finishes.</p>}
       {run.telemetry && (run.status === "SUCCESS" || run.status === "FAILED") && <RunTelemetry run={run} />}
     </>
@@ -84,9 +83,7 @@ export default function ResultsSidebar({ id, status, job, takeFocus, layers, onO
       <div className="sidebar-body">
         {run ? <Results run={run} onMap={onMap} onOpen={onOpen} />
           : found.error ? (
-            <Note tone="danger" role="alert" action={<Button variant="outline" size="sm" onClick={found.retry}>Try again</Button>}>
-              These results couldn&apos;t be loaded. {found.error}
-            </Note>
+            <LoadFailed what="These results couldn't be loaded." error={found.error} onRetry={found.retry} />
           ) : <p className="muted index-busy" role="status"><Spinner /> Loading results…</p>}
       </div>
       {run && result && exportAt && <ExportSheet run={run} result={result} at={exportAt} onClose={() => setExportAt(null)} />}

@@ -1,7 +1,7 @@
 
 
 import { MagnifyingGlassPlus } from "@phosphor-icons/react";
-import { Button, Note, Spinner } from "@/components/common";
+import { Button, LoadFailed, Spinner } from "@/components/common";
 import RunCard from "./RunCard";
 import type { ReactNode } from "react";
 import type { Model } from "@/lib/mining/models";
@@ -47,9 +47,7 @@ export default function RunsPanel({ name, menu, size, model, modelName, list, on
       </div>
       {unavailable && <p className="muted">{unavailable}</p>}
       {error ? (
-        <Note tone="danger" role="alert" action={<Button variant="outline" size="sm" onClick={retry}>Try again</Button>}>
-          This area&apos;s analyses couldn&apos;t be loaded. {error}
-        </Note>
+        <LoadFailed what="This area's analyses couldn't be loaded." error={error} onRetry={retry} />
       ) : !runs ? <p className="muted index-busy" role="status"><Spinner /> Loading analyses…</p>
         : runs.length === 0 ? (
           !unavailable && <p className="muted">This exact area hasn&apos;t been analysed with {model?.name ?? "this model"} yet.</p>

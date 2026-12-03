@@ -3,11 +3,12 @@
 import { Check, Copy } from "@phosphor-icons/react";
 import { useRef, useState, type ReactNode } from "react";
 
-import { Button, Input, Note } from "@/components/common";
+import { Button, Input } from "@/components/common";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { MAX_KM2 } from "@/lib/mining/analysis";
 import { polygonAreaKm2 } from "@/lib/mining/format";
-import { areaCenter, areaGeoJSON, areaSize, imageDate, imageKey, measure, type Area, type ExploreImage } from "@/lib/mining/explore";
+import { useToast } from "@/lib/notify";
+import { areaCenter, areaGeoJSON, areaSize, imageDate, measure, type Area, type ExploreImage } from "@/lib/mining/explore";
 import { CropError, type Explore } from "./useExplore";
 
 export function CopyButton({ text, label }: { text: string; label: string }) {
@@ -100,6 +101,13 @@ function SaveForm({ explore, onBusy }: { explore: Explore; onBusy: (busy: boolea
   };
 
   const failed = error instanceof CropError ? error.failed : [];
+  // The problem is a toast. The dialog stays open, with a button to remove the images that couldn't be cropped.
+  useToast(error?.message, {
+    detail: failed.length ? [
+      ...failed.slice(0, 5).map(({ image, reason }) => `${imageDate(image)}: ${reason}`),
+      ...(failed.length > 5 ? [`And ${failed.length - 5} more.`] : []),
+    ].join("\n") : undefined,
+  });
   return (
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <Input label="Name" value={name} maxLength={200} required autoFocus disabled={busy} onChange={(e) => setName(e.target.value)} />
@@ -112,23 +120,13 @@ function SaveForm({ explore, onBusy }: { explore: Explore; onBusy: (busy: boolea
           : polygonAreaKm2(area) > MAX_KM2 ? `This AOI is too large to analyse: the limit is ${MAX_KM2} km².`
             : "To start one, open the saved AOI and choose Run analysis."}
       </p>
-      {error && (
-        <Note tone="danger" role="alert" action={failed.length > 0 && (
-          <Button variant="outline" size="sm" onClick={() => {
-            explore.remove(...failed.map(({ image }) => image));
-            setError(null);
-          }}>
-            Remove {failed.length === 1 ? "it" : "them"}
-          </Button>
-        )}>
-          {error.message}
-          {failed.length > 0 && (
-            <ul className="grid gap-1">
-              {failed.slice(0, 5).map(({ image, reason }) => <li key={imageKey(image)}>{imageDate(image)}: {reason}</li>)}
-              {failed.length > 5 && <li>And {failed.length - 5} more.</li>}
-            </ul>
-          )}
-        </Note>
+      {failed.length > 0 && (
+        <Button variant="outline" onClick={() => {
+          explore.remove(...failed.map(({ image }) => image));
+          setError(null);
+        }}>
+          Remove the {failed.length === 1 ? "image" : `${failed.length} images`} that couldn&apos;t be cropped
+        </Button>
       )}
       {busy && croppable && (
         <p className="text-xs" role="status">

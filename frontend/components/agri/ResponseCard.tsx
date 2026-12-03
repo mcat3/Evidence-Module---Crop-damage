@@ -5,6 +5,7 @@ import { Rows } from "@/components/workspace/report";
 import Tag from "@/components/workspace/Tag";
 import { errorMessage, type ApiResult, type AssessBody } from "@/lib/agri/api";
 import { fmt, signed } from "@/lib/agri/format";
+import { useToast } from "@/lib/notify";
 
 export interface AssessResponse extends ApiResult<AssessBody> {
   /** What the user did, such as "Assessment request". */
@@ -24,24 +25,17 @@ function outcome(body: AssessBody): string {
 
 /**
  * How the API answered a request, including duplicate detection. A compact card at the top of the runs sidebar, in the
- * results' black and white, with red only for a failure.
+ * results' black and white. A failure is an error toast instead, not kept in the notifications log.
  */
 export default function ResponseCard({ response: { status, body, context }, onClose }: {
   response: AssessResponse; onClose: () => void;
 }) {
+  const failed = status === 0 || status >= 400;
+  useToast(failed && `The request failed (${status ? `HTTP ${status}` : "no response"}).`, {
+    detail: failed ? `${context}\n${errorMessage(body)}` : undefined,
+  });
+  if (failed) return null;
   const close = <IconButton label="Dismiss" onClick={onClose}><X aria-hidden /></IconButton>;
-  if (status === 0 || status >= 400) {
-    return (
-      <section className="response" role="alert" aria-label="API response" data-testid="response" data-ok="false">
-        <header>
-          <Tag tone="bad">{status || "NO RESPONSE"} REQUEST FAILED</Tag>
-          {close}
-        </header>
-        <p className="muted">{context}</p>
-        <p>{errorMessage(body)}</p>
-      </section>
-    );
-  }
   const hit = body.deduplication_status === "OVERLAP_HIT";
   const match = body.match ?? body.superseded_match;
   const matchedFingerprint = body.evidence_package?.package.job.request_fingerprint;

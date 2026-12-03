@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button, Input } from "@/components/common";
+import { useToast } from "@/lib/notify";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 export interface RenameTarget {
@@ -40,6 +41,7 @@ function RenameForm({ target, onClose, onRename }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const trimmed = name.trim();
+  useToast(error); // the dialog stays open, so it can be tried again
 
   const submit = async () => {
     if (busy || !trimmed) return;
@@ -58,7 +60,6 @@ function RenameForm({ target, onClose, onRename }: {
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <Input label="Name" value={name} maxLength={200} required autoFocus disabled={busy}
         onFocus={(e) => e.currentTarget.select()} onChange={(e) => setName(e.target.value)} />
-      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
         <Button type="submit" loading={busy} disabled={!trimmed}>Rename</Button>

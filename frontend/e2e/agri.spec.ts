@@ -248,8 +248,9 @@ test("a drawn area is submitted with the form values", async ({ page }) => {
   await chooseDate(page, dialog(page), "Baseline date", "2023-08-01");
   await dialog(page).getByLabel("Force recompute").check();
   await dialog(page).getByRole("button", { name: "Run assessment" }).click();
-  await expect(response(page)).toContainText("422 REQUEST FAILED");
-  await expect(response(page)).toContainText("aoi: stand-in reply");
+  await expect(toasts(page).getByRole("alert")).toContainText("The request failed (HTTP 422).");
+  await expect(toasts(page).getByRole("alert")).toContainText("aoi: stand-in reply");
+  await expect(response(page)).toHaveCount(0); // a toast, not a card
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({
     crop_type: "cotton", baseline_date: "2023-08-01", target_date: "2023-09-15", force_recompute: true, aoi: { type: "Polygon" },
@@ -281,7 +282,7 @@ test("an open parcel can't be edited, but a copy of its outline can", async ({ p
   await page.mouse.move(x + 24, y + 24, { steps: 8 });
   await page.mouse.up();
   await runAssessment(page);
-  await expect(response(page)).toContainText("stand-in reply");
+  await expect(toasts(page).getByRole("alert")).toContainText("stand-in reply");
   const moved = sent[0].aoi.coordinates[0].filter(([lon, lat]) =>
     !ring.some(([a, b]) => Math.abs(a - lon) < 1e-6 && Math.abs(b - lat) < 1e-6));
   expect(moved.length).toBeGreaterThan(0);
@@ -300,7 +301,7 @@ test("areas with holes and precise coordinates can be edited, but can't cross th
   });
   const sent = await captureAssess(page);
   await page.goto("/agriculture?demo=beed"); // also sends the area, which the stand-in refuses, so it opens to be drawn
-  await expect(response(page)).toContainText("stand-in reply");
+  await expect(toasts(page).getByRole("alert")).toContainText("stand-in reply");
   await page.waitForTimeout(1000); // let the zoom animation finish
   await page.getByRole("button", { name: "Edit area" }).click();
   const corners = map(page).locator(".area-corner");

@@ -43,11 +43,17 @@ function SheetOverlay({
   )
 }
 
+/** A click on a toast isn't a click outside: the dialog stays open (see Toaster in components/Notifications.tsx). */
+function keepOpenForToasts(e: Event) {
+  if (e.target instanceof Element && e.target.closest("[data-toaster]")) e.preventDefault()
+}
+
 function SheetContent({
   className,
   children,
   side = "right",
   showCloseButton = true,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
@@ -71,6 +77,10 @@ function SheetContent({
           className
         )}
         {...props}
+        onInteractOutside={(e) => {
+          keepOpenForToasts(e)
+          onInteractOutside?.(e)
+        }}
       >
         {children}
         {showCloseButton && (

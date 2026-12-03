@@ -5,8 +5,8 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
-import { useServiceStatus } from "@/components/AppStatus";
-import { Button, Note, Spinner } from "@/components/common";
+import { useOfflineToast, useServiceStatus } from "@/components/AppStatus";
+import { Button, LoadFailed, Spinner } from "@/components/common";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -23,7 +23,7 @@ import {
 } from "@/lib/mining/explore";
 import { fixed } from "@/lib/mining/format";
 import { duration } from "@/lib/mining/telemetry";
-import { notify } from "@/lib/notify";
+import { notify, useToast } from "@/lib/notify";
 import type { RasterLayer, Role, VectorLayer } from "@/lib/mining/layers";
 import { MAX_UPLOAD_BYTES, parseAoi } from "@/lib/mining/upload";
 import { areaSource, indexUrl, jobSource, type SpectralIndex } from "@/lib/mining/visualize";
@@ -141,6 +141,7 @@ export default function Dashboard() {
   const [job, setJob] = useState<Job | null>(null);
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const status = useServiceStatus("mining");
+  useOfflineToast(status, "mining", "docker compose --profile mining up -d mining-api mining-worker");
   const [loading, setLoading] = useState<string | null>(null);
 
   const [section, setSection] = useState<Section>("aois");
@@ -148,6 +149,8 @@ export default function Dashboard() {
   const [opened, setOpened] = useState<AoiKind | null>(null);
   const [tool, setTool] = useState<Tool | null>("scenes");
   const [openArea, setOpenArea] = useState<OpenArea | null>(null);
+  const missing = openArea?.missing.join(", ");
+  useToast(missing && `No longer in the catalogue: ${missing}.`, { tone: "warning" });
   const [areaImage, setAreaImage] = useState<ExploreImage | null>(null);
   /** Which of the analysis's images has its details open. */
   const [sceneInfo, setSceneInfo] = useState<Role | null>(null);
@@ -496,13 +499,6 @@ export default function Dashboard() {
 
   const messages = (
     <>
-      {status.state === "offline" && (
-        <Note tone="warning" role="status">
-          <strong>The mining app is offline.</strong>
-          <p>Start it from the project folder, then wait a moment:</p>
-          <p><code>docker compose --profile mining up -d mining-api mining-worker</code></p>
-        </Note>
-      )}
       {/* Live progress is inline. Once settled it's a notification, except a failed run that's open shows why here. */}
       {run && (run.status === "PENDING" || run.status === "RUNNING"
         || (run.status === "FAILED" && showing === "analysis" && run.id === job?.id)) && (
@@ -623,14 +619,8 @@ export default function Dashboard() {
     scenes: (
       <>
         {openArea.error && (
-          <Note tone="danger" role="alert" action={(
-            <Button variant="outline" size="sm" onClick={() => void openSaved(openArea.area.id, { push: false })}>Try again</Button>
-          )}>
-            {openArea.error}
-          </Note>
-        )}
-        {openArea.missing.length > 0 && (
-          <Note tone="warning">No longer in the catalogue: {openArea.missing.join(", ")}.</Note>
+          <LoadFailed what="This AOI's images couldn't be loaded." error={openArea.error}
+            onRetry={() => void openSaved(openArea.area.id, { push: false })} />
         )}
         <Scenes shownKey={imageShown && imageKey(imageShown)} scenes={openArea.images.map((image) => ({
           key: imageKey(image), thumbnail: image.cropUrl ?? image.thumbnail, date: image.date, satellite: image.platform,

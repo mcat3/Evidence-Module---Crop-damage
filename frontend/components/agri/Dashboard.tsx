@@ -4,8 +4,8 @@ import { MapTrifold } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useServiceStatus } from "@/components/AppStatus";
-import { Button, Note, Spinner } from "@/components/common";
+import { useOfflineToast, useServiceStatus } from "@/components/AppStatus";
+import { Button, Spinner } from "@/components/common";
 import Rail, { type RailSection } from "@/components/workspace/Rail";
 import {
   api, errorMessage, type Aoi, type AssessRequest, type DemoCase, type JobRow, type PendingBody,
@@ -70,6 +70,7 @@ function addressOf(view: View, parcel: Parcel | null, jobId: string | null): str
  */
 export default function Dashboard() {
   const service = useServiceStatus("agri");
+  useOfflineToast(service, "agriculture", "docker compose up -d agri-api agri-worker");
   const [jobs, setJobs] = useState<JobRow[] | null>(null);
   const [view, setView] = useState<View>("parcels");
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -366,18 +367,6 @@ export default function Dashboard() {
     ? envelope?.package.evidence.pixel_level_damage ?? null : null;
   const responseCard = response && <ResponseCard response={response} onClose={() => setResponse(null)} />;
 
-  const messages = (
-    <>
-      {service.state === "offline" && (
-        <Note tone="warning" role="status">
-          <strong>The agriculture app is offline.</strong>
-          <p>Start it from the project folder, then wait a moment:</p>
-          <p><code>docker compose up -d agri-api agri-worker</code></p>
-        </Note>
-      )}
-    </>
-  );
-
   return (
     <main className="agri-app" data-sidebar={sidebarShown ? "open" : "closed"} data-results={resultsShown ? "open" : "closed"}
       data-layers={layersShown ? "open" : undefined} data-view={listing ? "aois" : "aoi"} data-mode={view}>
@@ -432,14 +421,13 @@ export default function Dashboard() {
         </div>
 
         <div id="section-parcels" role="tabpanel" aria-labelledby="tab-parcels" className={listing ? "aoi-page" : "aoi-view"}>
-          {listing ? (
+          {listing && (
             <>
               <ParcelToolbar search={search} onSearch={setSearch} onDraw={() => startDraw()} />
-              <div className="aoi-messages">{messages}</div>
               <ParcelTable parcels={searchParcels(parcels, search)} total={parcels.length} loading={jobs === null}
                 sort={sort} onSort={setSort} actions={actions} />
             </>
-          ) : <div className="aoi-messages">{messages}</div>}
+          )}
         </div>
         {busy && <div className="map-toast" role="status"><Spinner /> {busy}</div>}
       </div>

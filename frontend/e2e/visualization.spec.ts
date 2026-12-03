@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, imagesOn, layersOn, overflowsSideways, test } from "./helpers";
+import { expect, imagesOn, layersOn, overflowsSideways, test, toasts } from "./helpers";
 
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const AREA = { type: "Polygon", coordinates: [[[86.4, 23.7], [86.5, 23.7], [86.5, 23.8], [86.4, 23.8], [86.4, 23.7]]] };
@@ -180,10 +180,11 @@ test("progress and problems are shown, without a scale for an image that isn't t
   await expect(legend(page).locator(".index-scale")).toHaveCount(0);
   await expect(panel(page).getByRole("button", { name: "Download image shown" })).toHaveCount(0);
   release();
-  await expect(legend(page).getByRole("alert")).toHaveText("stand-in index error");
+  await expect(toasts(page).getByRole("alert")).toHaveText("stand-in index error");
+  await expect(legend(page).getByRole("status")).toHaveText("It couldn't be shown on the map.");
   await expect(legend(page).locator(".index-scale")).toHaveCount(0);
   await choose(page, "NDMI"); // the error goes with its index
-  await expect(legend(page).getByRole("alert")).toHaveCount(0);
+  await expect(toasts(page).getByRole("alert")).toHaveCount(0);
   await expect(legend(page).locator(".index-scale")).toBeVisible();
 });
 
@@ -191,7 +192,8 @@ test("the list can be loaded again if it fails", async ({ page }) => {
   await standIn(page);
   await page.route("**/visualize/indices", (route) => route.fulfill({ status: 503, json: { detail: "stand-in list error" } }));
   await openSaved(page);
-  await expect(panel(page).getByRole("alert")).toContainText("stand-in list error");
+  await expect(toasts(page).getByRole("alert")).toContainText("The indices couldn't be loaded. stand-in list error");
+  await expect(panel(page).getByTestId("load-failed")).toContainText("The indices couldn't be loaded.");
   await page.unroute("**/visualize/indices");
   await page.route("**/visualize/indices", (route) => route.fulfill({ json: LIST }));
   await panel(page).getByRole("button", { name: "Try again" }).click();

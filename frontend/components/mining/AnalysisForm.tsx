@@ -3,9 +3,10 @@
 import type { Polygon } from "geojson";
 import { useState } from "react";
 
-import { Button, Checkbox, Input, Note } from "@/components/common";
+import { Button, Checkbox, Input } from "@/components/common";
 import DatePicker from "@/components/DatePicker";
 import { todayIso } from "@/lib/dates";
+import { useToast } from "@/lib/notify";
 import { MAX_KM2, S2_START } from "@/lib/mining/analysis";
 import { api, type Job } from "@/lib/mining/api";
 import { fixed, polygonAreaKm2, shiftYears } from "@/lib/mining/format";
@@ -30,6 +31,7 @@ export default function AnalysisForm({ model, aoi, name: firstName, target: firs
   const limit = Math.min(MAX_KM2, model.max_area_km2 ?? MAX_KM2);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useToast(error); // the form stays open, so it can be sent again
 
   const km2 = polygonAreaKm2(aoi);
   const problems: string[] = [];
@@ -68,7 +70,6 @@ export default function AnalysisForm({ model, aoi, name: firstName, target: firs
         <DatePicker label="Target date" value={target} min={S2_START} onChange={setTarget} />
       </div>
       {problems.map((p) => <p key={p} className="text-xs text-destructive-ink">{p}</p>)}
-      {error && <Note tone="danger" role="alert">{error}</Note>}
       <Button type="submit" block loading={busy} disabled={problems.length > 0}>Run analysis</Button>
     </form>
   );

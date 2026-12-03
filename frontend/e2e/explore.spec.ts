@@ -686,15 +686,15 @@ test("if some images can't be cropped, nothing is saved until they're removed, a
   await dialog.getByRole("button", { name: "Save" }).click();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog.getByRole("status")).toHaveCount(0);
-  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(toasts(page).getByRole("alert")).toHaveCount(0);
   expect(saves).toBe(0);
 
   hold = false;
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("1 of 3 images couldn't be cropped, so the AOI wasn't saved.");
-  await expect(dialog.getByRole("alert")).toContainText("Oct 1, 2026: This image has no data inside your AOI.");
+  await expect(toasts(page).getByRole("alert")).toContainText("1 of 3 images couldn't be cropped, so the AOI wasn't saved.");
+  await expect(toasts(page).getByRole("alert")).toContainText("Oct 1, 2026: This image has no data inside your AOI.");
   expect(saves).toBe(0);
-  await dialog.getByRole("button", { name: "Remove it" }).click();
+  await dialog.getByRole("button", { name: "Remove the image that couldn't be cropped" }).click();
   await expect(dialog).toContainText("Crops 2 selected images");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(toasts(page).getByText("Saved “North pit”.")).toBeVisible();
@@ -747,7 +747,7 @@ test("a newly saved AOI can be opened straight away, then analysed", async ({ pa
   await expect(page).toHaveURL(/\?aoi=area-1&tool=scenes$/);
   await page.getByRole("button", { name: "Run analysis", exact: true }).click();
   await dialog.getByRole("button", { name: "Run analysis" }).click();
-  await expect(dialog.getByRole("alert")).toHaveText("stand-in");
+  await expect(toasts(page).getByRole("alert")).toHaveText("stand-in");
   expect(started).toEqual([expect.objectContaining({ site_name: "North pit", aoi_geojson: saved[0].geometry })]);
 });
 
@@ -771,7 +771,7 @@ test("an AOI is saved, Explore starts again, and the saved AOI can be updated", 
   await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
   await dialog.getByLabel("Name").fill("North pit");
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByRole("alert")).toHaveText("stand-in save error");
+  await expect(toasts(page).getByRole("alert")).toHaveText("stand-in save error");
   fail = false;
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toHaveCount(0);
@@ -839,7 +839,8 @@ test("loading, errors, no results and too many results are explained", async ({ 
   await choose(page, satellite(page), "Landsat 8-9");
   await expect(sidebar(page).locator(".image-skeleton")).toHaveCount(6);
   release();
-  await expect(sidebar(page).getByRole("alert")).toContainText("stand-in search error");
+  await expect(toasts(page).getByRole("alert")).toContainText("The images couldn't be loaded. stand-in search error");
+  await expect(sidebar(page).getByRole("alert")).toHaveCount(0); // a toast, not a box in the sidebar
 
   await page.route("**/api/mining/explore/search", (route) => route.fulfill({ json: { images: [], truncated: false } }));
   await sidebar(page).getByRole("button", { name: "Try again" }).click();

@@ -2,6 +2,7 @@
 
 import { X } from "@phosphor-icons/react";
 import { Spinner } from "@/components/common";
+import { useToast } from "@/lib/notify";
 import type { SpectralIndex } from "@/lib/mining/visualize";
 import IconButton from "@/components/workspace/IconButton";
 import type { ImageStatus } from "./useIndices";
@@ -14,6 +15,7 @@ export default function IndexLegend({ index, status, onClear }: {
   onClear: () => void;
 }) {
   const middle = index.low === -index.high;
+  useToast(status?.state === "failed" && status.message);
   return (
     <section className="index-legend" aria-label="Index on the map">
       <header>
@@ -34,8 +36,8 @@ export default function IndexLegend({ index, status, onClear }: {
       <div role="status">
         {status?.state === "loading" && <span className="index-busy"><Spinner /> Calculating {index.name}…</span>}
         {!status && "This image isn't from Sentinel-2, so it's in its usual colours."}
+        {status?.state === "failed" && <span className="muted">It couldn&apos;t be shown on the map.</span>}
       </div>
-      {status?.state === "failed" && <p role="alert">{status.message}</p>}
     </section>
   );
 }

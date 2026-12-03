@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { StatusDot, type Tone } from "@/components/common";
+import { notify, useToast } from "@/lib/notify";
 
 export interface ServiceStatus {
   /** checking: no answer yet · degraded: the API answered but a dependency is down · offline: no API */
@@ -50,6 +51,23 @@ export function useServiceStatus(app: "agri" | "mining"): ServiceStatus {
     };
   }, [app]);
   return status;
+}
+
+/**
+ * While the app's API is offline: a warning toast that stays until it's closed or the API is back, with the command
+ * that starts it. It isn't kept in the notifications log.
+ */
+export function useOfflineToast(status: ServiceStatus, app: string, command: string) {
+  useToast(status.state === "offline" && `The ${app} app is offline.`, {
+    tone: "warning", sticky: true, detail: "Start it from the project folder, then wait a moment:", code: command,
+    action: {
+      label: "Copy command",
+      run: () => navigator.clipboard.writeText(command).then(
+        () => notify({ tone: "success", text: "Command copied.", log: false }),
+        () => notify({ tone: "danger", text: "The browser didn't allow copying.", log: false }),
+      ),
+    },
+  });
 }
 
 export function ServiceStatusDot({ status }: { status: ServiceStatus }) {
