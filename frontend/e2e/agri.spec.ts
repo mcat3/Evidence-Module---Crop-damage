@@ -365,6 +365,70 @@ test("a slow reply cannot replace newer evidence", async ({ page }) => {
   await expect(evidence(page)).toHaveAttribute("data-job", job);
 });
 
+/** A stand-in job on its own outline, with the run telemetry `GET /jobs/{id}` would send. */
+function tracedJob(beed: Job, status: "RUNNING" | "COMPLETED", jobId: string) {
+  const row = { ...beed, job_id: jobId, aoi_key: `traced-${status}`, case_id: undefined, case_title: undefined, status, created_at: "2026-12-03T10:00:00Z" };
+  const step = (name: string, start: string, end: string | null, extra = {}) => ({
+    name, started_at: start, ended_at: end, status: end ? "done" : "running", warnings: 0, log: [], details: {},
+    duration_s: end ? (Date.parse(end) - Date.parse(start)) / 1000 : null, ...extra,
+  });
+  const steps = [
+    step("Queued", "2026-12-03T10:00:00Z", "2026-12-03T10:00:01Z"),
+    step("Land cover: ESA WorldCover", "2026-12-03T10:00:01Z", "2026-12-03T10:00:05Z", {
+      details: { cropland_fraction: 0.97, is_cropland_aoi: true, class_pixel_counts: { cropland: 359, "tree cover": 11 } } }),
+    step("Sentinel-2 optical", "2026-12-03T10:00:05Z", status === "RUNNING" ? null : "2026-12-03T10:00:40Z", {
+      log: [{ t: 9.1, level: "info", msg: "Sentinel-2 target: S2B_STAND_IN" }] }),
+  ];
+  const telemetry = {
+    version: 1, status: status === "RUNNING" ? "running" : "done", started_at: "2026-12-03T10:00:01Z",
+    finished_at: status === "RUNNING" ? null : "2026-12-03T10:01:10Z", duration_s: status === "RUNNING" ? undefined : 69,
+    worker: { host: "stand-in-worker", pid: 9, python: "3.12.0", cpus: 4, model: "agriculture-damage" }, steps,
+  };
+  const estimate = status === "RUNNING" ? { runs: 3, timed_runs: 0, total_s: 70, total_range_s: [50, 90], steps: {} } : undefined;
+  const detail = { ...row, server_time: "2026-12-03T10:00:20Z", stage: steps[steps.length - 1].name, telemetry, estimate };
+  return { row, detail };
+}
+
+test("a running assessment shows each stage, what it found, and how long is left", async ({ page }) => {
+  const jobs = await allJobs(page);
+  const beed = jobs.find((j) => j.case_id === "beed_soybean_2023")!;
+  const { row, detail } = tracedJob(beed, "RUNNING", "00000000-0000-4000-8000-0000000071ac");
+  await page.route("**/api/agri/jobs?limit=500", (route) => route.fulfill({ json: [row, ...jobs] }));
+  await page.route(`**/api/agri/jobs/${row.job_id}`, (route) => route.fulfill({ json: detail }));
+  await page.goto("/agriculture");
+  await table(page).locator(`.aoi-row[data-parcel="${row.aoi_key}"] .aoi-open`).click();
+
+  const progress = page.getByRole("group", { name: "Assessment progress" });
+  await expect(progress.locator('[data-run-step][data-state="running"] [data-slot="trace-title"]')).toHaveText("Sentinel-2 optical images");
+  // 20 s into a run that usually takes 70 s.
+  await expect(progress.locator("[data-run-headline]")).toHaveText("About 50 s left");
+  await expect(progress.getByText("From 3 earlier runs, which took 50 s to 1 min 30 s.", { exact: false })).toBeVisible();
+  await expect(progress.locator('[data-run-step="Damage model (Random Forest)"]')).toHaveAttribute("data-state", "pending");
+  await expect(progress.getByText("Sentinel-2 target: S2B_STAND_IN")).toBeVisible(); // the running stage is open
+  await progress.locator('[data-run-step="Land cover check (ESA WorldCover)"]').click();
+  await expect(progress.getByText("97.0%")).toBeVisible();
+  await expect(progress.getByText("Tree cover", { exact: true })).toBeVisible();
+});
+
+test("a finished assessment keeps its run telemetry after the evidence", async ({ page }) => {
+  const jobs = await allJobs(page);
+  const beed = jobs.find((j) => j.case_id === "beed_soybean_2023")!;
+  const { row, detail } = tracedJob(beed, "COMPLETED", "00000000-0000-4000-8000-0000000071ad");
+  await page.route("**/api/agri/jobs?limit=500", (route) => route.fulfill({ json: [row, ...jobs] }));
+  await page.route(`**/api/agri/jobs/${row.job_id}`, (route) => route.fulfill({ json: detail }));
+  await page.route(`**/api/agri/evidence/${row.job_id}/json`, async (route) => {
+    const reply = await page.request.get(`/api/agri/evidence/${beed.job_id}/json`);
+    await route.fulfill({ status: 200, body: await reply.body(), contentType: "application/json" });
+  });
+  await page.goto("/agriculture");
+  await table(page).locator(`.aoi-row[data-parcel="${row.aoi_key}"] .aoi-open`).click();
+  await expect(evidence(page)).toBeVisible();
+  const section = page.getByRole("region", { name: "Run telemetry" });
+  await expect(section).toContainText("1 min 09 s");
+  await expect(section.locator('[data-run-step="Sentinel-2 optical images"]')).toContainText("35 s");
+  await expect(section.locator('[data-run-step="Damage model (Random Forest)"]')).toHaveCount(0); // only stages that ran
+});
+
 test("API text that looks like HTML is shown as text", async ({ page }) => {
   const attack = '<img src=x onerror="window.__injected = true">';
   const seeded = (await allJobs(page)).filter((j) => j.source === "demo_seed");

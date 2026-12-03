@@ -22,6 +22,7 @@ import {
   IMAGE_SORTS, areaSize, exploreApi, exportImage, imageKey, saveFile, type ExploreImage, type ImageSort, type SavedArea,
 } from "@/lib/mining/explore";
 import { fixed } from "@/lib/mining/format";
+import { duration } from "@/lib/mining/telemetry";
 import { notify } from "@/lib/notify";
 import type { RasterLayer, Role, VectorLayer } from "@/lib/mining/layers";
 import { MAX_UPLOAD_BYTES, parseAoi } from "@/lib/mining/upload";
@@ -341,13 +342,23 @@ export default function Dashboard() {
           void refreshJobs();
           setSidebarOpen(true);
           setJob((cur) => (cur?.id === next.id ? next : cur));
+          // A settled run is only a notification: in the bell's log, with its count, and no toast or card.
+          const took = next.telemetry?.duration_s;
+          const ok = next.status === "SUCCESS";
+          notify({
+            tone: ok ? "success" : "danger",
+            toast: false,
+            text: `“${next.site_name}” ${ok ? "finished" : "failed"}${took != null ? ` ${ok ? "in" : "after"} ${duration(took)}` : ""}.`
+              + (ok ? "" : next.error ? ` ${next.error}` : ""),
+            action: { label: ok ? "Open results" : "Open", run: () => show(next, ok ? { results: true } : {}) },
+          });
         }
       } catch {
         /* transient: keep polling */
       }
     }, 3000);
     return () => clearInterval(t);
-  }, [runId, runActive, refreshJobs]);
+  }, [runId, runActive, refreshJobs, show]);
 
   useEffect(() => {
     sidebarBody.current?.scrollTo({ top: 0 });
@@ -492,7 +503,9 @@ export default function Dashboard() {
           <p><code>docker compose --profile mining up -d mining-api mining-worker</code></p>
         </Note>
       )}
-      {run && (showing !== "analysis" || run.id !== job?.id || run.status !== "SUCCESS") && (
+      {/* Live progress is inline. Once settled it's a notification, except a failed run that's open shows why here. */}
+      {run && (run.status === "PENDING" || run.status === "RUNNING"
+        || (run.status === "FAILED" && showing === "analysis" && run.id === job?.id)) && (
         <RunProgress run={run} onOpen={() => show(run)} onDismiss={() => setRun(null)} />
       )}
     </>

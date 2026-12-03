@@ -1,4 +1,5 @@
 import type { FeatureCollection, Polygon } from "geojson";
+import type { RunEstimate, RunTelemetry } from "../telemetry";
 
 export type JobState = "PENDING" | "RUNNING" | "SUCCESS" | "FAILED";
 export type LatLng = [number, number];
@@ -127,55 +128,7 @@ export interface Job {
   estimate?: RunEstimate | null;
 }
 
-export type StepStatus = "running" | "done" | "failed";
-
-export interface TelemetryLogLine {
-  /** Seconds since the run started. */
-  t: number;
-  level: "debug" | "info" | "warning" | "error" | "critical";
-  msg: string;
-}
-
-/** One stage of a run (`backend/mining/app/telemetry.py`). */
-export interface TelemetryStep {
-  name: string;
-  status: StepStatus;
-  started_at: string;
-  ended_at: string | null;
-  duration_s: number | null;
-  cpu_s?: number;
-  peak_rss_mb?: number;
-  rss_mb?: number | null;
-  /** What it found, as the model reported it: plain JSON. */
-  details: Record<string, unknown>;
-  log: TelemetryLogLine[];
-  log_dropped?: number;
-  warnings: number;
-  error?: string;
-}
-
-export interface RunTelemetry {
-  version: number;
-  status: "running" | "done" | "failed";
-  started_at: string;
-  finished_at: string | null;
-  duration_s?: number;
-  cpu_s?: number;
-  peak_rss_mb?: number;
-  worker: { host: string; pid: number; python: string; cpus: number | null; model: string };
-  steps: TelemetryStep[];
-}
-
-/** How long earlier successful runs of the same model took. */
-export interface RunEstimate {
-  runs: number;
-  /** How many of them recorded each stage's time. */
-  timed_runs: number;
-  total_s: number | null;
-  total_range_s: [number, number] | null;
-  /** Typical seconds per stage, by the stage's exact name. */
-  steps: Record<string, number>;
-}
+export type { RunEstimate, RunTelemetry, StepStatus, TelemetryLogLine, TelemetryStep } from "../telemetry";
 
 export interface JobSummary {
   id: string;

@@ -544,6 +544,40 @@ test("a failed analysis marks the stage it failed in", async ({ page }) => {
   await expect(card.locator('[data-run-step="Change detection & risk patterns"]')).toHaveCount(0);
 });
 
+test("a run that settles is only a notification in the bell's log, not a card or a toast", async ({ page }) => {
+  const base = {
+    id: "settling-job", site_name: "Settling site", stage: "Stage 1: ingestion", error: null, is_demo: false,
+    target_date: "2024-03-01", baseline_date: null, created_at: "2026-12-03T10:00:00Z", evidence_sha256: null,
+    aoi_geojson: null, aoi_area_ha: 10, result: null, server_time: "2026-12-03T10:00:20Z",
+  };
+  let job: Record<string, unknown> = { ...base, status: "RUNNING" };
+  await page.route("**/api/mining/jobs", (route) => route.fulfill({ json: [job] }));
+  await page.route("**/api/mining/explore/areas", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/mining/jobs/settling-job", (route) => route.fulfill({ json: job }));
+  await page.goto("/mining");
+  await page.getByRole("button", { name: /In progress: Settling site/ }).click();
+  await tab(page, "AOIs").click(); // back to the table: the live run's progress stays inline
+  const card = page.getByRole("region", { name: "Analysis: Settling site" });
+  await expect(card).toBeVisible();
+
+  job = {
+    ...base, status: "FAILED", stage: "Failed", error: "RuntimeError: no usable image",
+    telemetry: {
+      version: 1, status: "failed", started_at: "2026-12-03T10:00:01Z", finished_at: "2026-12-03T10:00:31Z", duration_s: 30,
+      worker: { host: "w", pid: 1, python: "3.12.0", cpus: 2, model: "mining-activity@1.0.0" }, steps: [],
+    },
+  };
+  const bell = page.getByRole("button", { name: /^Notifications/ });
+  await expect(bell).toHaveAccessibleName("Notifications, 1 new", { timeout: 10_000 });
+  await expect(card).toHaveCount(0);
+  await expect(toasts(page).getByRole("alert")).toHaveCount(0);
+  await bell.click();
+  const log = page.getByRole("dialog", { name: "Notifications" });
+  await expect(log.getByRole("listitem")).toContainText("“Settling site” failed after 30 s. RuntimeError: no usable image");
+  await log.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(card).toBeVisible(); // a failed run that's open still says why
+});
+
 test("errors are shown, and a slow reply is ignored after going somewhere else", async ({ page }) => {
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });

@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 # Was "agriproof.evidence.v1" before 2026-12-03 (still in the demos and older jobs). Nothing checks this label.
 SCHEMA_VERSION = "agriculture.evidence.v1"
 LOSS_THRESHOLD_PCT = 33.0  # SDRF/NDRF input-subsidy eligibility threshold (crop loss >= 33%)
+STAGE_MODEL = "Damage model: Random Forest"  # reported through `progress`, after features.py's stages
 
 
 def _nm(reason: ReasonCode, detail: str) -> dict[str, Any]:
@@ -98,12 +99,15 @@ def pixel_level(model: DamageModel, crop: str, fv: FeatureVector, parcel_x: np.n
 
 def run_assessment(aoi: AOI, baseline: date, target: date, crop: str, case_meta: dict | None = None,
                    ground_truth_loss_pct: float | None = None,
-                   reference_yield_t_ha: float | None = None) -> dict[str, Any]:
+                   reference_yield_t_ha: float | None = None, progress=None) -> dict[str, Any]:
+    """`progress(stage, details=None)` hears each stage and what it found (`core/telemetry.py`)."""
     if crop not in CROPS:
         raise ValueError(f"unsupported crop {crop!r}; expected one of {sorted(CROPS)}")
     case_meta = case_meta or {}
     model = DamageModel.load()
-    fv = extract_features(aoi, baseline, target)
+    fv = extract_features(aoi, baseline, target, progress=progress)
+    if progress:
+        progress(STAGE_MODEL)
     lat, lon = aoi.centroid
     ref_yield = reference_yield_t_ha or CROPS[crop].reference_yield_t_ha
 
@@ -132,6 +136,19 @@ def run_assessment(aoi: AOI, baseline: date, target: date, crop: str, case_meta:
     parcel["reference_yield_t_ha"] = ref_yield
     parcel["reference_yield_source"] = ("requester-supplied" if reference_yield_t_ha else
                                         "indicative crop default (configurable); not parcel-specific")
+
+    if progress:
+        pix = pixels if isinstance(pixels, dict) else {}
+        progress(STAGE_MODEL, {
+            "crop": crop, "damage_pct": dmg.get("value") if dmg["status"] == "MEASURED" else f"NOT MEASURED ({dmg.get('reason')})",
+            "estimated_yield_loss_t_ha": (parcel["estimated_yield_loss_t_ha"].get("value")
+                                          if parcel["estimated_yield_loss_t_ha"].get("status") == "MEASURED" else None),
+            "reference_yield_t_ha": ref_yield, "meets_33pct_loss_threshold": parcel["meets_33pct_loss_threshold"]
+            if isinstance(parcel["meets_33pct_loss_threshold"], bool) else None,
+            "imputed_features": imputed,
+            **{k: pix[k] for k in ("pixels_in_aoi", "pixels_predicted", "damage_pct_mean", "damage_pct_p10",
+                                   "damage_pct_median", "damage_pct_p90") if k in pix},
+        })
 
     # ---------------- metric disclosure blocks ----------------
     crop_card = model.card["crops"][crop]

@@ -1,4 +1,5 @@
-"""What a run did and how long each part took, saved with the job as it goes.
+"""What a run did and how long each part took, saved with the job as it goes. Both apps' workers use it: Mining
+(`backend/mining/app/tasks.py`) and Agriculture (`backend/worker/tasks.py`).
 
 The model reports stages through `progress(stage, details=None)` (core/plugins/contract.py). A new name starts a stage and
 ends the one before it; the same name again adds details to it. Log lines from the model's own loggers are kept with the
@@ -20,8 +21,8 @@ VERSION = 1
 LOG_LINES_PER_STEP = 40
 # Log lines alone never write to the database more often than this. A new stage always does.
 FLUSH_EVERY_S = 1.0
-# Loggers whose lines are kept: the models and the app.
-LOGGERS = ("core", "backend.mining")
+# Loggers whose lines are kept: the models and the apps.
+LOGGERS = ("core", "backend")
 
 
 def _iso(t: float) -> str:
@@ -75,6 +76,7 @@ class RunRecorder:
     """Times each stage of one run and saves it with `write(stage, telemetry)` after every change."""
 
     def __init__(self, write, *, model: str, queued_at: datetime | None = None, clock=time.time):
+        """`write(stage, telemetry)` saves it; `queued_at` (when the job was sent) adds the wait as a "Queued" stage."""
         self._write, self._clock = write, clock
         self._last_flush = 0.0
         now = clock()
@@ -173,7 +175,10 @@ class RunRecorder:
             return
         self._last_flush = now
         step = self.current
-        self._write(step["name"] if step else None, self.snapshot())
+        try:
+            self._write(step["name"] if step else None, self.snapshot())
+        except Exception:  # telemetry must never stop the run it describes
+            logging.getLogger(__name__).warning("couldn't save run telemetry", exc_info=True)
 
 
 # -------------------------------------------------------------------- projections from earlier runs

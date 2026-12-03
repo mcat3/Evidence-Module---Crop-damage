@@ -53,14 +53,17 @@ function set(log: Notice[]) {
   listeners.forEach((listener) => listener());
 }
 
-/** Shows a toast and adds it to the log. Returns its id. */
-export function notify(notice: string | { tone?: NoticeTone; text: string; action?: Notice["action"] }): number {
+/**
+ * Shows a toast and adds it to the log. Returns its id. With `toast: false` it only goes in the log, and the bell's
+ * count shows it's there (used for finished runs).
+ */
+export function notify(notice: string | { tone?: NoticeTone; text: string; action?: Notice["action"]; toast?: boolean }): number {
   load();
-  const { tone = "neutral", text, action } = typeof notice === "string" ? { text: notice } : notice;
+  const { tone = "neutral", text, action, toast = true } = typeof notice === "string" ? { text: notice } : notice;
   const id = nextId++;
   // The same message again replaces the earlier toast instead of stacking a copy.
   const rest = state.log.map((n) => (n.toast && n.text === text && n.tone === tone ? { ...n, toast: false } : n));
-  set([{ id, tone, text, at: Date.now(), action, read: false, toast: true }, ...rest]);
+  set([{ id, tone, text, at: Date.now(), action, read: false, toast }, ...rest]);
   return id;
 }
 

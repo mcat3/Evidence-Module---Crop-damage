@@ -1,4 +1,5 @@
 import type { Feature, MultiPolygon, Polygon } from "geojson";
+import type { RunEstimate, RunTelemetry } from "../telemetry";
 
 export type Aoi = Polygon | MultiPolygon;
 export type CropType = "soybean" | "cotton" | "sugarcane" | "wheat";
@@ -248,6 +249,20 @@ export interface JobRow {
   case_title?: string;
 }
 
+/** `GET /jobs/{id}`: the job, and how its run is going. The run fields are missing from an API older than them. */
+export interface JobDetail extends Omit<JobRow, "lat" | "lon"> {
+  error?: string;
+  updated_at?: string;
+  /** The stage the worker last started. */
+  stage?: string;
+  /** The database's clock when this was read. */
+  server_time?: string;
+  /** Each stage's times and findings. Missing for jobs from before it was recorded, and for demos. */
+  telemetry?: RunTelemetry;
+  /** Only while waiting or running: how long earlier live runs took. */
+  estimate?: RunEstimate | null;
+}
+
 export interface DemoCase {
   case_id: string;
   title: string;
@@ -281,7 +296,7 @@ export const api = {
   evidence: (jobId: string) => call<Envelope | PendingBody>(`/evidence/${id(jobId)}/json`),
   verify: (jobId: string) => call<VerifyBody>(`/evidence/${id(jobId)}/verify`),
   jobs: () => call<JobRow[]>("/jobs?limit=500"),
-  job: (jobId: string) => call<JobRow & { error?: string }>(`/jobs/${id(jobId)}`),
+  job: (jobId: string) => call<JobDetail>(`/jobs/${id(jobId)}`),
   demoCases: () => call<DemoCase[]>("/demo/cases"),
 };
 

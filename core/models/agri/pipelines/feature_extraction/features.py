@@ -191,9 +191,48 @@ def sar_features(base: Observation, tgt: Observation) -> dict[str, Measured]:
     return out
 
 
+# The stages a live run reports through `progress` (core/telemetry.py), in order. The site lists them by these names.
+STAGE_LANDCOVER = "Land cover: ESA WorldCover"
+STAGE_S2 = "Sentinel-2 optical"
+STAGE_S1 = "Sentinel-1 SAR"
+STAGE_WEATHER = "Open-Meteo weather and soil"
+STAGE_FEATURES = "17-feature vector"
+
+
+def _observation_brief(obs: Observation) -> dict[str, Any]:
+    """What to watch about one image while a run goes: which one, from where, and how clear. No links."""
+    p = obs.provenance()
+    keep = ("status", "reason", "detail", "scene_id", "acquired", "offset_days", "source_api", "clear_fraction",
+            "tile_cloud_cover_pct", "valid_pixels", "cloud_or_invalid_pixels", "candidates_evaluated",
+            "relative_orbit", "orbit_state", "platform", "orbit_matched_to_target")
+    out = {k: p[k] for k in keep if k in p}
+    tried = out.get("candidates_evaluated")
+    if isinstance(tried, list):  # every scene it tried: a count, and the clearest it found
+        out["candidates_evaluated"] = len(tried)
+        clear = [t["aoi_clear_fraction"] for t in tried if isinstance(t, dict) and t.get("aoi_clear_fraction") is not None]
+        if clear:
+            out["best_clear_fraction"] = round(max(clear), 4)
+    if isinstance(p.get("radiometry"), dict):
+        out["offset_decided_by"] = p["radiometry"].get("decided_by")
+    if p.get("api_attempts"):
+        out["api_attempts"] = " → ".join(f"{a['source_api']} {a['result']}" for a in p["api_attempts"])
+    return out
+
+
+def _measured_brief(values: dict[str, Measured]) -> dict[str, Any]:
+    return {n: (round(m.value, 4) if isinstance(m.value, float) else m.value) if m.is_measured
+            else f"NOT MEASURED ({m.reason.value})" for n, m in values.items()}
+
+
 def extract_features(aoi: AOI, baseline: date, target: date,
-                     optical_window_days: int = 16, sar_window_days: int = 12) -> FeatureVector:
-    """Live extraction from Sentinel-2 (Earth Search -> PC), Sentinel-1 RTC (PC) and Open-Meteo."""
+                     optical_window_days: int = 16, sar_window_days: int = 12, progress=None) -> FeatureVector:
+    """Live extraction from Sentinel-2 (Earth Search -> PC), Sentinel-1 RTC (PC) and Open-Meteo.
+
+    `progress(stage, details=None)` hears each stage as it starts and what it found (`core/plugins/contract.py`).
+    """
+    def stage(name: str, details: dict | None = None) -> None:
+        if progress:
+            progress(name, details)
     from core.models.agri.pipelines.ingestion.landcover import landcover_check
     from core.models.agri.pipelines.ingestion.openmeteo import weather_features_live
     from core.models.agri.pipelines.ingestion.sentinel1 import PlanetaryComputerS1RtcIngestor
@@ -203,29 +242,53 @@ def extract_features(aoi: AOI, baseline: date, target: date,
     log.info("AOI %s: %.2f ha, grid %dx%d (%d AOI px) in %s", aoi.label, aoi.area_ha,
              grid.width, grid.height, grid.n_aoi_pixels, grid.crs.to_string())
 
+    stage(STAGE_LANDCOVER)
     log.info("ESA WorldCover land-cover check ...")
     landcover, cropland_mask = landcover_check(aoi, grid)
+    stage(STAGE_LANDCOVER, {
+        "aoi_area_ha": round(aoi.area_ha, 2), "grid": [grid.height, grid.width], "pixels_in_aoi": grid.n_aoi_pixels,
+        "crs": grid.crs.to_string(),
+        **{k: landcover[k] for k in ("status", "reason", "cropland_fraction", "is_cropland_aoi",
+                                     "min_cropland_fraction_required", "class_pixel_counts") if k in landcover}})
 
+    stage(STAGE_S2)
     s2 = FallbackS2Ingestor(window_days=optical_window_days)
     log.info("Sentinel-2 target %s ...", target)
     s2_t = s2.observe(aoi, grid, target)
+    log.info("Sentinel-2 target: %s", s2_t.scene_id if s2_t.ok else s2_t.reason.value)
     log.info("Sentinel-2 baseline %s ...", baseline)
     s2_b = s2.observe(aoi, grid, baseline)
+    log.info("Sentinel-2 baseline: %s", s2_b.scene_id if s2_b.ok else s2_b.reason.value)
+    stage(STAGE_S2, {"window_days": optical_window_days,
+                     "scenes": {"baseline": _observation_brief(s2_b), "target": _observation_brief(s2_t)}})
 
+    stage(STAGE_S1)
     s1 = PlanetaryComputerS1RtcIngestor(window_days=sar_window_days)
     log.info("Sentinel-1 target %s ...", target)
     s1_t = s1.observe(aoi, grid, target)
+    log.info("Sentinel-1 target: %s", s1_t.scene_id if s1_t.ok else s1_t.reason.value)
     log.info("Sentinel-1 baseline %s ...", baseline)
     s1_b = s1.observe(aoi, grid, baseline,
                       prefer_orbit=s1_t.meta.get("relative_orbit") if s1_t.ok else None)
+    log.info("Sentinel-1 baseline: %s", s1_b.scene_id if s1_b.ok else s1_b.reason.value)
+    stage(STAGE_S1, {"window_days": sar_window_days,
+                     "scenes": {"baseline": _observation_brief(s1_b), "target": _observation_brief(s1_t)}})
 
     lat, lon = aoi.centroid
+    stage(STAGE_WEATHER)
     log.info("Open-Meteo %s..%s ...", baseline, target)
     weather, weather_prov = weather_features_live(lat, lon, baseline, target)
+    stage(STAGE_WEATHER, {
+        **{k: weather_prov[k] for k in ("source_api", "grid_lat", "grid_lon", "elevation_m") if weather_prov.get(k) is not None},
+        "days": len(weather_prov.get("daily_timeline") or []), "features": _measured_brief(weather)})
 
+    stage(STAGE_FEATURES)
     opt, pix = optical_features(s2_b, s2_t)
     values = {**opt, **sar_features(s1_b, s1_t), **weather}
     assert set(values) == set(FEATURE_NAMES)
+    missing = [n for n in FEATURE_NAMES if not values[n].is_measured]
+    stage(STAGE_FEATURES, {"measured": len(FEATURE_NAMES) - len(missing), "not_measured": missing,
+                           "features": _measured_brief({n: values[n] for n in FEATURE_NAMES if n not in weather})})
 
     cloud_px = (s2_t.meta.get("cloud_or_invalid_pixels") if s2_t.ok else grid.n_aoi_pixels)
     return FeatureVector(

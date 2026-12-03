@@ -10,6 +10,7 @@ import { showDay, showStarted } from "@/lib/dates";
 import type { JobRow } from "@/lib/agri/api";
 import { CROP_LABELS } from "@/lib/agri/parcels";
 import EvidenceReport from "../EvidenceReport";
+import RunProgress, { RunTelemetry } from "./RunProgress";
 import type { EvidenceState } from "./useEvidence";
 
 const dates = (run: Pick<JobRow, "baseline_date" | "target_date">) => `${showDay(run.baseline_date)} – ${showDay(run.target_date)}`;
@@ -60,17 +61,20 @@ export default function ResultsSidebar({ name, run, evidence, takeFocus, layers,
         </div>
         {envelope ? <EvidenceReport key={run.job_id} envelope={envelope} />
           : evidence.kind === "waiting" ? (
-            <p className="muted index-busy" role="status">
-              <Spinner /> {run.status === "PENDING" ? "Queued" : "Running"} since {run.created_at ? `${showStarted(run.created_at)} UTC` : "just now"}:
-              fetching Sentinel-2, Sentinel-1, WorldCover and Open-Meteo, then running the model. The evidence will
-              appear here when it finishes.
-            </p>
+            <>
+              <RunProgress key={run.job_id} run={run} />
+              <p className="fineprint">
+                {run.status === "PENDING" ? "Queued" : "Running"} since {run.created_at ? `${showStarted(run.created_at)} UTC` : "just now"}.
+                The evidence will appear here when it finishes.
+              </p>
+            </>
           ) : evidence.kind === "error" ? (
             <Note tone="danger" role="alert"
               action={evidence.failed ? undefined : <Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>}>
               {evidence.failed ? "This assessment failed, so it has no evidence." : "This evidence couldn't be loaded."} {evidence.message}
             </Note>
           ) : <p className="muted index-busy" role="status"><Spinner /> Loading evidence…</p>}
+        {(run.status === "COMPLETED" || run.status === "FAILED") && <RunTelemetry key={run.job_id} run={run} />}
       </div>
       {envelope && exportAt && (
         <ExportSheet scope="agri-app" stamp="Crop-loss evidence" reference={`Job ${run.job_id}`} title={name}

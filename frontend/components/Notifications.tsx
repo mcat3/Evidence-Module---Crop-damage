@@ -77,7 +77,7 @@ export function Toaster() {
 }
 
 /** One logged notification, in the sheet. */
-function LogItem({ notice, now }: { notice: Notice; now: number }) {
+function LogItem({ notice, now, onAction }: { notice: Notice; now: number; onAction: () => void }) {
   return (
     <li className="flex items-start gap-2.5 border-b py-3 pr-3 pl-4 text-xs last:border-b-0" data-tone={notice.tone}>
       <ToneIcon tone={notice.tone} />
@@ -88,7 +88,7 @@ function LogItem({ notice, now }: { notice: Notice; now: number }) {
           {now - notice.at < 45_000 ? "Just now" : `${formatDistanceToNowStrict(notice.at)} ago`}
         </time>
         {notice.action && (
-          <Button variant="outline" size="sm" className="mt-1 justify-self-start" onClick={notice.action.run}>
+          <Button variant="outline" size="sm" className="mt-1 justify-self-start" onClick={() => { onAction(); notice.action!.run(); }}>
             {notice.action.label}
           </Button>
         )}
@@ -111,6 +111,8 @@ export function NotificationsButton() {
   const [now, setNow] = useState(0);
   const unread = log.filter((n) => !n.read).length;
   const button = useRef<HTMLButtonElement>(null);
+  /** True when a notification's button closed the sheet: focus then stays where that button sent it. */
+  const acted = useRef(false);
 
   useEffect(() => {
     if (open) markAllRead();
@@ -136,7 +138,7 @@ export function NotificationsButton() {
       </Tooltip>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" showCloseButton={false} className="w-full gap-0 border-l p-0 shadow-none sm:max-w-95"
-          onCloseAutoFocus={(e) => { e.preventDefault(); button.current?.focus(); }}>
+          onCloseAutoFocus={(e) => { e.preventDefault(); if (!acted.current) button.current?.focus(); acted.current = false; }}>
           <header className="flex h-12 flex-none items-center gap-3 border-b pr-3 pl-4">
             <SheetTitle className="text-sm/5 font-medium tracking-[-0.084px]">Notifications</SheetTitle>
             <div className="ml-auto flex items-center gap-2">
@@ -149,7 +151,7 @@ export function NotificationsButton() {
           <SheetDescription className="sr-only">Messages from this browser, newest first.</SheetDescription>
           {log.length ? (
             <ol className="min-h-0 flex-1 overflow-y-auto">
-              {log.map((n) => <LogItem key={n.id} notice={n} now={now} />)}
+              {log.map((n) => <LogItem key={n.id} notice={n} now={now} onAction={() => { acted.current = true; setOpen(false); }} />)}
             </ol>
           ) : (
             <p className="px-4 py-6 text-xs text-muted-foreground">No notifications.</p>

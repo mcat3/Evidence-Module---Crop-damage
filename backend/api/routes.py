@@ -24,6 +24,7 @@ from backend.services import dedup, storage
 from backend.services.fingerprint import InvalidAOI
 from backend.services.packaging import verify_envelope
 from backend.services.render import render_dossier, render_pending
+from core import telemetry
 
 router = APIRouter(prefix="/api/v1")
 DEMO_DIR = Path(__file__).resolve().parents[2] / "demo" / "agri"
@@ -158,7 +159,26 @@ def list_jobs(limit: int = 25) -> list[dict[str, Any]]:
 
 @router.get("/jobs/{job_id}")
 def job_status(job_id: str) -> dict[str, Any]:
-    return _job_status(_load_job(job_id))
+    """The job, plus how its run is going: each stage's times and findings (`telemetry`), the database's clock
+    (`server_time`, so the page can time a running stage), and while it waits or runs, how long earlier live runs took
+    (`estimate`)."""
+    job = _load_job(job_id)
+    out = _job_status(job)
+    with connection() as conn:
+        live = conn.execute("SELECT stage, telemetry, now() AS server_time FROM assessment_jobs WHERE job_id = %s",
+                            (job_id,)).fetchone()
+        history = conn.execute(
+            """SELECT telemetry, TRUE AS has_baseline, EXTRACT(EPOCH FROM completed_at - created_at)::float AS total_s
+               FROM assessment_jobs WHERE status = 'COMPLETED' AND source <> 'demo_seed' AND completed_at IS NOT NULL
+               ORDER BY created_at DESC LIMIT 20""").fetchall() if job["status"] in ("PENDING", "RUNNING") else []
+    out["server_time"] = _jsonable(live["server_time"])
+    if live["stage"]:
+        out["stage"] = live["stage"]
+    if live["telemetry"]:
+        out["telemetry"] = live["telemetry"]
+    if job["status"] in ("PENDING", "RUNNING"):
+        out["estimate"] = telemetry.estimate(history, has_baseline=True)  # every assessment has two dates
+    return out
 
 
 @router.get("/evidence/{job_id}/verify")
