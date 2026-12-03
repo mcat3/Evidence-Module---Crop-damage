@@ -49,6 +49,22 @@ def test_database():
     reset_pool()
 
 
+def _empty_test_crops() -> None:
+    """Crops outlive the database, so a crop left by an earlier run would stop a test from cropping again."""
+    from minio.deleteobjects import DeleteObject
+
+    from backend.services.storage import CROPS_PREFIX, client
+
+    bucket = get_settings().explore_bucket
+    assert "test" in bucket, f"refusing to empty {bucket}"
+    minio = client()
+    if not minio.bucket_exists(bucket):
+        return
+    names = [DeleteObject(o.object_name) for o in minio.list_objects(bucket, prefix=CROPS_PREFIX, recursive=True)]
+    for error in minio.remove_objects(bucket, names):
+        raise RuntimeError(f"couldn't remove a test crop: {error}")
+
+
 @pytest.fixture
 def db():
     from backend.db.session import connection
@@ -56,6 +72,7 @@ def db():
     with connection() as conn:
         conn.execute("TRUNCATE dedup_events, assessment_jobs, explore_areas RESTART IDENTITY CASCADE")
         conn.commit()
+    _empty_test_crops()
     with connection() as conn:
         yield conn
         conn.rollback()
